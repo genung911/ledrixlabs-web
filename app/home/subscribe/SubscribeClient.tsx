@@ -24,7 +24,7 @@ export const HOME_APP_LINK = 'ledrixhome:///HomeScreen?lens=home&subscribed=1';
 type Price = { amount: string; cadence: string } | null;
 type Sub = {
   active: boolean; status: string | null; currentPeriodEnd: string | null; address?: string | null; available?: boolean;
-  freeUntil?: string | null; source?: 'subscription' | 'inspection' | null; founder?: boolean; price?: string | null; founderPrice?: string | null;
+  freeUntil?: string | null; source?: 'subscription' | 'inspection' | 'gift' | null; founder?: boolean; price?: string | null; founderPrice?: string | null;
 };
 
 const C = { bg: '#FFFFFF', text: '#111113', med: '#6B6F76', line: '#E4E6EA', card: '#F5F6F8', red: '#C8312B' };
@@ -125,8 +125,10 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
   const signOut = () => supabase.auth.signOut({ scope: 'local' });
 
   const email = session?.user?.email ?? '';
-  // A free window alone is not a subscription: the page still offers Subscribe (billing then starts when it ends).
-  const subscribed = mode === 'done' || (!!sub?.active && sub.source !== 'inspection');
+  // A free window (an inspection's or a gift's) alone is not a subscription: the page still offers Subscribe (billing
+  // then starts when it ends).
+  const subscribed = mode === 'done' || (!!sub?.active && sub.source === 'subscription');
+  const freeFrom = sub?.source === 'gift' ? 'a gift' : 'from your inspection';
   const freeThrough = when(sub?.freeUntil ?? null);
   // Checkout only defers billing to the window's end when that is ≥ 48 hours away (Stripe's rule); closer, it bills now.
   const deferred = !!freeThrough && Date.parse(sub?.freeUntil ?? '') - Date.now() >= 48 * 3600 * 1000;
@@ -151,14 +153,14 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
     </>) : <SignIn />;
   } else if (!available || !(sub?.price || price)) {
     body = session && freeThrough
-      ? <p style={{ fontSize: 16, lineHeight: 1.5 }}>Free through {freeThrough} · from your inspection.</p>
+      ? <p style={{ fontSize: 16, lineHeight: 1.5 }}>Free through {freeThrough} · {freeFrom}.</p>
       : <p style={{ color: C.med, fontSize: 16, lineHeight: 1.5 }}>Not available yet.</p>;
   } else if (!session) {
     body = <SignIn />;
   } else {
     body = (<>
       <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 16, padding: '16px 16px', marginBottom: 18 }}>
-        {freeThrough && <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Free through {freeThrough} · from your inspection</div>}
+        {freeThrough && <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Free through {freeThrough} · {freeFrom}</div>}
         <div style={{ fontSize: 17, fontWeight: 600 }}>{price?.cadence ?? 'Monthly'} · {sub?.price || price?.amount}{sub?.founder ? ' · Founders’ price' : ''}</div>
         <div style={{ color: C.med, fontSize: 13.5, lineHeight: 1.5, marginTop: 6 }}>For {sub?.address || 'your home'} · signed in as {email}</div>
       </div>

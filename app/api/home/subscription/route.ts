@@ -1,28 +1,32 @@
 // /api/home/subscription — is Ledrix Home Intelligence on, for the Ledrix Home app. Two reasons it can be on: a Stripe
 // subscription (home_subscriptions, SQL #164, written only by the signed billing webhook — only the caller's OWN rows are
 // read) or the home's free window after an inspection (90 days from the earliest report claimed into the home's current
-// tenure, owner 2026-11-28 — anyone with access to the home gets it; lib/billing/homeModel.ts).
+// tenure, owner 2026-11-28 — anyone with access to the home gets it; lib/billing/homeModel.ts) — or a GIFT to this
+// person's email (90 days, owner 2026-11-28 "Give 3 months free", SQL #167, lib/billing/giftModel.ts), with or without
+// ?home. Seeing the signed-in person here for the first time sets their gift's recipient_user.
 //
 //   GET ?home=<homeId>   Authorization: Bearer <the person's access token>
 //     →   { active: boolean, status: string | null, currentPeriodEnd: string | null, available: boolean, address: string | null,
-//           freeUntil: string | null, source: 'subscription' | 'inspection' | null, founder: boolean,
+//           freeUntil: string | null, source: 'subscription' | 'inspection' | 'gift' | null, founder: boolean,
 //           price: string | null, founderPrice: string | null }
 //   active = a live subscription for this home by this person (Stripe status active, trialing or past_due) OR the home's
-//   free window is still running. status is Stripe's own (active, trialing, past_due, canceled, unpaid, incomplete…) or
+//   free window is still running OR their gift's 90 days are. status is Stripe's own (active, trialing, past_due, canceled, unpaid, incomplete…) or
 //   null if they never subscribed; currentPeriodEnd is ISO 8601 (Stripe's period end; during a trial, the trial's end).
-//   freeUntil = the free window's end (ISO) while it is running — also when they subscribed inside it — else null.
-//   source = 'subscription' when a live subscription is the reason, 'inspection' when only the free window is, else null.
+//   freeUntil = the LATER of the free window's / the gift's end (ISO) while one is running — also when they subscribed
+//   inside it — else null. source (precedence subscription > inspection > gift) = 'subscription' when a live
+//   subscription is the reason, 'inspection' when the home's free window is, 'gift' when only a gift is, else null.
 //   founder = their live subscription is a founder one; with no live subscription, subscribing now would be at the
 //   founders' price (they were a founder before, for any home, or fewer than 1,000 founders yet). price = what this person pays / would pay a month ("$2.99"), founderPrice = the founders'
 //   price; either is null when not set or unreachable.
-//   available = false until billing and LEDRIX_HOME_PRICE_ID are set (active is then only the free window).
+//   available = false until billing and LEDRIX_HOME_PRICE_ID are set (active is then only the free window or a gift).
 //   Without ?home the answer covers any home this person subscribed for (the website's own "Manage subscription"), and
-//   there is no free window (it belongs to a home).
+//   there is no inspection window (it belongs to a home) — a gift still counts (it belongs to the person).
 //   401 not signed in · 403 the home isn't on this account.
 import { NextRequest, NextResponse } from 'next/server';
 import { configured, fail } from '@/lib/billing/server';
 import { HOME_PRICE_ID, HOME_STANDARD_PRICE_ID, foundersTaken, homeCaller, homeConfigured, homeFreeWindow, homePriceCached, homeSubRows, isLive, priceIdFor, summarize } from '@/lib/billing/home';
 import { homeAccess, pickHomePrice } from '@/lib/billing/homeModel';
+import { giftWindowFor, giftsConfigured } from '@/lib/billing/gifts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,14 +38,15 @@ export async function GET(req: NextRequest) {
   const who = await homeCaller(req, homeId || null); if (who instanceof NextResponse) return who;
   try {
     const windowEnd = homeId && configured() ? await homeFreeWindow(homeId) : null;
+    const giftEnd = giftsConfigured() ? await giftWindowFor(who.userId, who.email) : null;
     if (!homeConfigured()) {
-      const a = homeAccess({ subscribed: false, windowEnd, nowMs: Date.now() });
+      const a = homeAccess({ subscribed: false, windowEnd, giftEnd, nowMs: Date.now() });
       return NextResponse.json({ active: a.active, status: null, currentPeriodEnd: null, available: false, address: who.address,
         freeUntil: a.freeUntil, source: a.source, founder: false, price: null, founderPrice: null }, NO_STORE);
     }
     const rows = await homeSubRows(who.userId, homeId || null);
     const sum = summarize(rows);
-    const a = homeAccess({ subscribed: sum.active, windowEnd, nowMs: Date.now() });
+    const a = homeAccess({ subscribed: sum.active, windowEnd, giftEnd, nowMs: Date.now() });
     const live = rows.find(r => isLive(r.status));
     let founder: boolean;
     if (live) founder = live.founder === true;

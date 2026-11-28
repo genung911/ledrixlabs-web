@@ -7,12 +7,15 @@
 //   LEDRIX_HOME_STANDARD_PRICE_ID, founder 'false'; founders full with no standard price set → 503 "Not available yet".
 //   Free window: inside the home's 90 days from its inspection, billing starts when the window ends (trial_end), so
 //   nobody pays twice — only when that is ≥ 48 hours away, which Stripe requires (checkoutTrialEnd); closer, it bills now.
+//   A gift to this person (90 days, SQL #167, lib/billing/gifts.ts) defers billing exactly the same way: the window used
+//   is the LATER of the home's and the gift's (laterEnd).
 //
 //   POST { homeId }   Authorization: Bearer <the person's access token>   →   { url }
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE, fail, stripe } from '@/lib/billing/server';
 import { HOME_KIND, HOME_STANDARD_PRICE_ID, foundersTaken, homeCaller, homeConfigured, homeFreeWindow, homeSubRows, isLive, priceIdFor } from '@/lib/billing/home';
-import { pickHomePrice } from '@/lib/billing/homeModel';
+import { laterEnd, pickHomePrice } from '@/lib/billing/homeModel';
+import { giftWindowFor } from '@/lib/billing/gifts';
 import { checkoutTrialEnd } from '@/lib/billing/model';
 
 export const runtime = 'nodejs';
@@ -30,7 +33,7 @@ export async function POST(req: NextRequest) {
   const alreadyFounder = rows.some(r => r.founder === true);
   const tier = pickHomePrice({ alreadyFounder, founderCount: alreadyFounder ? 0 : await foundersTaken(), hasStandard: !!HOME_STANDARD_PRICE_ID() });
   if (!tier) return fail('Not available yet.', 503);
-  const trialEnd = checkoutTrialEnd(await homeFreeWindow(homeId), Date.now());
+  const trialEnd = checkoutTrialEnd(laterEnd(await homeFreeWindow(homeId), await giftWindowFor(who.userId, who.email)), Date.now());
 
   const meta = { kind: HOME_KIND, home_id: homeId, user_id: who.userId, founder: tier === 'founder' ? 'true' : 'false' };
   const back = `${SITE}/home/subscribe?home=${encodeURIComponent(homeId)}`;

@@ -137,12 +137,12 @@ async function run(src) {
   ok('free: window under 48 h away → no trial_end (bills now)', m.checkoutTrialEnd(W, Date.parse(W) - 30 * 3600 * 1000) === undefined && m.checkoutTrialEnd(null, IN) === undefined);
   ok('free: the window is read from the CURRENT tenure (activated, not ended) and its claimed reports', /from\('home_tenures'\)\.select\('id'\)\s*\.eq\('home_id', homeId\)\.not\('activated_at', 'is', null\)\.is\('ended_at', null\)\.maybeSingle\(\)/.test(H)
     && /from\('home_tenure_reports'\)\.select\('claimed_at'\)\s*\.eq\('tenure_id'/.test(H) && /return freeWindowEnd\(/.test(H));
-  ok('free: Checkout defers billing through checkoutTrialEnd(the window)', /const trialEnd = checkoutTrialEnd\(await homeFreeWindow\(homeId\), Date\.now\(\)\);/.test(src.homeCheckout)
+  ok('free: Checkout defers billing through checkoutTrialEnd(the window)', /const trialEnd = checkoutTrialEnd\(laterEnd\(await homeFreeWindow\(homeId\), await giftWindowFor\(who\.userId, who\.email\)\), Date\.now\(\)\);/.test(src.homeCheckout)
     && /subscription_data: \{ metadata: meta, \.\.\.\(trialEnd \? \{ trial_end: trialEnd \} : \{\}\) \}/.test(src.homeCheckout) && (src.homeCheckout.match(/trial_end/g) || []).length === 2);
-  ok('free: /api/home/subscription answers active from homeAccess, with freeUntil / source / founder', /homeAccess\(\{ subscribed: sum\.active, windowEnd, nowMs: Date\.now\(\) \}\)/.test(src.homeSub)
+  ok('free: /api/home/subscription answers active from homeAccess, with freeUntil / source / founder', /homeAccess\(\{ subscribed: sum\.active, windowEnd, giftEnd, nowMs: Date\.now\(\) \}\)/.test(src.homeSub)
     && /active: a\.active, available: true/.test(src.homeSub) && /freeUntil: a\.freeUntil, source: a\.source, founder,/.test(src.homeSub) && /await homeFreeWindow\(homeId\)/.test(src.homeSub));
-  ok('free: the page never calls a free window "subscribed"', /const subscribed = mode === 'done' \|\| \(!!sub\?\.active && sub\.source !== 'inspection'\);/.test(src.homeClient)
-    && /Free through \{freeThrough\} · from your inspection/.test(src.homeClient));
+  ok('free: the page never calls a free window "subscribed"', /const subscribed = mode === 'done' \|\| \(!!sub\?\.active && sub\.source === 'subscription'\);/.test(src.homeClient)
+    && /Free through \{freeThrough\} · \{freeFrom\}/.test(src.homeClient));
   ok('founders: 999 founders → the founders’ price', hm.pickHomePrice({ alreadyFounder: false, founderCount: 999, hasStandard: true }) === 'founder');
   ok('founders: the 1,000 cap → the standard price after', hm.FOUNDERS_CAP === 1000 && hm.pickHomePrice({ alreadyFounder: false, founderCount: 1000, hasStandard: true }) === 'standard');
   ok('founders: full and no standard price → not available', hm.pickHomePrice({ alreadyFounder: false, founderCount: 1000, hasStandard: false }) === null);
@@ -183,7 +183,7 @@ const MUTANTS = [
   ['homeClient', 'a price written in the page', s => s.replace(`{sub?.price || price?.amount}`, `$4.99`)],
   ['homeModel', 'a 30-day window', s => s.replace(`export const HOME_FREE_DAYS = 90;`, `export const HOME_FREE_DAYS = 30;`)],
   ['homeModel', 'the LATEST claim starts the window (re-claim renews)', s => s.replace(`if (Number.isFinite(t) && t < first) first = t;`, `if (Number.isFinite(t) && (first === Infinity || t > first)) first = t;`)],
-  ['homeModel', 'an ended window still counts', s => s.replace(`const running = Number.isFinite(end) && end > p.nowMs;`, `const running = Number.isFinite(end);`)],
+  ['homeModel', 'an ended window still counts', s => s.replace(`return Number.isFinite(t) && t > p.nowMs ? new Date(t).toISOString() : null;`, `return Number.isFinite(t) ? new Date(t).toISOString() : null;`)],
   ['homeModel', 'the cap is 1,001', s => s.replace(`p.founderCount < FOUNDERS_CAP`, `p.founderCount <= FOUNDERS_CAP`)],
   ['homeModel', 'no standard price after the founders', s => s.replace(`return p.hasStandard ? 'standard' : null;`, `return 'founder';`)],
   ['homeModel', 'founders full, standard missing → founders’ price anyway', s => s.replace(`return p.hasStandard ? 'standard' : null;`, `return p.hasStandard ? 'standard' : 'founder';`)],
@@ -191,12 +191,12 @@ const MUTANTS = [
   ['home', 'an ended tenure’s claims count', s => s.replace(`.not('activated_at', 'is', null).is('ended_at', null).maybeSingle()`, `.not('activated_at', 'is', null).maybeSingle()`)],
   ['home', 'founder never stored', s => s.replace(`    founder: sub.metadata?.founder === 'true',\n`, ``)],
   ['home', 'founders counted as rows, not people', s => s.replace(`for (const r of (data as { user_id: string }[] | null) ?? []) people.add(r.user_id);`, `people.add(String(from));`)],
-  ['homeCheckout', 'trial_end even under 48 h', s => s.replace(`const trialEnd = checkoutTrialEnd(await homeFreeWindow(homeId), Date.now());`, `const w = await homeFreeWindow(homeId); const trialEnd = w ? Math.floor(Date.parse(w) / 1000) : undefined;`)],
+  ['homeCheckout', 'trial_end even under 48 h', s => s.replace(`const trialEnd = checkoutTrialEnd(laterEnd(await homeFreeWindow(homeId), await giftWindowFor(who.userId, who.email)), Date.now());`, `const w = await homeFreeWindow(homeId); const trialEnd = w ? Math.floor(Date.parse(w) / 1000) : undefined;`)],
   ['homeCheckout', 'no trial in the window (pays twice)', s => s.replace(`subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}) },`, `subscription_data: { metadata: meta },`)],
   ['homeCheckout', 'always the founders’ price', s => s.replace(`line_items: [{ price: priceIdFor(tier), quantity: 1 }]`, `line_items: [{ price: HOME_PRICE_ID(), quantity: 1 }]`)],
   ['homeCheckout', 'checks out with no price', s => s.replace(`  if (!tier) return fail('Not available yet.', 503);\n`, ``)],
   ['homeSub', 'the free window never turns it on', s => s.replace(`active: a.active, available: true`, `available: true`)],
-  ['homeClient', 'a free window shown as subscribed', s => s.replace(`(!!sub?.active && sub.source !== 'inspection')`, `!!sub?.active`)],
+  ['homeClient', 'a free window shown as subscribed', s => s.replace(`(!!sub?.active && sub.source === 'subscription')`, `!!sub?.active`)],
   ['api', 'the browser writes the plan', s => s.replace(`export async function redeemInviteCode`, `export const pay = () => workspace.from('company_plans').update({ status: 'active' });\nexport async function redeemInviteCode`)],
 ];
 

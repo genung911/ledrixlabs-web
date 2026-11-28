@@ -63,10 +63,17 @@ export const priceIdFor = (tier: 'founder' | 'standard') => tier === 'founder' ?
  * person's own price from /api/home/subscription — a founder keeps the founders' price). null → "Not available yet".
  */
 export async function homePriceForPage(): Promise<{ amount: string; cadence: string } | null> {
+  const o = await homeOfferForPage();
+  return o ? { amount: o.amount, cadence: o.cadence } : null;
+}
+
+/** homePriceForPage plus whether that price is the founders' one (the /g/<code> gift page says "the founders' price"). */
+export async function homeOfferForPage(): Promise<{ amount: string; cadence: string; founder: boolean } | null> {
   if (!homeConfigured()) return null;
   try {
     const tier = pickHomePrice({ alreadyFounder: false, founderCount: await foundersTaken(), hasStandard: !!HOME_STANDARD_PRICE_ID() });
-    return tier ? await homePriceCached(priceIdFor(tier)) : null;
+    const p = tier ? await homePriceCached(priceIdFor(tier)) : null;
+    return p ? { ...p, founder: tier === 'founder' } : null;
   } catch (e) { console.error('home price', e instanceof Error ? e.message : e); return null; }
 }
 

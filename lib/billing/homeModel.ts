@@ -35,19 +35,28 @@ export function freeWindowEnd(claimedAts: ReadonlyArray<string | null | undefine
   return Number.isFinite(first) ? new Date(first + HOME_FREE_DAYS * DAY_MS).toISOString() : null;
 }
 
-export type HomeAccess = { active: boolean; source: 'subscription' | 'inspection' | null; freeUntil: string | null };
+export type HomeAccess = { active: boolean; source: 'subscription' | 'inspection' | 'gift' | null; freeUntil: string | null };
+
+/** The later of some free windows' ends (ISO), or null when none is a date. */
+export function laterEnd(...ends: ReadonlyArray<string | null | undefined>): string | null {
+  let best = -Infinity;
+  for (const e of ends) { const t = e ? Date.parse(e) : NaN; if (Number.isFinite(t) && t > best) best = t; }
+  return Number.isFinite(best) ? new Date(best).toISOString() : null;
+}
 
 /**
- * Is Ledrix Home Intelligence on: a live Stripe subscription wins (source 'subscription'); otherwise a free window that
- * hasn't ended (source 'inspection'). freeUntil is the window's end while it is still running — also when a
- * subscription is the reason (that subscription's billing starts then) — and null once it has passed.
+ * Is Ledrix Home Intelligence on. Precedence (owner 2026-11-28): a live Stripe subscription (source 'subscription') >
+ * the home's free window after an inspection ('inspection') > a gift's 90 days to this person ('gift', lib/billing/
+ * giftModel.ts). freeUntil is the LATER of the free windows still running — also when a subscription is the reason (that
+ * subscription's billing starts then) — and null once both have passed.
  */
-export function homeAccess(p: { subscribed: boolean; windowEnd: string | null; nowMs: number }): HomeAccess {
-  const end = p.windowEnd ? Date.parse(p.windowEnd) : NaN;
-  const running = Number.isFinite(end) && end > p.nowMs;
-  const freeUntil = running ? new Date(end).toISOString() : null;
+export function homeAccess(p: { subscribed: boolean; windowEnd: string | null; giftEnd?: string | null; nowMs: number }): HomeAccess {
+  const running = (iso: string | null | undefined) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) && t > p.nowMs ? new Date(t).toISOString() : null; };
+  const inspection = running(p.windowEnd), gift = running(p.giftEnd);
+  const freeUntil = laterEnd(inspection, gift);
   if (p.subscribed) return { active: true, source: 'subscription', freeUntil };
-  if (running) return { active: true, source: 'inspection', freeUntil };
+  if (inspection) return { active: true, source: 'inspection', freeUntil };
+  if (gift) return { active: true, source: 'gift', freeUntil };
   return { active: false, source: null, freeUntil: null };
 }
 
