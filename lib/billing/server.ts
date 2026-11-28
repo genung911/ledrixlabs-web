@@ -1,4 +1,5 @@
-// Ledrix billing — SERVER ONLY, imported by the /api/billing/* routes and nothing else (verify-billing checks). Ledrix's OWN Stripe account: LEDRIX_STRIPE_SECRET_KEY and
+// Ledrix billing — SERVER ONLY, imported by the /api/billing/* routes and lib/billing/home.ts (Ledrix Home Intelligence,
+// SQL #164), never by the browser (verify-billing checks). Ledrix's OWN Stripe account: LEDRIX_STRIPE_SECRET_KEY and
 // LEDRIX_STRIPE_WEBHOOK_SECRET (Vercel, Sensitive). Deliberately NOT STRIPE_SECRET_KEY, which would wake the dormant
 // Home-subscription routes under /api/stripe/*. company_plans (SQL #158) has no client privileges: only these routes,
 // with the service role, write it.

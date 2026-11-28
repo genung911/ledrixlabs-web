@@ -47,6 +47,8 @@ function AccountButton({ account, address, onSignOut }: { account?: AccountInfo;
           <div style={{ ...eyebrow(MED, 8.5), padding: '10px 14px 4px', borderTop: `1px solid ${BORDER}` }}>This home</div>
           <div style={{ ...row, borderTop: 'none', cursor: 'default' }}><span>{address || 'This home'}</span><span style={{ fontSize: 11.5, color: account?.status === 'yours' ? GREEN : MED }}>{(account?.status === 'yours' && sinceText(account.since)) || STATUS_TEXT[account?.status ?? 'not_yet']}</span></div>
           <a role="menuitem" href="/home" target="_blank" rel="noopener" style={row}><span>The Ledrix Home app</span><span style={{ color: MED }}>›</span></a>
+          {/* Ledrix Home Intelligence (owner 2026-11-28): bought and cancelled on this site; /home/subscribe opens Manage subscription. */}
+          <a role="menuitem" href="/home/subscribe" style={row}><span>Ledrix Home Intelligence</span><span style={{ color: MED }}>›</span></a>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setConfirm(true); }} style={{ ...row, color: CRITICAL, fontWeight: 600 }}>Sign out</button>
         </div>
       )}

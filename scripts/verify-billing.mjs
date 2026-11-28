@@ -5,6 +5,9 @@
 //   §2 the server wiring, read as text: the webhook checks Stripe's signature before anything else; plan writes only in
 //      server code with the service role; the Ledrix key is LEDRIX_STRIPE_* (never STRIPE_SECRET_KEY, which would wake
 //      the dormant Home routes); checkout and portal are owner-only; the browser never imports lib/billing/server.
+//   §3 Ledrix Home Intelligence (owner 2026-11-28, SQL #164), read as text: the ONE webhook routes metadata.kind 'home' to
+//      home_subscriptions before any company-plan write; rows keyed by the Stripe subscription id; checkout tags both the
+//      session and the subscription; the home is checked as the person; the price is the Stripe Price, never in code.
 // Mutants edit COPIES in memory; every one must be caught.
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -19,6 +22,8 @@ const SRC = {
   webhook: read('app/api/billing/webhook/route.ts'), checkout: read('app/api/billing/checkout/route.ts'),
   portal: read('app/api/billing/portal/route.ts'), status: read('app/api/billing/status/route.ts'),
   plan: read('app/app/company/plan/page.tsx'), start: read('app/app/start/page.tsx'), signup: read('lib/billing/signup.ts'), band: read('components/workspace/PlanBand.tsx'),
+  home: read('lib/billing/home.ts'), homeCheckout: read('app/api/home/subscribe/checkout/route.ts'), homeSub: read('app/api/home/subscription/route.ts'),
+  homeClient: read('app/home/subscribe/SubscribeClient.tsx'), homePage: read('app/home/subscribe/page.tsx'),
   tabs: read('components/workspace/CompanyTabs.tsx'), shell: read('components/workspace/WorkspaceShell.tsx'), pricing: read('components/marketing/Pricing.tsx'),
 };
 let n = 0;
@@ -95,6 +100,19 @@ async function run(src) {
     && (src.signup.match(/emailRedirectTo: CONFIRMED_URL\(\)/g) || []).length === 2);
   const others = [...clientFiles(), ...libFiles()].filter(f => f !== 'lib/billing/signup.ts');
   ok('the website creates accounts in ONE place (lib/billing/signup.ts)', /auth\.signUp\(/.test(src.signup) && others.every(f => !/\.signUp\s*\(/.test(read(f))) && !/\.signUp\s*\(/.test(src.start));
+  // §3 Ledrix Home Intelligence
+  const H = src.home;
+  ok('home: every webhook branch routes a home subscription first', (wh.match(/if \(isHomeSubscription\(sub\)/g) || []).length === 3
+    && wh.indexOf('applyHomeSubscription(sub); break; }') < wh.indexOf('applySubscription(sub, cs.client_reference_id)'));
+  ok('home: a company plan is never kind home', /export const HOME_KIND = 'home'/.test(H) && !/export type PlanKind = [^;]*'home'/.test(src.model));
+  ok('home: rows keyed by the Stripe subscription id, service role only', /from\('home_subscriptions'\)\.upsert\([\s\S]*?onConflict: 'stripe_subscription_id'/.test(H) && /from '\.\/server'/.test(H));
+  ok('home: subscription events re-read from Stripe', /applyHomeSubscription\(await s\.subscriptions\.retrieve\(sub\.id\)\)/.test(wh));
+  ok('home: checkout tags the session AND the subscription', /const meta = \{ kind: HOME_KIND, home_id: homeId, user_id: who\.userId \}/.test(src.homeCheckout)
+    && /metadata: meta,\s*subscription_data: \{ metadata: meta \}/.test(src.homeCheckout) && /client_reference_id: who\.userId/.test(src.homeCheckout));
+  ok('home: checkout and status check the home as the person', /homeCaller\(req, homeId\)/.test(src.homeCheckout) && /homeCaller\(req, homeId \|\| null\)/.test(src.homeSub)
+    && /asPerson\.rpc\('has_home_access'/.test(H));
+  ok('home: the price is LEDRIX_HOME_PRICE_ID, never written in the page', /process\.env\.LEDRIX_HOME_PRICE_ID/.test(H) && !/\$\d/.test(src.homeClient + src.homePage));
+  ok('home: the browser never writes home_subscriptions', clientFiles().every(f => !/from\('home_subscriptions'\)\.(upsert|insert|update|delete)/.test(read(f))));
   return c;
 }
 
@@ -119,6 +137,11 @@ const MUTANTS = [
   ['signup', 'a session taken from the link', s => s.replace(`/** The signed-in person's company, if they have one yet. */`, `export const adopt = (h: any) => workspace.auth.setSession(h);\n/** The signed-in person's company, if they have one yet. */`)],
   ['start', 'the code is never checked', s => s.replace(`try { await verifySignupCode(addr, otp); } catch (e) { setErr((e as Error).message); return; }`, ``)],
   ['signup', 'the link lands on the form again', s => s.replace("/app/login?confirmed=1&next=${encodeURIComponent('/app/start')}", "/app/start")],
+  ['webhook', 'home subscription events fall into company plans', s => s.replace(`        if (isHomeSubscription(sub)) { await applyHomeSubscription(await s.subscriptions.retrieve(sub.id)); break; }\n`, ``)],
+  ['home', 'one home row per person', s => s.replace(`{ onConflict: 'stripe_subscription_id' }`, `{ onConflict: 'user_id' }`)],
+  ['homeCheckout', 'the subscription is not tagged', s => s.replace(`subscription_data: { metadata: meta },`, ``)],
+  ['homeCheckout', 'any home at all', s => s.replace(`homeCaller(req, homeId)`, `homeCaller(req)`)],
+  ['homeClient', 'a price written in the page', s => s.replace(`{price.cadence} · {price.amount}`, `Monthly · $4.99`)],
   ['api', 'the browser writes the plan', s => s.replace(`export async function redeemInviteCode`, `export const pay = () => workspace.from('company_plans').update({ status: 'active' });\nexport async function redeemInviteCode`)],
 ];
 
