@@ -47,12 +47,12 @@ export async function POST(req: NextRequest) {
   const where = (home as any)?.address?.split(',')[0] || 'their home';
   const pretty = `${code.slice(0, 3)} ${code.slice(3)}`;
   const subject = `${inviter} added you to ${where}`;
-  const text = `${subject} on Ledrix Home.\n\nYou'll see the home and get its alerts: freeze risk, likely water, too hot, and sensors that go quiet.\n\nYour code: ${pretty}\n\n1. Get Ledrix Home from the App Store.\n2. Sign in with ${inv.email}.\n3. Tap "Have a code?" and enter the code.\n\nThe code works for 7 days. Not expecting this? Ignore it — nothing happens.`;
+  const text = `${subject} on Ledrix Home.\n\nYou'll see the home and get its alerts: freeze risk, likely water, too hot, and sensors that go quiet.\n\nYour code: ${pretty}\n\n1. Install Ledrix Home from the TestFlight invite Apple emailed you.\n2. Sign in with ${inv.email}.\n3. Tap "Have a code?" and enter the code.\n\nThe code works for 7 days. Not expecting this? Ignore it — nothing happens.`;
   const html = `<div style="font:15px/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#111;max-width:480px">
 <h2 style="font-size:19px;margin:0 0 8px">${esc(subject)}</h2>
 <p>You'll see the home on Ledrix Home and get its alerts: freeze risk, likely water, too hot, and sensors that go quiet.</p>
 <p style="font-size:30px;font-weight:700;letter-spacing:.18em;text-align:center;margin:18px 0">${pretty}</p>
-<p><b>1.</b> Get Ledrix Home from the App Store.<br><b>2.</b> Sign in with ${esc(inv.email)}.<br><b>3.</b> Tap “Have a code?” and enter the code.</p>
+<p><b>1.</b> Install Ledrix Home from the TestFlight invite Apple emailed you.<br><b>2.</b> Sign in with ${esc(inv.email)}.<br><b>3.</b> Tap “Have a code?” and enter the code.</p>
 <p style="color:#666;font-size:13px">The code works for 7 days. Not expecting this? Ignore it — nothing happens.</p></div>`;
 
   const r = await fetch('https://api.resend.com/emails', {
