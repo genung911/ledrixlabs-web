@@ -9,6 +9,10 @@
 // Signing in is the same email code the Home Record claim uses (Supabase OTP, lib/supabaseClient) — but never makes a
 // new account here: the person already has one from the app. Nothing on this page can turn anything on; only the signed
 // billing webhook writes home_subscriptions.
+//
+// Free after an inspection and founders' price (owner 2026-11-28, lib/billing/homeModel.ts): inside the home's free window
+// the card says "Free through <date> · from your inspection" and subscribing starts billing when the window ends; the
+// price shown is the person's own from /api/home/subscription (a founder keeps the founders' price), else the page's.
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
@@ -18,7 +22,10 @@ import { LedrixDelta } from '@/components/LedrixDelta';
 export const HOME_APP_LINK = 'ledrixhome:///HomeScreen?lens=home&subscribed=1';
 
 type Price = { amount: string; cadence: string } | null;
-type Sub = { active: boolean; status: string | null; currentPeriodEnd: string | null; address?: string | null; available?: boolean };
+type Sub = {
+  active: boolean; status: string | null; currentPeriodEnd: string | null; address?: string | null; available?: boolean;
+  freeUntil?: string | null; source?: 'subscription' | 'inspection' | null; founder?: boolean; price?: string | null; founderPrice?: string | null;
+};
 
 const C = { bg: '#FFFFFF', text: '#111113', med: '#6B6F76', line: '#E4E6EA', card: '#F5F6F8', red: '#C8312B' };
 const page: CSSProperties = { minHeight: '100vh', background: C.bg, color: C.text, fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif', colorScheme: 'light' };
@@ -100,7 +107,7 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
 
   // The done page arrives a moment before Stripe's webhook lands: look again a few times so Manage subscription appears.
   useEffect(() => {
-    if (mode !== 'done' || !session || sub?.active) return;
+    if (mode !== 'done' || !session || sub?.source === 'subscription') return;
     let n = 0; const t = setInterval(() => { if (++n > 6) clearInterval(t); else void load(); }, 2500);
     return () => clearInterval(t);
   }, [mode, session, sub?.active, load]);
@@ -118,7 +125,11 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
   const signOut = () => supabase.auth.signOut({ scope: 'local' });
 
   const email = session?.user?.email ?? '';
-  const subscribed = mode === 'done' || !!sub?.active;
+  // A free window alone is not a subscription: the page still offers Subscribe (billing then starts when it ends).
+  const subscribed = mode === 'done' || (!!sub?.active && sub.source !== 'inspection');
+  const freeThrough = when(sub?.freeUntil ?? null);
+  // Checkout only defers billing to the window's end when that is ≥ 48 hours away (Stripe's rule); closer, it bills now.
+  const deferred = !!freeThrough && Date.parse(sub?.freeUntil ?? '') - Date.now() >= 48 * 3600 * 1000;
   const manageRow = session && sub?.status && (
     <div style={{ textAlign: 'center', marginTop: 10 }}><button type="button" disabled={busy} onClick={manage} style={linkBtn}>Manage subscription</button></div>
   );
@@ -126,7 +137,7 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
   let body: React.ReactNode;
   if (session === undefined) body = null;
   else if (subscribed) {
-    const renews = sub?.active ? when(sub.currentPeriodEnd) : null;
+    const renews = sub?.active && sub.source === 'subscription' ? when(sub.currentPeriodEnd) : null;
     body = (<>
       <p style={{ fontSize: 17, lineHeight: 1.5, margin: '0 0 6px', fontWeight: 600 }}>You&apos;re subscribed.</p>
       <p style={{ color: C.med, fontSize: 15, lineHeight: 1.5, margin: '0 0 24px' }}>{sub?.address ? `${sub.address} · ` : ''}Ledrix Home Intelligence is on{renews ? ` · renews ${renews}` : ''}.</p>
@@ -138,18 +149,21 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
       <p style={{ color: C.med, fontSize: 15, lineHeight: 1.5, margin: '0 0 16px' }}>Open the Ledrix Home app and tap <b>Subscribe on ledrixlabs.com</b> to subscribe for your home.</p>
       {manageRow}
     </>) : <SignIn />;
-  } else if (!available || !price) {
-    body = <p style={{ color: C.med, fontSize: 16, lineHeight: 1.5 }}>Not available yet.</p>;
+  } else if (!available || !(sub?.price || price)) {
+    body = session && freeThrough
+      ? <p style={{ fontSize: 16, lineHeight: 1.5 }}>Free through {freeThrough} · from your inspection.</p>
+      : <p style={{ color: C.med, fontSize: 16, lineHeight: 1.5 }}>Not available yet.</p>;
   } else if (!session) {
     body = <SignIn />;
   } else {
     body = (<>
       <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 16, padding: '16px 16px', marginBottom: 18 }}>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>{price.cadence} · {price.amount}</div>
+        {freeThrough && <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Free through {freeThrough} · from your inspection</div>}
+        <div style={{ fontSize: 17, fontWeight: 600 }}>{price?.cadence ?? 'Monthly'} · {sub?.price || price?.amount}{sub?.founder ? ' · Founders’ price' : ''}</div>
         <div style={{ color: C.med, fontSize: 13.5, lineHeight: 1.5, marginTop: 6 }}>For {sub?.address || 'your home'} · signed in as {email}</div>
       </div>
       <button type="button" disabled={busy || !sub} onClick={subscribe} style={blackBtn(!busy && !!sub)}>{busy ? 'Opening Stripe…' : 'Subscribe'}</button>
-      <p style={fine}>Payments by Stripe. Cancel any time from Account on this site.</p>
+      <p style={fine}>Payments by Stripe.{deferred ? ` Nothing is charged until ${freeThrough}.` : ''} Cancel any time from Account on this site.</p>
       {manageRow}
     </>);
   }

@@ -8,6 +8,10 @@
 //   §3 Ledrix Home Intelligence (owner 2026-11-28, SQL #164), read as text: the ONE webhook routes metadata.kind 'home' to
 //      home_subscriptions before any company-plan write; rows keyed by the Stripe subscription id; checkout tags both the
 //      session and the subscription; the home is checked as the person; the price is the Stripe Price, never in code.
+//   §4 Free after an inspection + founders' price (owner 2026-11-28, SQL #166), lib/billing/homeModel.ts EXECUTED: the
+//      window = the EARLIEST claim into the CURRENT tenure + 90 days, never renewed by a later claim; a running window
+//      turns it on with no Stripe row; Checkout defers billing to the window's end only when that is ≥ 48 h away;
+//      founders capped at 1,000, then the standard price, and no standard price → not available; a founder stays one.
 // Mutants edit COPIES in memory; every one must be caught.
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -23,7 +27,7 @@ const SRC = {
   portal: read('app/api/billing/portal/route.ts'), status: read('app/api/billing/status/route.ts'),
   plan: read('app/app/company/plan/page.tsx'), start: read('app/app/start/page.tsx'), signup: read('lib/billing/signup.ts'), band: read('components/workspace/PlanBand.tsx'),
   home: read('lib/billing/home.ts'), homeCheckout: read('app/api/home/subscribe/checkout/route.ts'), homeSub: read('app/api/home/subscription/route.ts'),
-  homeClient: read('app/home/subscribe/SubscribeClient.tsx'), homePage: read('app/home/subscribe/page.tsx'),
+  homeClient: read('app/home/subscribe/SubscribeClient.tsx'), homePage: read('app/home/subscribe/page.tsx'), homeModel: read('lib/billing/homeModel.ts'),
   tabs: read('components/workspace/CompanyTabs.tsx'), shell: read('components/workspace/WorkspaceShell.tsx'), pricing: read('components/marketing/Pricing.tsx'),
 };
 let n = 0;
@@ -107,12 +111,47 @@ async function run(src) {
   ok('home: a company plan is never kind home', /export const HOME_KIND = 'home'/.test(H) && !/export type PlanKind = [^;]*'home'/.test(src.model));
   ok('home: rows keyed by the Stripe subscription id, service role only', /from\('home_subscriptions'\)\.upsert\([\s\S]*?onConflict: 'stripe_subscription_id'/.test(H) && /from '\.\/server'/.test(H));
   ok('home: subscription events re-read from Stripe', /applyHomeSubscription\(await s\.subscriptions\.retrieve\(sub\.id\)\)/.test(wh));
-  ok('home: checkout tags the session AND the subscription', /const meta = \{ kind: HOME_KIND, home_id: homeId, user_id: who\.userId \}/.test(src.homeCheckout)
-    && /metadata: meta,\s*subscription_data: \{ metadata: meta \}/.test(src.homeCheckout) && /client_reference_id: who\.userId/.test(src.homeCheckout));
+  ok('home: checkout tags the session AND the subscription', /const meta = \{ kind: HOME_KIND, home_id: homeId, user_id: who\.userId, founder: tier === 'founder' \? 'true' : 'false' \}/.test(src.homeCheckout)
+    && /metadata: meta,\s*subscription_data: \{ metadata: meta,/.test(src.homeCheckout) && /client_reference_id: who\.userId/.test(src.homeCheckout));
   ok('home: checkout and status check the home as the person', /homeCaller\(req, homeId\)/.test(src.homeCheckout) && /homeCaller\(req, homeId \|\| null\)/.test(src.homeSub)
     && /asPerson\.rpc\('has_home_access'/.test(H));
   ok('home: the price is LEDRIX_HOME_PRICE_ID, never written in the page', /process\.env\.LEDRIX_HOME_PRICE_ID/.test(H) && !/\$\d/.test(src.homeClient + src.homePage));
   ok('home: the browser never writes home_subscriptions', clientFiles().every(f => !/from\('home_subscriptions'\)\.(upsert|insert|update|delete)/.test(read(f))));
+
+  // §4 free after an inspection + founders' price
+  const hm = await loadModel(src.homeModel);
+  const DAY = 24 * 3600 * 1000;
+  ok('free: 90 days from the claim (Dec 1 → Mar 1)', hm.freeWindowEnd(['2026-12-01T00:00:00Z']) === '2027-03-01T00:00:00.000Z');
+  ok('free: from the EARLIEST claim in the tenure', hm.freeWindowEnd(['2026-12-10T00:00:00Z', '2026-12-01T00:00:00Z', null]) === '2027-03-01T00:00:00.000Z');
+  ok('free: a later re-claim never renews the window', hm.freeWindowEnd(['2026-12-01T00:00:00Z', '2027-02-20T00:00:00Z']) === hm.freeWindowEnd(['2026-12-01T00:00:00Z']));
+  ok('free: no claimed report → no window', hm.freeWindowEnd([]) === null && hm.freeWindowEnd([null, 'garbage']) === null);
+  const W = '2027-03-01T00:00:00.000Z', IN = Date.parse('2027-01-15T00:00:00Z'), AFTER = Date.parse('2027-03-02T00:00:00Z');
+  const a1 = hm.homeAccess({ subscribed: false, windowEnd: W, nowMs: IN });
+  ok('free: in the window with no Stripe row → active, source inspection, freeUntil = window end', a1.active === true && a1.source === 'inspection' && a1.freeUntil === W);
+  const a2 = hm.homeAccess({ subscribed: false, windowEnd: W, nowMs: AFTER });
+  ok('free: after the window with no subscription → off', a2.active === false && a2.source === null && a2.freeUntil === null);
+  const a3 = hm.homeAccess({ subscribed: true, windowEnd: W, nowMs: IN }), a4 = hm.homeAccess({ subscribed: true, windowEnd: W, nowMs: AFTER });
+  ok('free: subscribed inside the window → source subscription, freeUntil still shown', a3.active && a3.source === 'subscription' && a3.freeUntil === W);
+  ok('free: subscribed after the window → freeUntil null', a4.active && a4.source === 'subscription' && a4.freeUntil === null);
+  ok('free: window ≥ 48 h away → Checkout trial_end = the window end', m.checkoutTrialEnd(W, IN) === Date.parse(W) / 1000);
+  ok('free: window under 48 h away → no trial_end (bills now)', m.checkoutTrialEnd(W, Date.parse(W) - 30 * 3600 * 1000) === undefined && m.checkoutTrialEnd(null, IN) === undefined);
+  ok('free: the window is read from the CURRENT tenure (activated, not ended) and its claimed reports', /from\('home_tenures'\)\.select\('id'\)\s*\.eq\('home_id', homeId\)\.not\('activated_at', 'is', null\)\.is\('ended_at', null\)\.maybeSingle\(\)/.test(H)
+    && /from\('home_tenure_reports'\)\.select\('claimed_at'\)\s*\.eq\('tenure_id'/.test(H) && /return freeWindowEnd\(/.test(H));
+  ok('free: Checkout defers billing through checkoutTrialEnd(the window)', /const trialEnd = checkoutTrialEnd\(await homeFreeWindow\(homeId\), Date\.now\(\)\);/.test(src.homeCheckout)
+    && /subscription_data: \{ metadata: meta, \.\.\.\(trialEnd \? \{ trial_end: trialEnd \} : \{\}\) \}/.test(src.homeCheckout) && (src.homeCheckout.match(/trial_end/g) || []).length === 2);
+  ok('free: /api/home/subscription answers active from homeAccess, with freeUntil / source / founder', /homeAccess\(\{ subscribed: sum\.active, windowEnd, nowMs: Date\.now\(\) \}\)/.test(src.homeSub)
+    && /active: a\.active, available: true/.test(src.homeSub) && /freeUntil: a\.freeUntil, source: a\.source, founder,/.test(src.homeSub) && /await homeFreeWindow\(homeId\)/.test(src.homeSub));
+  ok('free: the page never calls a free window "subscribed"', /const subscribed = mode === 'done' \|\| \(!!sub\?\.active && sub\.source !== 'inspection'\);/.test(src.homeClient)
+    && /Free through \{freeThrough\} · from your inspection/.test(src.homeClient));
+  ok('founders: 999 founders → the founders’ price', hm.pickHomePrice({ alreadyFounder: false, founderCount: 999, hasStandard: true }) === 'founder');
+  ok('founders: the 1,000 cap → the standard price after', hm.FOUNDERS_CAP === 1000 && hm.pickHomePrice({ alreadyFounder: false, founderCount: 1000, hasStandard: true }) === 'standard');
+  ok('founders: full and no standard price → not available', hm.pickHomePrice({ alreadyFounder: false, founderCount: 1000, hasStandard: false }) === null);
+  ok('founders: a founder stays a founder past the cap', hm.pickHomePrice({ alreadyFounder: true, founderCount: 5000, hasStandard: true }) === 'founder');
+  ok('founders: Checkout picks the price with pickHomePrice and refuses with no tier', /const tier = pickHomePrice\(\{ alreadyFounder, founderCount: alreadyFounder \? 0 : await foundersTaken\(\), hasStandard: !!HOME_STANDARD_PRICE_ID\(\) \}\);/.test(src.homeCheckout)
+    && /if \(!tier\) return fail\('Not available yet\.', 503\);/.test(src.homeCheckout) && /line_items: \[\{ price: priceIdFor\(tier\), quantity: 1 \}\]/.test(src.homeCheckout));
+  ok('founders: the standard price is LEDRIX_HOME_STANDARD_PRICE_ID', /process\.env\.LEDRIX_HOME_STANDARD_PRICE_ID/.test(H) && /tier === 'founder' \? HOME_PRICE_ID\(\) : HOME_STANDARD_PRICE_ID\(\)/.test(H));
+  ok('founders: counted as DISTINCT people marked founder', /\.eq\('founder', true\)/.test(H) && /people\.add\(r\.user_id\)/.test(H) && /return people\.size;/.test(H));
+  ok('founders: the webhook stores founder from the subscription metadata', /founder: sub\.metadata\?\.founder === 'true',/.test(H));
   return c;
 }
 
@@ -139,9 +178,25 @@ const MUTANTS = [
   ['signup', 'the link lands on the form again', s => s.replace("/app/login?confirmed=1&next=${encodeURIComponent('/app/start')}", "/app/start")],
   ['webhook', 'home subscription events fall into company plans', s => s.replace(`        if (isHomeSubscription(sub)) { await applyHomeSubscription(await s.subscriptions.retrieve(sub.id)); break; }\n`, ``)],
   ['home', 'one home row per person', s => s.replace(`{ onConflict: 'stripe_subscription_id' }`, `{ onConflict: 'user_id' }`)],
-  ['homeCheckout', 'the subscription is not tagged', s => s.replace(`subscription_data: { metadata: meta },`, ``)],
+  ['homeCheckout', 'the subscription is not tagged', s => s.replace(`subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}) },`, ``)],
   ['homeCheckout', 'any home at all', s => s.replace(`homeCaller(req, homeId)`, `homeCaller(req)`)],
-  ['homeClient', 'a price written in the page', s => s.replace(`{price.cadence} · {price.amount}`, `Monthly · $4.99`)],
+  ['homeClient', 'a price written in the page', s => s.replace(`{sub?.price || price?.amount}`, `$4.99`)],
+  ['homeModel', 'a 30-day window', s => s.replace(`export const HOME_FREE_DAYS = 90;`, `export const HOME_FREE_DAYS = 30;`)],
+  ['homeModel', 'the LATEST claim starts the window (re-claim renews)', s => s.replace(`if (Number.isFinite(t) && t < first) first = t;`, `if (Number.isFinite(t) && (first === Infinity || t > first)) first = t;`)],
+  ['homeModel', 'an ended window still counts', s => s.replace(`const running = Number.isFinite(end) && end > p.nowMs;`, `const running = Number.isFinite(end);`)],
+  ['homeModel', 'the cap is 1,001', s => s.replace(`p.founderCount < FOUNDERS_CAP`, `p.founderCount <= FOUNDERS_CAP`)],
+  ['homeModel', 'no standard price after the founders', s => s.replace(`return p.hasStandard ? 'standard' : null;`, `return 'founder';`)],
+  ['homeModel', 'founders full, standard missing → founders’ price anyway', s => s.replace(`return p.hasStandard ? 'standard' : null;`, `return p.hasStandard ? 'standard' : 'founder';`)],
+  ['homeModel', 'a founder loses it past the cap', s => s.replace(`if (p.alreadyFounder || p.founderCount < FOUNDERS_CAP)`, `if (p.founderCount < FOUNDERS_CAP)`)],
+  ['home', 'an ended tenure’s claims count', s => s.replace(`.not('activated_at', 'is', null).is('ended_at', null).maybeSingle()`, `.not('activated_at', 'is', null).maybeSingle()`)],
+  ['home', 'founder never stored', s => s.replace(`    founder: sub.metadata?.founder === 'true',\n`, ``)],
+  ['home', 'founders counted as rows, not people', s => s.replace(`for (const r of (data as { user_id: string }[] | null) ?? []) people.add(r.user_id);`, `people.add(String(from));`)],
+  ['homeCheckout', 'trial_end even under 48 h', s => s.replace(`const trialEnd = checkoutTrialEnd(await homeFreeWindow(homeId), Date.now());`, `const w = await homeFreeWindow(homeId); const trialEnd = w ? Math.floor(Date.parse(w) / 1000) : undefined;`)],
+  ['homeCheckout', 'no trial in the window (pays twice)', s => s.replace(`subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}) },`, `subscription_data: { metadata: meta },`)],
+  ['homeCheckout', 'always the founders’ price', s => s.replace(`line_items: [{ price: priceIdFor(tier), quantity: 1 }]`, `line_items: [{ price: HOME_PRICE_ID(), quantity: 1 }]`)],
+  ['homeCheckout', 'checks out with no price', s => s.replace(`  if (!tier) return fail('Not available yet.', 503);\n`, ``)],
+  ['homeSub', 'the free window never turns it on', s => s.replace(`active: a.active, available: true`, `available: true`)],
+  ['homeClient', 'a free window shown as subscribed', s => s.replace(`(!!sub?.active && sub.source !== 'inspection')`, `!!sub?.active`)],
   ['api', 'the browser writes the plan', s => s.replace(`export async function redeemInviteCode`, `export const pay = () => workspace.from('company_plans').update({ status: 'active' });\nexport async function redeemInviteCode`)],
 ];
 

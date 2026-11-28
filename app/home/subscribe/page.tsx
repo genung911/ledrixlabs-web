@@ -1,6 +1,7 @@
 // /home/subscribe?home=<homeId> — Ledrix Home Intelligence checkout (owner 2026-11-28). The price is read from the
-// Stripe Price named by LEDRIX_HOME_PRICE_ID on the server, so no price is written in this code; with no price (or no
-// billing) the page says "Not available yet" instead of failing. Everything else happens in SubscribeClient.
+// Stripe Price a new subscriber gets now (LEDRIX_HOME_PRICE_ID for the first 1,000 founders, then
+// LEDRIX_HOME_STANDARD_PRICE_ID — homePriceForPage) on the server, so no price is written in this code; with no price (or
+// no billing) the page says "Not available yet" instead of failing. Everything else happens in SubscribeClient.
 import { homePriceForPage } from '@/lib/billing/home';
 import SubscribeClient from './SubscribeClient';
 

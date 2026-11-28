@@ -2,19 +2,24 @@
 // Stripe, NOT Apple in-app purchase; the Ledrix Home app's "Subscribe on ledrixlabs.com" opens /home/subscribe).
 // Imported by /api/home/subscribe/*, /api/home/subscription, the billing webhook and the /home/subscribe server page —
 // never by browser code. Same Stripe account and keys as inspector billing (lib/billing/server.ts, LEDRIX_STRIPE_*);
-// the one price is LEDRIX_HOME_PRICE_ID. home_subscriptions (SQL #164) is written ONLY here, with the service role,
+// LEDRIX_HOME_PRICE_ID is the founders' price ($2.99, the first 1,000 people) and LEDRIX_HOME_STANDARD_PRICE_ID the
+// price after that ($4.99) — the rules are in ./homeModel. home_subscriptions (SQL #164) is written ONLY here, with the service role,
 // from a Stripe subscription the webhook fetched fresh — a person can read their own rows and nothing more.
 //
-// Every home subscription carries metadata { kind: 'home', home_id, user_id } on the Checkout Session AND on the
+// Every home subscription carries metadata { kind: 'home', home_id, user_id, founder: 'true' | 'false' } on the Checkout Session AND on the
 // subscription itself; `kind === 'home'` is how the one billing webhook tells it from a company plan (whose kind is
 // launch / standard / early / comp, never 'home').
 import type Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { admin, configured, fail, stripe } from './server';
+import { FOUNDERS_CAP, freeWindowEnd, pickHomePrice } from './homeModel';
 
 export const HOME_KIND = 'home';
+/** The founders' price (the first 1,000 people). */
 export const HOME_PRICE_ID = () => process.env.LEDRIX_HOME_PRICE_ID ?? '';
+/** The standard price, for everyone after the first 1,000. Optional until the founders are full. */
+export const HOME_STANDARD_PRICE_ID = () => process.env.LEDRIX_HOME_STANDARD_PRICE_ID ?? '';
 /** Billing set up AND a Home price named — otherwise the page says "Not available yet". */
 export const homeConfigured = () => configured() && !!HOME_PRICE_ID();
 
@@ -27,12 +32,12 @@ const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export type HomeSubRow = {
   stripe_subscription_id: string; user_id: string; home_id: string; stripe_customer_id: string | null;
-  status: string; current_period_end: string | null; updated_at: string;
+  status: string; current_period_end: string | null; updated_at: string; founder?: boolean | null;
 };
 
 /** "$4.99" + "Monthly" from the Stripe Price — nothing about the price is written in this code. */
-export async function homePrice(s: Stripe): Promise<{ amount: string; cadence: string } | null> {
-  const id = HOME_PRICE_ID(); if (!id) return null;
+export async function homePrice(s: Stripe, id: string = HOME_PRICE_ID()): Promise<{ amount: string; cadence: string } | null> {
+  if (!id) return null;
   const p = await s.prices.retrieve(id);
   if (!p.active || p.unit_amount == null) return null;
   const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: p.currency.toUpperCase() }).format(p.unit_amount / 100);
@@ -41,11 +46,70 @@ export async function homePrice(s: Stripe): Promise<{ amount: string; cadence: s
   return { amount, cadence };
 }
 
-/** The price for the /home/subscribe server page; null (→ "Not available yet") when unset, inactive or unreachable. */
+// Prices change rarely and /api/home/subscription is polled by the app: remember each Stripe Price for 10 minutes.
+const priceCache = new Map<string, { at: number; v: { amount: string; cadence: string } | null }>();
+export async function homePriceCached(id: string): Promise<{ amount: string; cadence: string } | null> {
+  if (!id) return null;
+  const hit = priceCache.get(id); if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.v;
+  try { const v = await homePrice(stripe(), id); priceCache.set(id, { at: Date.now(), v }); return v; }
+  catch (e) { console.error('home price', e instanceof Error ? e.message : e); return null; }
+}
+
+/** The Stripe Price id for a tier. */
+export const priceIdFor = (tier: 'founder' | 'standard') => tier === 'founder' ? HOME_PRICE_ID() : HOME_STANDARD_PRICE_ID();
+
+/**
+ * The price a NEW subscriber gets right now, for the /home/subscribe server page (the page then prefers the signed-in
+ * person's own price from /api/home/subscription — a founder keeps the founders' price). null → "Not available yet".
+ */
 export async function homePriceForPage(): Promise<{ amount: string; cadence: string } | null> {
   if (!homeConfigured()) return null;
-  try { return await homePrice(stripe()); }
-  catch (e) { console.error('home price', e instanceof Error ? e.message : e); return null; }
+  try {
+    const tier = pickHomePrice({ alreadyFounder: false, founderCount: await foundersTaken(), hasStandard: !!HOME_STANDARD_PRICE_ID() });
+    return tier ? await homePriceCached(priceIdFor(tier)) : null;
+  } catch (e) { console.error('home price', e instanceof Error ? e.message : e); return null; }
+}
+
+/**
+ * How many people are founders, for the 1,000 cap (service role). Below the cap the plain row count is enough — rows ≥
+ * people, so "fewer than 1,000 rows" already means fewer than 1,000 people; at or past it, count DISTINCT user_id by
+ * paging (PostgREST returns at most 1,000 rows a request), stopping once 1,000 are seen.
+ *
+ * Race tolerance (accepted by the owner: "a few over 1,000 is acceptable"): the count is read when a Checkout is
+ * created, but a row only exists once the webhook lands after payment, so Checkouts opened around the 1,000th
+ * subscriber all see fewer than 1,000 and all get the founders' price. The overshoot is bounded by the Checkouts open at
+ * that moment (a Checkout Session expires after 24 hours). There is deliberately no lock.
+ */
+export async function foundersTaken(): Promise<number> {
+  const db = admin();
+  const { count, error } = await db.from('home_subscriptions').select('user_id', { count: 'exact', head: true }).eq('founder', true);
+  if (error) throw new Error(error.message);
+  if ((count ?? 0) < FOUNDERS_CAP) return count ?? 0;
+  const people = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error: e } = await db.from('home_subscriptions').select('user_id').eq('founder', true).order('user_id').range(from, from + 999);
+    if (e) throw new Error(e.message);
+    for (const r of (data as { user_id: string }[] | null) ?? []) people.add(r.user_id);
+    if (people.size >= FOUNDERS_CAP || (data?.length ?? 0) < 1000) break;
+  }
+  return people.size;
+}
+
+/**
+ * The end of this home's free window from its inspection (ISO), or null — read with the service role AFTER the caller's
+ * access was checked (homeCaller). The CURRENT tenure is the one activated and not ended (one per home, the
+ * home_tenures_one_active index); a buyer's pending tenure isn't current until it activates. Rules: ./homeModel.
+ */
+export async function homeFreeWindow(homeId: string): Promise<string | null> {
+  const db = admin();
+  const { data: tenure, error } = await db.from('home_tenures').select('id')
+    .eq('home_id', homeId).not('activated_at', 'is', null).is('ended_at', null).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!tenure) return null;
+  const { data: reports, error: e } = await db.from('home_tenure_reports').select('claimed_at')
+    .eq('tenure_id', (tenure as { id: string }).id).order('claimed_at', { ascending: true }).limit(100);
+  if (e) throw new Error(e.message);
+  return freeWindowEnd(((reports as { claimed_at: string }[] | null) ?? []).map(r => r.claimed_at));
 }
 
 /**
@@ -98,6 +162,7 @@ export async function applyHomeSubscription(sub: Stripe.Subscription): Promise<v
     stripe_subscription_id: sub.id, user_id: userId, home_id: homeId,
     stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null,
     status: sub.status,
+    founder: sub.metadata?.founder === 'true',
     current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'stripe_subscription_id' });

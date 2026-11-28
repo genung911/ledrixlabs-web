@@ -1,12 +1,19 @@
 // /api/home/subscribe/checkout — Ledrix Home Intelligence (owner 2026-11-28: paid on the website with Stripe, not Apple
-// in-app purchase). A Stripe-hosted Checkout for the one monthly price, LEDRIX_HOME_PRICE_ID, for one home the signed-in
-// person holds (has_home_access, as them). Nothing here turns anything on — only the signed billing webhook writes
-// home_subscriptions (lib/billing/home.ts).
+// in-app purchase). A Stripe-hosted Checkout for one home the signed-in person holds (has_home_access, as them). Nothing
+// here turns anything on — only the signed billing webhook writes home_subscriptions (lib/billing/home.ts).
+//
+//   Price (owner 2026-11-28, lib/billing/homeModel.ts pickHomePrice): a founder (any earlier founder row of theirs) or one
+//   of the first 1,000 people → LEDRIX_HOME_PRICE_ID and metadata founder 'true'; after that
+//   LEDRIX_HOME_STANDARD_PRICE_ID, founder 'false'; founders full with no standard price set → 503 "Not available yet".
+//   Free window: inside the home's 90 days from its inspection, billing starts when the window ends (trial_end), so
+//   nobody pays twice — only when that is ≥ 48 hours away, which Stripe requires (checkoutTrialEnd); closer, it bills now.
 //
 //   POST { homeId }   Authorization: Bearer <the person's access token>   →   { url }
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE, fail, stripe } from '@/lib/billing/server';
-import { HOME_KIND, HOME_PRICE_ID, homeCaller, homeConfigured, homeSubRows, isLive } from '@/lib/billing/home';
+import { HOME_KIND, HOME_STANDARD_PRICE_ID, foundersTaken, homeCaller, homeConfigured, homeFreeWindow, homeSubRows, isLive, priceIdFor } from '@/lib/billing/home';
+import { pickHomePrice } from '@/lib/billing/homeModel';
+import { checkoutTrialEnd } from '@/lib/billing/model';
 
 export const runtime = 'nodejs';
 
@@ -20,15 +27,20 @@ export async function POST(req: NextRequest) {
   if (rows.some(r => r.home_id === homeId && isLive(r.status))) return fail('You’re already subscribed for this home.', 409);
   const customer = rows.find(r => r.stripe_customer_id)?.stripe_customer_id ?? undefined;   // one Stripe customer per person
 
-  const meta = { kind: HOME_KIND, home_id: homeId, user_id: who.userId };
+  const alreadyFounder = rows.some(r => r.founder === true);
+  const tier = pickHomePrice({ alreadyFounder, founderCount: alreadyFounder ? 0 : await foundersTaken(), hasStandard: !!HOME_STANDARD_PRICE_ID() });
+  if (!tier) return fail('Not available yet.', 503);
+  const trialEnd = checkoutTrialEnd(await homeFreeWindow(homeId), Date.now());
+
+  const meta = { kind: HOME_KIND, home_id: homeId, user_id: who.userId, founder: tier === 'founder' ? 'true' : 'false' };
   const back = `${SITE}/home/subscribe?home=${encodeURIComponent(homeId)}`;
   const session = await stripe().checkout.sessions.create({
     mode: 'subscription',
     ...(customer ? { customer } : { customer_email: who.email ?? undefined }),
     client_reference_id: who.userId,
-    line_items: [{ price: HOME_PRICE_ID(), quantity: 1 }],
+    line_items: [{ price: priceIdFor(tier), quantity: 1 }],
     metadata: meta,
-    subscription_data: { metadata: meta },
+    subscription_data: { metadata: meta, ...(trialEnd ? { trial_end: trialEnd } : {}) },
     success_url: `${SITE}/home/subscribe/done?home=${encodeURIComponent(homeId)}`,
     cancel_url: back,
   });
