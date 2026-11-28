@@ -8,9 +8,11 @@
 // The repair statuses (home_finding_status) are read as the person too, so RLS decides those as well.
 //
 //   POST { homeId }   Authorization: Bearer <the person's access token>   →   { reports: [...] }
+//   Each report also carries `limitations: [{ item, reason }]` — what couldn't be checked, as the Home Record shows it.
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { publishedFindings, publishedSpecs } from '@/lib/publishedRecord';
+import { selectLimitations } from '@/lib/homeLimitations';
 
 export const runtime = 'nodejs';
 
@@ -51,10 +53,14 @@ export async function POST(req: NextRequest) {
   const { data: statuses } = await asPerson.from('home_finding_status')
     .select('share_id, anomaly_ref, status, check_requested_at, verified_at, verified_name').in('share_id', shareIds);
 
+  // WHAT COULDN'T BE CHECKED (h5, Inspection Recap, 2026-11-28): the same list the Home Record shows, per report.
+  const limits = new Map<string, { item: string; reason: string }[]>();
+  await Promise.all(shareIds.map(async id => { limits.set(id, await selectLimitations(id).catch(() => [])); }));
+
   const reports = (recs ?? []).map((r: any) => ({
     shareId: r.share_id, address: r.address ?? null, date: r.inspection_date ?? null, type: r.inspection_type ?? null,
     inspector: r.inspector ?? null, company: r.company ?? null, yearBuilt: r.year_built ?? null, sqft: r.sqft ?? null,
-    findings: publishedFindings(r.anomalies), specs: publishedSpecs(r.specs),
+    findings: publishedFindings(r.anomalies), specs: publishedSpecs(r.specs), limitations: limits.get(String(r.share_id)) ?? [],
     statuses: (statuses ?? []).filter((s: any) => s.share_id === r.share_id).map((s: any) => ({
       ref: s.anomaly_ref, status: s.status, checkRequested: !!s.check_requested_at, verified: !!s.verified_at, verifiedBy: s.verified_name ?? null,
     })),
