@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
   const { data: recs } = await admin.from('home_records').select(RECORD_FIELDS).in('share_id', shareIds);
   const { data: statuses } = await asPerson.from('home_finding_status')
-    .select('share_id, anomaly_ref, status, check_requested_at, verified_at, verified_name').in('share_id', shareIds);
+    .select('share_id, anomaly_ref, status, check_requested_at, verified_at, verified_name, scheduled_on, scheduled_with').in('share_id', shareIds);
 
   // WHAT COULDN'T BE CHECKED (h5, Inspection Recap, 2026-11-28): the same list the Home Record shows, per report.
   const limits = new Map<string, { item: string; reason: string }[]>();
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
     findings: publishedFindings(r.anomalies), specs: publishedSpecs(r.specs), limitations: limits.get(String(r.share_id)) ?? [],
     statuses: (statuses ?? []).filter((s: any) => s.share_id === r.share_id).map((s: any) => ({
       ref: s.anomaly_ref, status: s.status, checkRequested: !!s.check_requested_at, verified: !!s.verified_at, verifiedBy: s.verified_name ?? null,
+      scheduledOn: s.scheduled_on ?? null, scheduledWith: s.scheduled_with ?? null,   // #168 (2026-11-28): a booked repair's day and who
     })),
   })).sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
   return NextResponse.json({ reports });
