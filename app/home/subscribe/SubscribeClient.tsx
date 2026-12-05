@@ -49,7 +49,7 @@ function Mark() {
 }
 
 /** The email-code sign-in the Home Record claim uses (LedrixPanel), minus account creation. */
-function SignIn() {
+export function SignIn() {
   const [email, setEmail] = useState(''), [code, setCode] = useState('');
   const [sent, setSent] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const send = async () => {
