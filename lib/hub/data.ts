@@ -45,6 +45,11 @@ export type HubData = {
   home: HomeRef; tenureId: string | null; items: Item[]; facts: Fact[]; alerts: Alert[]; reminders: Reminder[];
   projects: Project[]; events: DoneEvent[]; findings: Finding[]; reports: Report[]; docs: Doc[]; people: Person[];
   plan: PlanRoom[]; frontFaces: string | null; weather: { lat: number; lon: number; label: string | null } | null;
+  /** The floor plan the owner drew (home_specs home_floor_plan, as the phone saved it) and the house's outline
+   *  (home_exterior, #171): what the 3D house is built from (ledrix-app 2026-12-06, "Floor plan on the website"). */
+  drawing: unknown; exterior: unknown;
+  /** What "Check your walls" confirmed on each side (hose bibs, meters): where the 3D house's labels go when the outline has no mark. */
+  wallSides: Record<string, string[]> | null;
   hubSensors: HubSensor[]; latest: Latest; errors: string[];
 };
 
@@ -80,6 +85,7 @@ export async function loadHome(home: HomeRef, userId: string): Promise<HubData> 
   const errors: string[] = [];
   const h = home.id;
   const tenureQ = supabase.rpc('my_tenure', { p_home: h });
+  const exteriorQ = supabase.from('home_exterior').select('payload').eq('home_id', h).maybeSingle();
   const [items, specs, alerts, events, docs, access, prefs, tenure, hubSensorRows, recentHours, records] = await Promise.all([
     supabase.from('home_items').select('id, kind, name, room, system_id, node_id, make, model, serial, year, status, status_note, notes, origin, confirmed_at').eq('home_id', h),
     supabase.from('home_specs').select('node_id, label, value').eq('home_id', h),
@@ -113,12 +119,16 @@ export async function loadHome(home: HomeRef, userId: string): Promise<HubData> 
   let plan: PlanRoom[] = [];
   let frontFaces: string | null = null;
   let weather: HubData['weather'] = null;
+  let drawing: unknown = null;
+  let wallSides: HubData['wallSides'] = null;
   const facts: Fact[] = [];
   for (const s of specRows) {
     const node = String(s.node_id ?? ''), label = String(s.label ?? ''), value = String(s.value ?? '');
     if (node.startsWith('item_place_')) { const p = json(value); if (p) places.set(node.slice('item_place_'.length), p); continue; }
     if (node === 'home_inside_walk') plan = planFrom(json(value));
     if (node === 'home_front_faces') frontFaces = value.trim() || null;
+    if (node === 'home_floor_plan') drawing = json(value);
+    if (node === 'home_wall_facts') { const wf = json(value); if (wf && typeof wf === 'object') wallSides = Object.fromEntries(Object.entries(wf).map(([k, v]: [string, any]) => [k, Array.isArray(v?.features) ? v.features.map(String) : []])); }
     // The weather station's place (public weather for the town — not a reading from the house).
     if (node.startsWith('weather_loc_') && !weather) { const w = json(value); if (w && Number.isFinite(+w.lat) && Number.isFinite(+w.lon)) weather = { lat: +w.lat, lon: +w.lon, label: str(w.label) }; }
     if (readableFact(node, label, value)) facts.push({ nodeId: node, label: label || node, value });
@@ -149,8 +159,10 @@ export async function loadHome(home: HomeRef, userId: string): Promise<HubData> 
     }
   }
 
+  const ext = await exteriorQ;
+  const exterior = ext.error ? null : (ext.data as any)?.payload ?? null;
   return {
-    home, tenureId, errors, facts, plan, frontFaces, weather, hubSensors, latest, reports, findings,
+    home, tenureId, errors, facts, plan, frontFaces, weather, hubSensors, latest, reports, findings, drawing, exterior, wallSides,
     items: ((items.data ?? []) as any[]).map(i => ({
       id: String(i.id), kind: String(i.kind), name: String(i.name ?? ''), room: str(i.room), systemId: str(i.system_id), nodeId: str(i.node_id),
       make: str(i.make), model: str(i.model), serial: str(i.serial), year: num(i.year), status: str(i.status), statusNote: str(i.status_note),
@@ -281,6 +293,17 @@ export function needsOf(d: HubData): Need[] {
   const guesses = d.items.filter(i => i.origin === 'starter' && !i.confirmedAt);
   if (guesses.length) out.push({ kind: 'guess', key: 'guesses', items: guesses });
   return out;
+}
+
+/** The sky at the home now, for the 3D house (ledrix-app houseSky): the hour's weather code and temperature, and a freeze
+ *  tonight when the day's low is at or under 32°. Same public source and the same rounded place as outsideNow. */
+export async function skyAt(w: NonNullable<HubData['weather']>): Promise<{ code: number; tempF: number; low: number } | null> {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${w.lat.toFixed(1)}&longitude=${w.lon.toFixed(1)}&current=temperature_2m,weather_code&daily=temperature_2m_min&temperature_unit=fahrenheit&forecast_days=1&timezone=auto`;
+  try {
+    const j = await (await fetch(u)).json();
+    const code = Number(j?.current?.weather_code), tempF = Number(j?.current?.temperature_2m), low = Number(j?.daily?.temperature_2m_min?.[0]);
+    return Number.isFinite(code) && Number.isFinite(tempF) ? { code, tempF, low } : null;
+  } catch { return null; }
 }
 
 /** Outside now and tonight's low, from Open-Meteo for the home's town (the same public source the phone uses). */

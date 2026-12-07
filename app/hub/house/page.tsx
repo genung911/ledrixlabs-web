@@ -3,9 +3,13 @@
 // Hub · House — what the house has, in four areas, with where each thing is; the floor plan from the inside walk; and
 // the papers (mockup board "House"). Item photos stay on the phone, so rows show the words only.
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useHub } from '../HubShell';
 import { K, card, small, h2, List, Row, Two, PageHead, OnYourPhone, Empty } from '../ui';
 import { areaOf, shortDate, type Area, type PlanRoom } from '@/lib/hub/data';
+
+// The floor plan in 3D, viewing and building (ledrix-app 2026-12-06, "Floor plan on the website"); the browser only.
+const HouseStudio = dynamic(() => import('@/components/plan/HouseStudio'), { ssr: false });
 
 const AREAS: Area[] = ['Structure', 'Systems', 'Utility', 'Safety'];
 const STATUS: Record<string, { t: string; c: string }> = {
@@ -29,6 +33,8 @@ export default function House() {
   return (<>
     <PageHead title="House" sub={data.home.address ?? undefined} />
 
+    {data.drawing ? <HouseStudio data={data} editable={data.home.level !== 'viewer'} /> : null}
+
     <div role="tablist" aria-label="Areas of the house" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       {AREAS.map(a => { const on = a === area, n = by(a).length; return (
         <button key={a} type="button" role="tab" aria-selected={on} onClick={() => setArea(a)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 22, font: 'inherit', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${on ? K.ink : K.line}`, background: on ? K.ink : '#fff', color: on ? '#fff' : K.ink, fontWeight: 600 }}>
@@ -51,11 +57,11 @@ export default function House() {
       </section>
 
       <aside style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <section aria-labelledby="fp" style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {data.drawing ? null : <section aria-labelledby="fp" style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline' }}><h2 id="fp" style={{ ...h2, fontSize: 18, flexGrow: 1 }}>Floor plan</h2><span style={small}>Main floor</span></div>
           {data.plan.length ? <Plan rooms={data.plan.filter(p => p.floor === 'main')} /> : <span style={small}>No rooms walked yet.</span>}
           <OnYourPhone text={data.plan.length ? 'Walk the rest of the house in the Ledrix Home app to finish the plan.' : 'Walk the house in the Ledrix Home app and the plan draws itself here.'} />
-        </section>
+        </section>}
 
         {about.length > 0 && <section aria-labelledby="ab" style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h2 id="ab" style={{ ...h2, fontSize: 18, marginBottom: 4 }}>About the house</h2>
