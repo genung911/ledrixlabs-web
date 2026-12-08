@@ -244,3 +244,95 @@ export function sizeToAsk(room: DrawRoom, seen: { long: number; short: number } 
 }
 /** A side of the plan ("left", "back"…) as a drawn room's wall. */
 export const sideOfPlan = (s: 'left' | 'right' | 'back' | 'front'): Side => (s === 'left' ? 'L' : s === 'right' ? 'R' : s === 'back' ? 'T' : 'B');
+
+// ─── OVERLAPS ARE ALLOWED, SHOWN AND SETTLED (owner 2026-12-07, mockup PiC26g4eFhefrDQukV2Eze, "Mockup approved") ─────
+// "When Ledrix reads a room and I approved dimensions, the room overlapped… Are we able to let rooms overlap, but make that
+// area red on the 2d layout and suggest fixes or give options to fix?" A drag, a typed size or a read may leave two rooms
+// overlapping; the shared area is drawn red with its size, and these are the fixes, best first.
+
+/** The narrowest a room of each kind can honestly be, in feet: a fix that leaves less is offered but flagged. */
+const MIN_WIDE: Partial<Record<InKind, number>> = { closet: 2, pantry: 2, hall: 3, entry: 4, half_bath: 3, laundry: 4, bathroom: 5, stairs: 3, utility: 3 };
+export const minWide = (k: InKind) => MIN_WIDE[k] ?? 7;
+const ft1 = (v: number) => Math.round(v * 10) / 10;
+const ftWord = (v: number) => `${ft1(v)} ft`;
+
+/** Two rooms that overlap, and the area they share. */
+export type Clash = { a: DrawRoom; b: DrawRoom; box: Box };
+/** Every pair of rooms on one floor that overlap (clashes: more than a square foot, neither nested in the other). */
+export function clashList(rooms: readonly DrawRoom[]): Clash[] {
+  const out: Clash[] = [];
+  for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
+    const a = rooms[i], b = rooms[j]; if (!clashes(a, b)) continue;
+    const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+    out.push({ a, b, box: { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, d: Math.min(a.y + a.d, b.y + b.d) - y } });
+  }
+  return out;
+}
+
+/** One way to end an overlap: one room's wall moved to the other's. `ok` false when it leaves that room too narrow. */
+export type ClashFix = { roomId: string; next: DrawRoom; title: string; sub: string; ok: boolean; change: number };
+/** The fixes for one overlap: each room's wall that crosses into the other pulled back to the other's wall, on whichever
+ *  side ends it. Plausible fixes first, then the smallest change of area. */
+export function clashFixes(c: Clash): ClashFix[] {
+  const fixes: ClashFix[] = [];
+  const add = (r: DrawRoom, o: DrawRoom, next: DrawRoom, axis: 'w' | 'd') => {
+    if (next.w < 0.5 || next.d < 0.5) return;
+    const size = axis === 'w' ? next.w : next.d, word = axis === 'w' ? 'wide' : 'deep';
+    const ok = Math.min(next.w, next.d) >= minWide(r.kind) - 0.01;
+    const keep = axis === 'w' ? o.w : o.d;
+    fixes.push({ roomId: r.id, next, ok, change: Math.abs(r.w * r.d - next.w * next.d),
+      title: `${r.name} is ${ftWord(size)} ${word}`,
+      sub: ok ? `Its wall moves to the ${o.name.toLowerCase()}'s · ${o.name} stays ${ftWord(keep)}` : `Too narrow for a${/^[aeiou]/i.test(r.name) ? 'n' : ''} ${r.name.toLowerCase()}` });
+  };
+  for (const [r, o] of [[c.a, c.b], [c.b, c.a]] as const) {
+    // r's right wall back to o's left, or r's left wall up to o's right; the same front to back.
+    if (r.x < o.x) add(r, o, { ...r, w: o.x - r.x }, 'w');
+    if (r.x + r.w > o.x + o.w) add(r, o, { ...r, x: o.x + o.w, w: r.x + r.w - (o.x + o.w) }, 'w');
+    if (r.y < o.y) add(r, o, { ...r, d: o.y - r.y }, 'd');
+    if (r.y + r.d > o.y + o.d) add(r, o, { ...r, y: o.y + o.d, d: r.y + r.d - (o.y + o.d) }, 'd');
+  }
+  return fixes.sort((p, q) => (p.ok === q.ok ? p.change - q.change : p.ok ? -1 : 1));
+}
+/** How an overlap is said: "They share a strip 3 ft wide and 12 ft long." */
+export const clashWords = (c: Clash) => {
+  const thin = Math.min(c.box.w, c.box.d), long = Math.max(c.box.w, c.box.d);
+  return `They share a strip ${ftWord(thin)} wide and ${ftWord(long)} long.`;
+};
+
+// ─── ACROSS THE FRONT (same mockup, part 2): the street wall, left to right, as a builder's plan states it ────────────
+/** One stretch of the front: the room (or the garage) nearest the street over [x0, x1]. */
+export type FrontSeg = { id: string; name: string; x0: number; x1: number };
+/** The front, left to right: for each stretch, whatever is nearest the street (y is back from the street). The garage is
+ *  passed in like a room (id 'garage'). Stretches with nothing are left out. */
+export function acrossFront(boxes: ReadonlyArray<Box & { id: string; name: string }>, W: number): FrontSeg[] {
+  const xs = [...new Set([0, W, ...boxes.flatMap(b => [b.x, b.x + b.w])].map(ft1))].filter(x => x >= 0 && x <= W).sort((p, q) => p - q);
+  const segs: FrontSeg[] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    const m = (xs[i] + xs[i + 1]) / 2;
+    const at = boxes.filter(b => m > b.x && m < b.x + b.w).sort((p, q) => p.y - q.y)[0];
+    if (!at) continue;
+    const last = segs[segs.length - 1];
+    if (last && last.id === at.id && Math.abs(last.x1 - xs[i]) < 0.05) last.x1 = xs[i + 1];
+    else segs.push({ id: at.id, name: at.name, x0: xs[i], x1: xs[i + 1] });
+  }
+  return segs;
+}
+/** The front's stretches set to new widths (same order): where each stretch now starts and ends. */
+export function frontSpans(segs: readonly FrontSeg[], widths: readonly number[]): Array<[number, number]> {
+  let x = segs.length ? segs[0].x0 : 0;
+  return segs.map((_, i) => { const a = x; x = ft1(x + widths[i]); return [a, x]; });
+}
+/** The walls between stretches that moved: [old x, new x] — for the outline and the garage to follow. */
+export function frontMoves(segs: readonly FrontSeg[], widths: readonly number[]): Array<[number, number]> {
+  const sp = frontSpans(segs, widths);
+  return segs.slice(0, -1).map((s, i): [number, number] => [s.x1, sp[i][1]]).filter(([o, n]) => Math.abs(o - n) > 0.05);
+}
+/** Each room on the front takes its stretches' new edges — the whole room, even where part of it hid behind another room
+ *  (that hidden part is the overlap the new widths settle). Rooms off the front stay; anything that then overlaps is red. */
+export function frontRooms(rooms: readonly DrawRoom[], segs: readonly FrontSeg[], widths: readonly number[]): DrawRoom[] {
+  const sp = frontSpans(segs, widths);
+  return rooms.map(r => { const mine = segs.map((s, i) => (s.id === r.id ? sp[i] : null)).filter((v): v is [number, number] => !!v);
+    if (!mine.length) return r;
+    const x0 = Math.min(...mine.map(m => m[0])), x1 = Math.max(...mine.map(m => m[1]));
+    return Math.abs(x0 - r.x) < 0.05 && Math.abs(x1 - (r.x + r.w)) < 0.05 ? r : { ...r, x: x0, w: ft1(x1 - x0) }; });
+}

@@ -232,6 +232,78 @@ export function setLength(s: Shape, i: number, len: number, src: RunSrc = 'owner
   return { ...s, runs: rebalance(runs, [i], vec(r.dir, r1(len) - r.len)) };
 }
 
+/** A wall across the house moved sideways (owner 2026-12-07, "Across the front", mockup PiC26g4eFhefrDQukV2Eze): every
+ *  inside corner's wall standing at `xOld` (not the house's own left or right side) moves to `xNew` — the two walls it
+ *  joins get longer and shorter so the loop stays closed — and the garage, porch or patio whose side was there follows. */
+export function moveWallX(s: Shape, xOld: number, xNew: number): Shape {
+  const d = r1(xNew - xOld); if (!d) return s;
+  const pr = plannedRuns(s.runs), { W } = bounds(s.runs), n = s.runs.length, runs = s.runs.slice();
+  const flat = (r: Run) => !r.kind && (norm(r.dir) === 0 || norm(r.dir) === 180);
+  for (const { i, p, q } of pr) {
+    if (Math.abs(p.x - q.x) > 0.05 || Math.abs(p.x - xOld) > 0.3 || p.x < 0.05 || p.x > W - 0.05) continue;
+    const a = (i - 1 + n) % n, b = (i + 1) % n; if (!flat(runs[a]) || !flat(runs[b])) continue;
+    const la = runs[a].len + d * Math.cos(rad(runs[a].dir)), lb = runs[b].len - d * Math.cos(rad(runs[b].dir));
+    if (la < 0.5 || lb < 0.5) continue;
+    // The next wall starts `sh` feet further along, so what is on it (a garage door, a meter) keeps its place on the house.
+    const sh = d * Math.cos(rad(runs[b].dir)), nb = runs[b];
+    runs[a] = { ...runs[a], len: r1(la) };
+    runs[b] = { ...nb, len: r1(lb), items: nb.items.map(it => ({ ...it, a: r1(Math.max(0, it.a - sh)), b: r1(Math.max(0, it.b - sh)) })).filter(it => it.b > it.a),
+      feats: nb.feats.map(f => ({ ...f, at: r1(Math.max(0, f.at - sh)) })) };
+  }
+  const parts = s.parts.map(pt => Math.abs(pt.x - xOld) < 0.3 ? { ...pt, x: r1(xNew), w: r1(pt.w - d) }
+    : Math.abs(pt.x + pt.w - xOld) < 0.3 ? { ...pt, w: r1(pt.w + d) } : pt);
+  return { ...s, runs, parts };
+}
+
+// ─── WHAT CAME FROM OUTSIDE, EDITED ON THE DRAWING (owner 2026-12-07: "We should be able to edit items drawn from exterior
+//     as well like the garage size or a window" → mockup P7Up4sbQkJWTAirASHUu6w → "All 3") ─────────────────────────────
+/** One outside part changed (`patch`) or taken off (null). */
+export function setPart(s: Shape, k: number, patch: Partial<Part> | null): Shape {
+  if (!s.parts[k]) return s;
+  const parts = patch === null ? s.parts.filter((_, i) => i !== k)
+    : s.parts.map((p, i) => (i === k ? { ...p, ...patch, x: r1(patch.x ?? p.x), y: r1(patch.y ?? p.y), w: r1(Math.max(1, patch.w ?? p.w)), d: r1(Math.max(1, patch.d ?? p.d)) } : p));
+  return { ...s, parts };
+}
+/** One window or door on a wall changed (`patch`, feet along the wall) or taken off (null) — a photo misread. */
+export function setItem(s: Shape, i: number, j: number, patch: Partial<Run['items'][number]> | null): Shape {
+  const r = s.runs[i]; if (!r?.items[j]) return s;
+  const runs = s.runs.slice();
+  const items = patch === null ? r.items.filter((_, k) => k !== j)
+    : r.items.map((it, k) => { if (k !== j) return it; const a = r1(Math.max(0, patch.a ?? it.a)), b = r1(Math.min(r.len, patch.b ?? it.b)); return { ...it, ...patch, a, b }; });
+  runs[i] = { ...r, items: items.filter(it => it.b > it.a) };
+  return { ...s, runs };
+}
+/** How far along wall `i` the plan point (x, y) is, in feet from the wall's start. */
+export function alongRun(s: Shape, i: number, x: number, y: number): number {
+  const r = plannedRuns(s.runs)[i]; if (!r) return 0;
+  const L = r.run.len || 1, ux = (r.q.x - r.p.x) / L, uy = (r.q.y - r.p.y) / L;
+  return Math.max(0, Math.min(L, (x - r.p.x) * ux + (y - r.p.y) * uy));
+}
+export type GarageDoors = 'double' | 'two' | 'side';
+/** The garage's street wall and its outer side wall (the one at the house's edge), and its garage doors now. */
+export function garageWalls(s: Shape, g: Part): { front: number | null; side: number | null; doors: Array<{ i: number; j: number; w: number }>; mode: GarageDoors | null } {
+  const pr = plannedRuns(s.runs), { W } = bounds(s.runs);
+  const span = (a: number, b: number, lo: number, hi: number) => Math.min(Math.max(a, b), hi) - Math.max(Math.min(a, b), lo) > 1;
+  const front = pr.find(r => Math.abs(r.p.y - r.q.y) < 0.05 && Math.abs(r.p.y - g.y) < 0.3 && span(r.p.x, r.q.x, g.x, g.x + g.w))?.i ?? null;
+  const outerX = Math.abs(g.x + g.w - W) < 0.3 ? W : g.x < 0.3 ? 0 : null;
+  const side = outerX == null ? null : pr.find(r => Math.abs(r.p.x - r.q.x) < 0.05 && Math.abs(r.p.x - outerX) < 0.3 && span(r.p.y, r.q.y, g.y, g.y + g.d))?.i ?? null;
+  const doors = [front, side].flatMap(i => i == null ? [] : s.runs[i].items.map((it, j) => ({ i, j, it })).filter(z => z.it.kind === 'garage_door').map(z => ({ i: z.i, j: z.j, w: r1(z.it.b - z.it.a) })));
+  const onFront = doors.filter(d => d.i === front).length;
+  const mode = !doors.length ? null : side != null && doors.some(d => d.i === side) && !onFront ? 'side' : onFront >= 2 ? 'two' : 'double';
+  return { front, side, doors, mode };
+}
+/** The garage doors set: one double (`w` wide), two singles, or one on the side (side load). */
+export function setGarageDoors(s: Shape, g: Part, mode: GarageDoors, w = 16): Shape {
+  const gw = garageWalls(s, g); if (gw.front == null) return s;
+  const runs = s.runs.map((r, i) => (i === gw.front || i === gw.side ? { ...r, items: r.items.filter(it => it.kind !== 'garage_door') } : r));
+  const put = (i: number, at: number, width: number) => { const r = runs[i], a = r1(Math.max(0, at - width / 2)), b = r1(Math.min(r.len, at + width / 2)); runs[i] = { ...r, items: [...r.items, { kind: 'garage_door', a, b }] }; };
+  const s2 = { ...s, runs };
+  if (mode === 'side' && gw.side != null) put(gw.side, alongRun(s2, gw.side, g.x + g.w / 2, g.y + g.d / 2), w);
+  else if (mode === 'two') { put(gw.front, alongRun(s2, gw.front, g.x + g.w * 0.27, g.y), 8); put(gw.front, alongRun(s2, gw.front, g.x + g.w * 0.73, g.y), 8); }
+  else put(gw.front, alongRun(s2, gw.front, g.x + g.w / 2, g.y), w);
+  return { ...s, runs };
+}
+
 export type AddKind = 'step_out' | 'step_in' | 'bay' | 'tipout' | 'cut_corner' | 'curve';
 /** Add a step, bay window, tip-out, cut corner or curve to wall `i`, `at` feet from its start, `w` wide, `depth` deep. */
 export function addTo(s0: Shape, i: number, kind: AddKind, at: number, w: number, depth: number): Shape {

@@ -54,7 +54,20 @@ export type RoomRead = { kind: InKind; name: string; windows: number; windowsOnO
   /** Photos held low (counters edge-on, no ceiling line) — the read says so; the screen asks for one more from the chest. */
   lowShots?: number[];
   /** The far end of the space in the first photo — where to stand for the photo back (board H, "Stand here"). */
-  farEnd?: Box4 };
+  farEnd?: Box4;
+  /** What the room is finished in, read off the wide photo (owner 2026-12-07, mockup PptE7Km1qYDQ7o9JCJPnwP: "it can grab the
+   *  flooring from that room, and then it can spread that flooring through the room"). Absent when the photo can't tell. */
+  surfaces?: Surfaces;
+  /** The close-ups worth one more photo (same mockup, board 3): a counter, a fireplace — boxed on the photo that shows it. */
+  closeups?: Closeup[];
+  /** What the close-ups (or a clear wide view) show each of those is: "Quartz", "White shaker", "Gas insert, stone surround". */
+  details?: Array<{ what: CloseupKind; is: string }> };
+export const FLOOR_MATERIALS = ['carpet', 'hardwood', 'laminate', 'vinyl_plank', 'tile', 'stone', 'concrete'] as const;
+export type FloorMaterial = (typeof FLOOR_MATERIALS)[number];
+export type Surfaces = { floor?: { material: FloorMaterial; hex?: string }; wall?: { hex: string } };
+export const CLOSEUP_KINDS = ['counter', 'cabinet', 'fireplace', 'tub_surround'] as const;
+export type CloseupKind = (typeof CLOSEUP_KINDS)[number];
+export type Closeup = { what: CloseupKind; shot: number; box: Box4 };
 /** `heads`: the compass direction each shot looked (null for a library photo or no compass), same order as `shots`.
  *  `ways`: the way each shot looked in house terms (0 = toward the back, 90 = the right, as seen from the street), when
  *  Ledrix knew it because Ledrix asked for that shot — through a door, the other end, down the hall. Null where it didn't
@@ -123,6 +136,17 @@ export function roomFromRaw(raw: any): RoomRead | null {
     return FINDS.includes(k) ? { kind: k, where: where ?? '', ...(Number.isInteger(f?.photo) ? { shot: Number(f.photo) - 1 } : {}) } : null;
   }).filter(Boolean).slice(0, 6) as Find[];
   const windows = n(raw.windows);
+  const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toUpperCase() : undefined);
+  const fm = w(raw.surfaces?.floor?.material) as FloorMaterial, fh = hex(raw.surfaces?.floor?.color), wh = hex(raw.surfaces?.walls?.color);
+  const surfaces: Surfaces = { ...(FLOOR_MATERIALS.includes(fm) ? { floor: { material: fm, ...(fh ? { hex: fh } : {}) } } : {}), ...(wh ? { wall: { hex: wh } } : {}) };
+  const closeups = (Array.isArray(raw.closeups) ? raw.closeups : []).map((c: any) => {
+    const what = w(c?.what) as CloseupKind, b = box4(c?.box);
+    return CLOSEUP_KINDS.includes(what) && b && Number.isInteger(c?.photo) && c.photo >= 1 ? { what, shot: Number(c.photo) - 1, box: b } : null;
+  }).filter(Boolean).filter((c: Closeup, i: number, a: Closeup[]) => a.findIndex(x => x.what === c.what) === i).slice(0, 3) as Closeup[];
+  const details = (Array.isArray(raw.details) ? raw.details : []).map((x: any) => {
+    const what = w(x?.what) as CloseupKind, is = str(x?.is, 40);
+    return CLOSEUP_KINDS.includes(what) && is ? { what, is } : null;
+  }).filter(Boolean).slice(0, 4) as Array<{ what: CloseupKind; is: string }>;
   const inch = (v: unknown, lo = 6, hi = 1200) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
   const pt = (v: any): [number, number] | undefined => (Array.isArray(v) && v.length === 2 && v.every((q: any) => Number.isFinite(q) && q >= 0 && q <= 1) ? [Number(v[0]), Number(v[1])] : undefined);
   const walls: Measure[] = (Array.isArray(raw.walls) ? raw.walls : []).map((m: any, i: number) => {
@@ -141,7 +165,7 @@ export function roomFromRaw(raw: any): RoomRead | null {
   const ceil = inch(raw.ceiling_in, 72, 300);
   const far = box4(raw.far_end);
   const low = (Array.isArray(raw.low_photos) ? raw.low_photos : []).filter((q: any) => Number.isInteger(q) && q >= 1).map((q: number) => q - 1);
-  return { kind, name: str(raw.name, 40) ?? KIND_NAME[kind], windows, windowsOnOneWall: Math.min(windows, n(raw.windows_on_one_wall ?? raw.windows)), exits, finds,
+  return { kind, ...(surfaces.floor || surfaces.wall ? { surfaces } : {}), ...(closeups.length ? { closeups } : {}), ...(details.length ? { details } : {}), name: str(raw.name, 40) ?? KIND_NAME[kind], windows, windowsOnOneWall: Math.min(windows, n(raw.windows_on_one_wall ?? raw.windows)), exits, finds,
     ...(str(raw.hint, 80) ? { hint: str(raw.hint, 80) } : {}),
     ...(dims ? { dims } : {}), ...(ceil != null ? { ceilingIn: ceil, ...(str(raw.ceiling_from, 60) ? { ceilingFrom: str(raw.ceiling_from, 60) } : {}) } : {}),
     ...(walls.length ? { walls } : {}), ...(approx.length ? { approx } : {}), ...(low.length ? { lowShots: low } : {}), ...(far ? { farEnd: far } : {}) };
@@ -255,6 +279,9 @@ export function roomPrompt(n: number, ctx: { floor: Floor; cameFrom?: string; th
     '"exits":[{"label":"where it is, plainly: the door on the left / the opening ahead / the slider","to":"room"|"closet"|"outside"|"garage"|"stairs_up"|"stairs_down","guess":"what is likely through it, e.g. pantry, hall, or null","photo":the photo number it shows clearest in,"side":"left"|"center"|"right" — where it is in THAT photo,"at":[x,y] the centre of the doorway in THAT photo as fractions 0-1 of its width and height (0,0 top-left),"box":[left,top,right,bottom] the doorway\'s outline in THAT photo, same fractions,"type":"door" if it has (or is made for) a door, "opening" if it is an open way through — an open-plan area, an archway, a hall that carries on,"partial":true ONLY for an open way on (type "opening") whose far side is out of view — a hall that carries on or turns out of sight, an open area only partly in the photo. Never for a door: a door is walked through, so leave "partial" out for any door, even one at the photo\'s edge}],' +
     '"far_end":[left,top,right,bottom] in photo 1, the far end of this space — where to stand to take a photo back toward the camera — same fractions, or null,' +
     '"finds":[{"kind":"electrical_panel"|"water_heater"|"furnace"|"main_water_shutoff"|"gas_shutoff"|"attic_access"|"crawl_access","where":"a few words, e.g. back wall, under the sink","photo":number}],' +
+    '"surfaces":{"floor":{"material":"carpet"|"hardwood"|"laminate"|"vinyl_plank"|"tile"|"stone"|"concrete","color":"#rrggbb, its main colour as seen"} or null when the floor isn\'t clearly visible,"walls":{"color":"#rrggbb, the main wall paint colour"} or null},' +
+    '"closeups":[only for things IN THIS ROOM worth one close photo to identify: "counter" (kitchen or bath countertop — its material and pattern), "cabinet" (a kitchen cabinet door), "fireplace" (its firebox and front), "tub_surround" (a tub or shower surround); {"what":one of those,"photo":the photo it shows in,"box":[left,top,right,bottom] it in that photo, fractions 0-1}; [] when none],' +
+    '"details":[{"what":"counter"|"cabinet"|"fireplace"|"tub_surround","is":"what it is in a few words, e.g. Quartz, White shaker, Gas insert with stone surround, Tile"} — only for one a photo shows close and clear enough to tell; [] otherwise],' +
     '"hint":"if a shot is missing to see the whole room, the one shot to add in a few words, else null"' + (!measure ? '}\n' : ',' +
     '"length_in":the room\'s longer floor dimension wall to wall,"width_in":the shorter,"ceiling_in":this room\'s ceiling height,"ceiling_from":"how you know, e.g. the gap above the door",' +
     '"walls":[{"what":"which wall, plainly, e.g. the window wall","inches":number,"low":number,"high":number,"from":"the references used","photo":n,"a":[x,y],"b":[x,y]}],' +

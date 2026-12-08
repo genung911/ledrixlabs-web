@@ -60,13 +60,18 @@ export function spanOn(w: { p: Pt; q: Pt }, o: { p: Pt; q: Pt }): [number, numbe
  *  walls (houseTags.outsideFeats): the AC unit, the gas and electric meters, the hose bibs. */
 export type Outside3 = { parts?: ReadonlyArray<{ kind: string; x: number; y: number; w: number; d: number; covered?: boolean }>; feats?: ReadonlyArray<{ f: string; x: number; y: number; nx: number; ny: number }> };
 
-export function house3d(levels: Level3[], outsideIn: Outside3 = {}): House3 {
+/** `floorMats`: each room's floor as Floors, walls & paint records it (finishes.roomFloors, by room name in lower case) —
+ *  the walk's read, or the homeowner's (2026-12-07); a room without one keeps floorOf's guess. */
+export function house3d(levels: Level3[], outsideIn: Outside3 = {}, floorMats: Readonly<Record<string, Floor3['mat']>> = {}): House3 {
   const boxes: Box3[] = [], floors: Floor3[] = [], solids: Solid[] = [], heights: Record<string, number> = {};
   const all = levels.flatMap(l => l.walls.flatMap(w => [w.p, w.q]));
   const bounds = all.length ? { x0: Math.min(...all.map(p => p.x)), y0: Math.min(...all.map(p => p.y)), x1: Math.max(...all.map(p => p.x)), y1: Math.max(...all.map(p => p.y)) } : { x0: 0, y0: 0, x1: 1, y1: 1 };
   const cx = (bounds.x0 + bounds.x1) / 2, cy = (bounds.y0 + bounds.y1) / 2;
   const pads: Array<{ poly: Pt[] }> = [];
-  let start = { x: cx, y: bounds.y0 - 8, ang: Math.PI / 2 };
+  // WALK STARTS INSIDE (owner 2026-12-07: "I do not see where to tap into the home to walk around"): just inside the front
+  // door, facing in; with no drawn front door, the middle of the entry (else the biggest room on the first floor), facing
+  // the back. It used to start 8 ft out on the street, and a front door drawn as an opening left you there.
+  let start = { x: cx, y: bounds.y0 - 8, ang: Math.PI / 2 }, doorStart = false;
 
   levels.forEach((lv, li) => {
     const z = li * STOREY; heights[lv.key] = z;
@@ -75,7 +80,7 @@ export function house3d(levels: Level3[], outsideIn: Outside3 = {}): House3 {
       return (lv.wells ?? []).some(b => Math.max(0, Math.min(x1, b.x + b.w) - Math.max(x0, b.x)) * Math.max(0, Math.min(y1, b.y + b.d) - Math.max(y0, b.y)) > 0.5 * (x1 - x0) * (y1 - y0)); };
     for (const r of lv.rooms) {
       if (li > 0 && wellRoom(r.poly)) continue;
-      floors.push({ name: r.name, poly: r.poly, z, mat: floorOf(r.name), level: lv.key });
+      floors.push({ name: r.name, poly: r.poly, z, mat: floorMats[r.name.toLowerCase()] ?? floorOf(r.name), level: lv.key });
     }
     for (const w of lv.walls) {
       const vx = w.q.x - w.p.x, vy = w.q.y - w.p.y, L = Math.hypot(vx, vy); if (L < 0.2) continue;
@@ -112,7 +117,7 @@ export function house3d(levels: Level3[], outsideIn: Outside3 = {}): House3 {
           // The way in from outside: a drive from a garage door, a walk from the front door; the walk starts there.
           const nx = out * -uy, ny = out * ux, m = (a + b) / 2, px = w.p.x + ux * m, py = w.p.y + uy * m, half = (b - a) / 2 + (k === 'garage_door' ? 1 : 0.5), len = k === 'garage_door' ? 24 : 12;
           pads.push({ poly: [{ x: px - ux * half, y: py - uy * half }, { x: px + ux * half, y: py + uy * half }, { x: px + ux * half + nx * len, y: py + uy * half + ny * len }, { x: px - ux * half + nx * len, y: py - uy * half + ny * len }] });
-          if (k === 'door' && (start.y === bounds.y0 - 8 || ny < 0)) start = { x: px + nx * 8, y: py + ny * 8, ang: Math.atan2(-ny, -nx) };
+          if (k === 'door' && (!doorStart || ny < 0)) { start = { x: px - nx * 3, y: py - ny * 3, ang: Math.atan2(-ny, -nx) }; doorStart = true; }
         }
         at = b;
       }
@@ -150,6 +155,12 @@ export function house3d(levels: Level3[], outsideIn: Outside3 = {}): House3 {
   const shrubs: Pt[] = [];
   for (let x = bounds.x0 + 3; x < bounds.x1 - 2; x += 6) { const p = { x, y: bounds.y0 - 1.6 };
     if (!pads.some(pd => { const xs = pd.poly.map(v => v.x); return x > Math.min(...xs) - 2 && x < Math.max(...xs) + 2; })) shrubs.push(p); }
+  if (!doorStart && levels[0]?.rooms.length) {
+    const area = (poly: Pt[]) => Math.abs(poly.reduce((a, v, i) => { const w2 = poly[(i + 1) % poly.length]; return a + v.x * w2.y - w2.x * v.y; }, 0)) / 2;
+    const rs = levels[0].rooms, r0 = rs.find(r => /entry|foyer/i.test(r.name)) ?? [...rs].sort((a, b) => area(b.poly) - area(a.poly))[0];
+    const mx = r0.poly.reduce((a, v) => a + v.x, 0) / r0.poly.length, my = r0.poly.reduce((a, v) => a + v.y, 0) / r0.poly.length;
+    start = { x: mx, y: my, ang: Math.PI / 2 };
+  }
   return { boxes, floors, solids, heights, bounds, outside: { pads, trees, shrubs },
     roof: levels.length ? { ...bounds, z: top * STOREY + WALL_H } : null, start };
 }
