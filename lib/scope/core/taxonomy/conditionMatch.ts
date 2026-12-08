@@ -114,6 +114,10 @@ export type ComponentAttribute = {
    *  width × height × depth plus a quantity, stored as "20x20x1" / "20x20x1 × 2" (filterSize.ts). `values` stay the
    *  common sizes (what a photo read and a spoken answer may match). */
   input?: 'dimensions' | 'temperature';   // temperature (2026-11-13): a head's supply air, one wheel in °F (supplyTemp.ts)
+  /** ASKED ONLY WHEN another field of the same item holds one of `includes` (owner 2026-12-07: "We only need fed from on a sub
+   *  panel. So that question would be asked if a sub panel is selected"). Details asks it as a follow-up right after that
+   *  field; the item's own page shows it only then. Matched the way every spec rule is (specPredicateHolds, exact entries). */
+  askWhen?: { attr: string; includes: string[] };
 };
 
 export type ComponentAxes = {

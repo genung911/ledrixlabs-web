@@ -50,7 +50,8 @@
                     "Steam Boiler",
                     "Radiant Heat"
                   ]
-                }
+                },
+                { "id": "location", "label": "Location", "freeText": true, "values": ["Garage", "Basement", "Utility Room", "Closet", "Attic", "Crawlspace", "Exterior"] }
               ],
               "condition": false
             },
@@ -946,7 +947,8 @@
                 "Heat Pump AC",
                 "Evaporative Cooler"
               ]
-            }
+            },
+            { "id": "location", "label": "Location", "freeText": true, "values": ["Side Yard", "Back Yard", "Front Yard", "Roof", "Attic", "Garage"] }
           ],
           "condition": false
         },
@@ -4258,7 +4260,8 @@
                     "Panel #2",
                     "Panel #3"
                   ],
-                  "optional": true
+                  "optional": true,
+                  "askWhen": { "attr": "role", "includes": ["Sub-Panel"] }
                 },
                 {
                   "id": "location",

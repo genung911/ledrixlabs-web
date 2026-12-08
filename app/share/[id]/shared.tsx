@@ -351,7 +351,10 @@ function priorityOf(a: Anomaly): { key: PrioKey; label: string; color: string; r
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function fmtDate(iso?: string | null): string {
   if (!iso) return '—';
-  try { return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
+  // A date-only "2026-12-07" is read by Date as midnight UTC — the evening before in the Americas — so the Home Record
+  // said "Inspected Dec 6" for a Dec 7 inspection (owner test 2026-12-08). A plain date is shown as the date it says.
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  try { return (day ? new Date(+day[1], +day[2] - 1, +day[3]) : new Date(iso)).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
   catch { return iso; }
 }
 function addDays(n: number): string {

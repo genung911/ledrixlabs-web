@@ -75,6 +75,15 @@ export function publishedSpecs(rows: unknown): Row[] {
   return Array.isArray(rows) ? rows.map(toPublishedSpec).filter((r): r is Row => !!r) : [];
 }
 
+/** THE FOUNDATION (owner 2026-12-08, "Yes on all 4"): the inspector's own answer to the main building's
+ *  `found_type::type` ("Crawlspace", "Basement, Crawlspace"), from the spec values the report printed — the main
+ *  building's key is the unscoped one. Nothing answered → null. Published as home_records.foundation (#176). */
+export function foundationOf(values: Record<string, unknown> | null | undefined): string | null {
+  const e = (values ?? {})['found_type::type'] as { value?: unknown } | string | undefined;
+  const v = String((typeof e === 'string' ? e : e?.value) ?? '').trim();
+  return v ? v.slice(0, 120) : null;
+}
+
 /** Header fields a frozen record may supply in place of the screen's (the sealed report's own header). */
 export const PUBLISHED_HEADER_FIELDS = [
   'address', 'city', 'state', 'zip', 'yearBuilt', 'sqft', 'beds', 'baths', 'garage', 'date', 'inspectionType',

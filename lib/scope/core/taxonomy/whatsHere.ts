@@ -134,8 +134,11 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
       const pk = packOf.get(base);
       if (!pk?.askIn && !pk?.typeRow) for (const a of attrs) {
         if (picked.includes(a.id) || !(a.values ?? []).length) continue;
-        if (!gated.has(base)) desc.push(q(a.id, false));
-        else { const dp = preds ?? describingPredsOf(base); if (dp) descLater.push({ ...q(a.id, false), followUp: { parent: dp[0].specNodeId, predicates: dp } }); }
+        // ASKED ONLY WHEN (owner 2026-12-07, the panel's Fed From only for a Sub-Panel): a follow-up of the item's own field.
+        const aw = askWhenOf(a, pk);
+        const own = aw ? [{ specNodeId: `${base}::${aw.attr}`, includes: aw.includes, exact: true as const }] : [];
+        if (!gated.has(base)) { if (own.length) descLater.push({ ...q(a.id, false), followUp: { parent: own[0].specNodeId, predicates: own } }); else desc.push(q(a.id, false)); }
+        else { const dp = preds ?? describingPredsOf(base); if (dp) descLater.push({ ...q(a.id, false), followUp: { parent: dp[0].specNodeId, predicates: [...dp, ...own] } }); }
       }
     }
     (n.children ?? []).forEach(c => walk(c, sys));
@@ -154,9 +157,11 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
   const descAll: WhatsHereQuestion[] = [];
   for (const d of [...desc, ...descLater]) {
     if (!d.followUp) { descAll.push(d); continue; }
-    const parents = d.followUp.predicates.map(p => out.findIndex(o => isParent(o, d, p)));
+    // Its parents: questions that build the checklist, or (an item's own askWhen field) a describing one of the same item.
+    const pool = [...out, ...desc];
+    const parents = d.followUp.predicates.map(p => pool.findIndex(o => isParent(o, d, p)));
     if (parents.some(i => i < 0)) continue;
-    descAll.push({ ...d, followUp: { ...d.followUp, parent: questionKey(out[Math.max(...parents)]) } });
+    descAll.push({ ...d, followUp: { ...d.followUp, parent: questionKey(pool[Math.max(...parents)]) } });
   }
   const order = (tpl.systems ?? []).map(s => s.label);
   const sections = [...new Set([...order, ...out.map(q => q.section), ...descAll.map(q => q.section)])];
@@ -168,6 +173,20 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
     ...out.filter(q => q.section === sec),
     ...descAll.filter(q => q.section === sec).sort((a, b) => pos(a) - pos(b)),
   ]);
+}
+
+/** A field's askWhen (ComponentAttribute): the template's own copy, else Ledrix's pack (a template made before the rule). */
+export function askWhenOf(a: { id: string; askWhen?: { attr: string; includes: string[] } }, packNode?: unknown): { attr: string; includes: string[] } | undefined {
+  if (a.askWhen) return a.askWhen;
+  const pa = ((packNode as { attributes?: Array<{ id: string; askWhen?: { attr: string; includes: string[] } }> } | undefined)?.attributes ?? []).find(x => x.id === a.id);
+  return pa?.askWhen;
+}
+/** Is this field asked now? No askWhen, or the item's own field it waits on holds one of its values (an unanswered one
+ *  asks nothing yet). `read` reads a field of the same item. */
+export function askWhenHolds(a: { id: string; askWhen?: { attr: string; includes: string[] } }, packNode: unknown, read: (attrId: string) => string | null | undefined): boolean {
+  const aw = askWhenOf(a, packNode); if (!aw) return true;
+  const v = String(read(aw.attr) ?? '').trim();
+  return !!v && specPredicateHolds(v, { includes: aw.includes, exact: true });
 }
 
 /** Does question `o` hold the answer predicate `p` of follow-up `f` reads? Same host (same unit), the predicate's field

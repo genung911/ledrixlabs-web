@@ -1,7 +1,7 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.11.25.3",
+  "packVersion": "2026.12.07.2",
   "revision": 283,
   "locale": "en-US",
   "severityVocabulary": [
@@ -53,7 +53,8 @@
                 "Steam Boiler",
                 "Radiant Heat"
               ]
-            }
+            },
+            { "id": "location", "label": "Location", "freeText": true, "values": ["Garage", "Basement", "Utility Room", "Closet", "Attic", "Crawlspace", "Exterior"] }
           ],
           "condition": false
         },
@@ -1752,7 +1753,8 @@
                 "Evaporative Cooler"
               ],
               "formerBareKey": true
-            }
+            },
+            { "id": "location", "label": "Location", "freeText": true, "values": ["Side Yard", "Back Yard", "Front Yard", "Roof", "Attic", "Garage"] }
           ],
           "condition": false
         },
@@ -6667,7 +6669,8 @@
                 "Panel #2",
                 "Panel #3"
               ],
-              "optional": true
+              "optional": true,
+              "askWhen": { "attr": "role", "includes": ["Sub-Panel"] }
             },
             {
               "id": "location",

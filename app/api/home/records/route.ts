@@ -21,7 +21,7 @@ const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 /** The header a report shows (never share_token, inspector_id or id). */
-const RECORD_FIELDS = 'share_id, address, inspection_date, inspection_type, inspector, company, year_built, sqft, beds, baths, garage, anomalies, specs';
+const RECORD_FIELDS = 'share_id, address, inspection_date, inspection_type, inspector, company, year_built, sqft, beds, baths, garage, foundation, anomalies, specs';
 
 export async function POST(req: NextRequest) {
   if (!SUPA_URL || !ANON || !SERVICE) return fail('Not set up.', 503);
@@ -63,6 +63,8 @@ export async function POST(req: NextRequest) {
     // The inspection fills in Ledrix Home (owner 2026-11-28, mockup FtsaKHBkWEMiPS32xYZc6p boards 32–34): the header's
     // bedrooms, bathrooms and garage, as the published report already shows them.
     beds: r.beds ?? null, baths: r.baths ?? null, garage: r.garage ?? null,
+    // The inspector's foundation answer (#176, owner 2026-12-08): Ledrix Home fills and compares it.
+    foundation: r.foundation ?? null,
     findings: publishedFindings(r.anomalies), specs: publishedSpecs(r.specs), limitations: limits.get(String(r.share_id)) ?? [],
     statuses: (statuses ?? []).filter((s: any) => s.share_id === r.share_id).map((s: any) => ({
       ref: s.anomaly_ref, status: s.status, checkRequested: !!s.check_requested_at, verified: !!s.verified_at, verifiedBy: s.verified_name ?? null,
