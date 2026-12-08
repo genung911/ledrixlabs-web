@@ -84,6 +84,39 @@ export function foundationOf(values: Record<string, unknown> | null | undefined)
   return v ? v.slice(0, 120) : null;
 }
 
+/** EVERYTHING THE REPORT ANSWERED (owner 2026-12-08: "The report sends information and all that should transfer over to
+ *  the home"; mockup DHbKUevM991t2XCFxDkoaV, "Mockups approved"). Published as home_records.report_details (#177):
+ *  · answers — each confirmed Details answer of the main building ("Countertops: Quartz", "Water Heater — Location:
+ *    Garage"), with the report section it sits in; a bare "OK" or a limitation is not an answer;
+ *  · checked — each condition the inspector marked Satisfactory and nothing else ("Bonding & Grounding").
+ *  Labels and values only, as the report printed them; nothing about the inspector or the job. */
+export type ReportAnswer = { key: string; section: string | null; label: string; value: string };
+export type ReportChecked = { key: string; section: string | null; label: string };
+export type ReportDetails = { v: 1; answers: ReportAnswer[]; checked: ReportChecked[] };
+const cut = (x: unknown, n: number) => String(x ?? '').trim().slice(0, n);
+export function reportDetailsOf(specs: Record<string, unknown> | null | undefined, conditions: Record<string, unknown> | null | undefined,
+                                sectionOf: (nodeId: string) => string | null): ReportDetails | null {
+  const main = (k: string) => !k.startsWith('struct:');
+  const answers: ReportAnswer[] = [];
+  for (const [k, e] of Object.entries(specs ?? {})) {
+    if (!main(k)) continue;
+    const raw = typeof e === 'string' ? e : (e as { value?: unknown } | null)?.value;
+    const value = cut(raw, 200);
+    if (!value || value === 'OK' || /\(Limitation\)$/.test(value)) continue;
+    const label = cut(typeof e === 'object' && e ? (e as { label?: unknown }).label : '', 120) || k;
+    answers.push({ key: k, section: sectionOf(k.split('::')[0]), label, value });
+  }
+  const checked: ReportChecked[] = [];
+  for (const [k, e] of Object.entries(conditions ?? {})) {
+    if (!main(k)) continue;
+    const vals = Array.isArray((e as { values?: unknown } | null)?.values) ? (e as { values: unknown[] }).values : [];
+    if (!vals.length || !vals.every(v => v === 'OK')) continue;
+    checked.push({ key: k, section: sectionOf(k.split('::')[0]), label: cut((e as { label?: unknown }).label, 120) || k });
+  }
+  if (!answers.length && !checked.length) return null;
+  return { v: 1, answers: answers.slice(0, 400), checked: checked.slice(0, 400) };
+}
+
 /** Header fields a frozen record may supply in place of the screen's (the sealed report's own header). */
 export const PUBLISHED_HEADER_FIELDS = [
   'address', 'city', 'state', 'zip', 'yearBuilt', 'sqft', 'beds', 'baths', 'garage', 'date', 'inspectionType',
