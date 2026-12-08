@@ -7,9 +7,10 @@ import SubscribeClient from './SubscribeClient';
 
 export const dynamic = 'force-dynamic';
 
+import { homeBeta } from '@/lib/billing/homeBeta';
 export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ home?: string | string[] }> }) {
   const sp = await searchParams;
   const homeId = String(Array.isArray(sp.home) ? sp.home[0] : sp.home ?? '').trim().slice(0, 200);
   const price = await homePriceForPage();
-  return <SubscribeClient mode="subscribe" homeId={homeId} price={price} available={!!price} />;
+  return <SubscribeClient mode="subscribe" homeId={homeId} price={price} available={!!price} beta={homeBeta()} />;
 }

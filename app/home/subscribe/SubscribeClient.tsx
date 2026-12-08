@@ -87,7 +87,7 @@ export function SignIn() {
   );
 }
 
-export default function SubscribeClient({ mode, homeId, price, available }: { mode: 'subscribe' | 'done'; homeId: string; price: Price; available: boolean }) {
+export default function SubscribeClient({ mode, homeId, price, available, beta = false }: { mode: 'subscribe' | 'done'; homeId: string; price: Price; available: boolean; beta?: boolean }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [sub, setSub] = useState<Sub | null>(null);
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -138,7 +138,13 @@ export default function SubscribeClient({ mode, homeId, price, available }: { mo
 
   let body: React.ReactNode;
   if (session === undefined) body = null;
-  else if (subscribed) {
+  else if (beta) {
+    body = (<>
+      <p style={{ fontSize: 17, lineHeight: 1.5, margin: '0 0 6px', fontWeight: 600 }}>Free while in beta.</p>
+      <p style={{ color: C.med, fontSize: 15, lineHeight: 1.5, margin: '0 0 24px' }}>Everything in Ledrix Home is on. Nothing to buy yet.</p>
+      <a href={HOME_APP_LINK} style={blackBtn()}>Back to Ledrix Home</a>
+    </>);
+  } else if (subscribed) {
     const renews = sub?.active && sub.source === 'subscription' ? when(sub.currentPeriodEnd) : null;
     body = (<>
       <p style={{ fontSize: 17, lineHeight: 1.5, margin: '0 0 6px', fontWeight: 600 }}>You&apos;re subscribed.</p>

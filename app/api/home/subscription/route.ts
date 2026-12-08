@@ -28,6 +28,8 @@ import { HOME_PRICE_ID, HOME_STANDARD_PRICE_ID, foundersTaken, homeCaller, homeC
 import { homeAccess, pickHomePrice } from '@/lib/billing/homeModel';
 import { giftWindowFor, giftsConfigured } from '@/lib/billing/gifts';
 
+import { homeBeta } from '@/lib/billing/homeBeta';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +38,9 @@ const NO_STORE = { headers: { 'Cache-Control': 'no-store' } };
 export async function GET(req: NextRequest) {
   const homeId = (req.nextUrl.searchParams.get('home') ?? '').trim();
   const who = await homeCaller(req, homeId || null); if (who instanceof NextResponse) return who;
+  // FREE WHILE IN BETA (lib/billing/homeBeta): every home is on, nothing to buy.
+  if (homeBeta()) return NextResponse.json({ active: true, status: null, currentPeriodEnd: null, available: false, address: who.address,
+    freeUntil: null, source: 'beta', founder: false, price: null, founderPrice: null }, NO_STORE);
   try {
     const windowEnd = homeId && configured() ? await homeFreeWindow(homeId) : null;
     const giftEnd = giftsConfigured() ? await giftWindowFor(who.userId, who.email) : null;

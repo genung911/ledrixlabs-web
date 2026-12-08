@@ -13,6 +13,7 @@
 //   POST { homeId }   Authorization: Bearer <the person's access token>   →   { url }
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE, fail, stripe } from '@/lib/billing/server';
+import { homeBeta } from '@/lib/billing/homeBeta';
 import { HOME_KIND, HOME_STANDARD_PRICE_ID, foundersTaken, homeCaller, homeConfigured, homeFreeWindow, homeSubRows, isLive, priceIdFor } from '@/lib/billing/home';
 import { laterEnd, pickHomePrice } from '@/lib/billing/homeModel';
 import { giftWindowFor } from '@/lib/billing/gifts';
@@ -21,6 +22,7 @@ import { checkoutTrialEnd } from '@/lib/billing/model';
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
+  if (homeBeta()) return fail('Ledrix Home is free while in beta.', 409);
   if (!homeConfigured()) return fail('Not available yet.', 503);
   const homeId = String((await req.json().catch(() => ({})))?.homeId ?? '').trim();
   if (!homeId) return fail('Which home?', 400);
