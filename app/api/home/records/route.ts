@@ -50,6 +50,11 @@ export async function POST(req: NextRequest) {
   if (!shareIds.length) return NextResponse.json({ reports: [] });
 
   const { data: recs } = await admin.from('home_records').select(RECORD_FIELDS).in('share_id', shareIds);
+  // THE FULL REPORT (owner 2026-12-08: "I need to be able to access the full report from here"): its link, only for the
+  // reports this person may read (the tenure check above) — the same link the claim screen already hands the owner.
+  // The token itself is never returned, only the page it opens.
+  const { data: toks } = await admin.from('home_records').select('share_id, share_token').in('share_id', shareIds);
+  const linkOf = new Map((toks ?? []).filter((t: any) => t.share_token).map((t: any) => [String(t.share_id), `https://www.ledrixlabs.com/share/${encodeURIComponent(String(t.share_token))}`]));
   const { data: statuses } = await asPerson.from('home_finding_status')
     .select('share_id, anomaly_ref, status, check_requested_at, verified_at, verified_name, scheduled_on, scheduled_with').in('share_id', shareIds);
 
@@ -65,6 +70,7 @@ export async function POST(req: NextRequest) {
     beds: r.beds ?? null, baths: r.baths ?? null, garage: r.garage ?? null,
     // The inspector's foundation answer (#176, owner 2026-12-08): Ledrix Home fills and compares it.
     foundation: r.foundation ?? null,
+    reportUrl: linkOf.get(String(r.share_id)) ?? null,
     findings: publishedFindings(r.anomalies), specs: publishedSpecs(r.specs), limitations: limits.get(String(r.share_id)) ?? [],
     statuses: (statuses ?? []).filter((s: any) => s.share_id === r.share_id).map((s: any) => ({
       ref: s.anomaly_ref, status: s.status, checkRequested: !!s.check_requested_at, verified: !!s.verified_at, verifiedBy: s.verified_name ?? null,
