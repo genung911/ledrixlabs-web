@@ -201,6 +201,9 @@ export type SetupNav = {
   single: boolean;
   /** The list is home: Back on it closes. */
   list: boolean;
+  /** One page opened from another page — Start outside's LEDRIX READ or ONLY YOU line (owner 2026-12-08): Continue,
+   *  Answer later and Back return to that page instead of the list. */
+  home?: number;
 };
 /** Where Before you start opens. `owed[i]` — page i still needs an answer; `firstWalk` — nothing much answered yet. */
 export function setupOpen(owed: readonly boolean[], startIdx: number, atFinish: boolean, firstWalk: boolean): { step: number; nav: SetupNav } {
@@ -215,6 +218,7 @@ export function setupOpen(owed: readonly boolean[], startIdx: number, atFinish: 
   return { step: at, nav: { queue: open, single: false, list: false } };
 }
 export function setupNext(nav: SetupNav, step: number, total: number): number {
+  if (nav.single && nav.home !== undefined) return nav.home;
   if (nav.single) return total;
   if (nav.queue) return nav.queue.find(i => i > step) ?? total;
   return Math.min(total, step + 1);
@@ -222,6 +226,7 @@ export function setupNext(nav: SetupNav, step: number, total: number): number {
 /** Back: a page index, or 'close'. */
 export function setupBack(nav: SetupNav, step: number, total: number): number | 'close' {
   if (step >= total) return nav.list || nav.queue ? 'close' : Math.max(0, total - 1);
+  if (nav.single && nav.home !== undefined) return nav.home;
   if (nav.single) return total;
   if (nav.queue) { const prev = [...nav.queue].reverse().find(i => i < step); return prev ?? 'close'; }
   return step === 0 ? 'close' : step - 1;
