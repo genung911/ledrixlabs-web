@@ -65,6 +65,10 @@ if (!existsSync(join(APP, 'src/core/templates'))) {
   ok('components/templates/systemLabel.ts is byte-identical to the app\'s components/systems/systemLabel.ts',
     read('components/templates/systemLabel.ts') === readFileSync(join(APP, 'src/components/systems/systemLabel.ts'), 'utf8'),
     'copy it again from ledrix-app src/components/systems/systemLabel.ts');
+  // TYPE FIRST (w16, 2026-12-08): the preview asks a group's own type question first through the app's typeFirst.ts.
+  ok('lib/scope/core/taxonomy/typeFirst.ts is byte-identical to the app\'s taxonomy/typeFirst.ts (the preview\'s type-first groups)',
+    read('lib/scope/core/taxonomy/typeFirst.ts') === readFileSync(join(APP, 'src/core/taxonomy/typeFirst.ts'), 'utf8'),
+    'copy it again from ledrix-app src/core/taxonomy/typeFirst.ts');
   // Ledrix's own rules: exactly the rule fields of the app's bundled pack, node for node.
   {
     const pack = JSON.parse(readFileSync(join(APP, 'src/core/taxonomy/ledrix.core.json'), 'utf8'));
@@ -140,6 +144,7 @@ const sourceFiles = () => Object.fromEntries([
   ['core/answerShapes.ts', read('lib/templateBuilder/core/answerShapes.ts')],
   // 2026-11-08: the preview's Described-in-Details runs the app's whatsHere.ts (a byte-identical copy) and what it imports.
   ['scope/taxonomy/whatsHere.ts', read('lib/scope/core/taxonomy/whatsHere.ts')],
+  ['scope/taxonomy/typeFirst.ts', read('lib/scope/core/taxonomy/typeFirst.ts')],   // 2026-12-08: the preview's type-first groups (w16)
   ['scope/taxonomy/houseFacts.ts', read('lib/scope/core/taxonomy/houseFacts.ts')],   // 2026-11-13: whatsHere imports it
   ['scope/taxonomy/instances.ts', read('lib/scope/core/taxonomy/instances.ts')],
   ['scope/taxonomy/applicability.ts', read('lib/scope/core/taxonomy/applicability.ts')],
@@ -1322,9 +1327,9 @@ const RULES = {
   },
   'details: on the preview a Details field is one line, not a grid (Change opens it); a described item leaves the walk and its group page (2026-11-15: it belongs to Photos & details)': all => {
     const p = strip(all['components/templates/PhonePreview.tsx'] ?? '');
-    return /const moved = ax\.attributes\.filter\(a => detailsKeys\.has\(/.test(p) && /const gridAttrs = ax\.attributes\.filter\(a => specOpen \|\| !moved\.includes\(a\)\);/.test(p)
-      && /\{gridAttrs\.map\(\(a, i\) => \(/.test(p) && /const steps = useMemo\(\(\) => allSteps\.filter\(st => !describedStep\(st\)\)/.test(p) && !/onSpot/.test(p)   /* 2026-11-16: every item a walk stop */
-      && /const mine = allSteps\.filter\(st => tileOf\(st\.systemId\) === sysId\);/.test(p)   /* 2026-11-14: + what folded into a unit tile (app ofSys) */ && /\{active\.items\.filter\(st => !isDescribed\(st\)\)\.map\(st => \{/.test(p)   /* 2026-11-15 (app build 872): a described item is no tile — Photos & details' */
+    return /const moved = ax\.attributes\.filter\(a => detailsKeys\.has\(/.test(p) && /const gridAttrs = ax\.attributes\.filter\(a => \(specOpen \|\| !moved\.includes\(a\)\) && previewAsked\(n, a, picks\)\);/.test(p)   /* 2026-12-08: + askWhen (app `asked`) */
+      && /\{gridAttrs\.map\(\(a, i\) => \(/.test(p) && /const steps = useMemo\(\(\) => allSteps\.filter\(st => !describedStep\(st\) \|\| unansweredType\(st\)\)/.test(p)   /* 2026-12-08 (app w16): an unanswered type question is still walked */ && !/onSpot/.test(p)   /* 2026-11-16: every item a walk stop */
+      && /const mine = pageSteps\.filter\(st => tileOf\(st\.systemId\) === sysId\);/.test(p)   /* 2026-11-14: + what folded into a unit tile (app ofSys); 2026-12-08: the PAGE's steps (w16) */ && /\{active\.items\.filter\(st => !isDescribed\(st\)\)\.map\(st => \{/.test(p)   /* 2026-11-15 (app build 872): a described item is no tile — Photos & details' */
       && !/DESCRIBED IN DETAILS · /.test(p) && !/ALREADY KNOWN/.test(p) ? [] : ['components/templates/PhonePreview.tsx'];
   },
   'details: every item row says where it is asked — Details (a spec Pre-Inspect asks) and/or Condition (judged in Inspect)': all => {
@@ -1345,7 +1350,7 @@ const RULES = {
       && /className="pv-pstart pv-mobile"/.test(p) && /return hvacFold\(\{ heating: sv\('hvac_heating::fuel_source'\), cooling: sv\('hvac_cooling::spec'\) \}\);/.test(p)
       && /const allSteps = useMemo\(\(\) => \[\.\.\.previewSteps\(walkSystems, applies\), \.\.\.previewSteps\(spaces, applies\)\], \[walkSystems, spaces, applies\]\);/.test(p)   /* 2026-11-16: + the rooms */
       && /<span className="pv-tl">Review &amp; send<\/span>/.test(p) && /<span className=\{`pv-sq pv-pin\$\{covered \? ' pv-ready' : ''\}`\}><TileIco name="send" \/><\/span>/.test(p)   /* 2026-11-24 app ap1: Review & send is a tile beside Before you start */
-      && /\{active === sole \? condTile\(\) : condTile\(active\.id\)\}/.test(p) && /<div className="pv-areacap">This system<\/div>\s*\{detailsTile\}\s*\{condTile\(\)\}/.test(p)   /* …and Condition a tile beside Details */ ? [] : ['components/templates/PhonePreview.tsx'];
+      && /<div className="pv-itiles">\s*(?:\{\}\s*)?\{condTile\(active\.id\)\}/.test(p) && !/const sole =/.test(p)   /* 2026-12-08 (app 2026-12-07): a one-group system opens on its tiles too; a group page has its condition tile only */ && /<div className="pv-areacap">This system<\/div>\s*\{detailsTile\}\s*\{condTile\(\)\}/.test(p)   /* …and Condition a tile beside Details */ ? [] : ['components/templates/PhonePreview.tsx'];
   },
   // THE CAMERA KEYS ARE MOBILE ONLY (owner 2026-11-24, w21: "Grey it out and add a note if clicked saying mobile function
   // only"): the phone's Shoot keys open the camera; the preview has none. All three (the main page's, a system/group page's

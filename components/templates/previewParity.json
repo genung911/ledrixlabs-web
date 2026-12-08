@@ -1,11 +1,11 @@
 {
  "_note": "The app Scope screens components/templates/PhonePreview.tsx was last matched to (sha256 of each). Written by ledrix-app scripts/sync-web-preview.mjs --ack after the preview was reviewed; checked by ledrix-app verify:web-preview. Do not edit by hand.",
  "files": {
-  "src/components/inspect/CoverageGrid.tsx": "58c6fcc289ae8309967d683b707c0dc2550ba64e78c7877e392b20e4bafa795c",
-  "src/components/inspect/InspectTabBar.tsx": "ffbd8c752bf20ca53ea7afd4935d576a5509b12fdceee1950733dff8146db1e6",
-  "src/components/systems/ScopeWorkspace.tsx": "46d6dcff76a8486ae9a3cc505de341133bd2cf69b3308dd8e02d9a40b3f811bb",
-  "src/components/systems/GuidedStep.tsx": "8bc9e031089a678be47fc97cb785616b58ea3f8ec610d9532a33d8837b93baba",
-  "src/components/systems/ScopeRowList.tsx": "3007e4994a0ec812a1e1d3acab06eab1668735b707c29de127401c6140e1c90b",
+  "src/components/inspect/CoverageGrid.tsx": "fbc735ccf0343963056624898e199fc17978d35e8d7b62e1513110168809cc43",
+  "src/components/inspect/InspectTabBar.tsx": "14e2fbd2c28bb155b79cb709e9fede9909abede806e21981224e3fe08245f799",
+  "src/components/systems/ScopeWorkspace.tsx": "17cf6806a0dd62551ff21697b0bc7effc6522d262b60ed78e14a6ee23b7400cf",
+  "src/components/systems/GuidedStep.tsx": "7839bfaf018be525a2d0fe8bc6350040895d84038854cfc4c92c02d6aca17f30",
+  "src/components/systems/ScopeRowList.tsx": "73415d3d2a59f13aa31e8dffdf03d96753fedb313e81db946f17784e2c78ecdd",
   "src/core/taxonomy/guidedRows.ts": "67e2f3ed9c5243325010b2f74756e58f56eb912f06cd65492f87ed044a0714dc"
  }
 }

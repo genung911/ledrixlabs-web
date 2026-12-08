@@ -13,7 +13,9 @@ import { resolveApplicability, collapseToActive } from '@/lib/templateBuilder/co
 import LEDRIX_RULES from '@/lib/templateBuilder/core/ledrixRules.json';
 import { offeredValues, titleFromType, type OfferRule, type TypeTitle } from '@/lib/templateBuilder/core/answerShapes';
 import { guidedSteps, type GuidedStep } from '@/lib/templateBuilder/core/guidedOrder';
-import { whatsHereQuestions, questionKey, followUpApplies } from '@/lib/scope/core/taxonomy/whatsHere';
+import { whatsHereQuestions, questionKey, followUpApplies, askWhenHolds } from '@/lib/scope/core/taxonomy/whatsHere';
+import { groupTypeQuestions, typeQuestionLabel, TYPES_AT } from '@/lib/scope/core/taxonomy/typeFirst';
+import ledrixPack from '@/lib/scope/core/taxonomy/ledrix.core.json';
 
 /** ledrix-app src/core/services/customTemplateService.ts — `LIMITATION_REASONS`, the general reasons the app
  *  appends after a component's own authored reasons in the LIMIT sheet. Copied verbatim (2026-10-19). */
@@ -346,9 +348,63 @@ function kindOf(row: TemplateNode): 'description' | 'equipment' | 'component' {
   return 'component';
 }
 
-/** Every Guided Coverage step for the systems shown, with the inspection's rules applied to these answers. */
-export function previewSteps(systems: readonly TemplateNode[], applies: (nodeId: string) => boolean): GuidedStep[] {
-  return guidedSteps(systems, { tilesOf, rowsOf: tile => leavesOf(tile, applies), drawnInside, kindOf });
+/** Every Guided Coverage step for the systems shown, with the inspection's rules applied to these answers.
+ *  `typeQuestions` (w16, app ScopeScreen pageDeps 2026-11-24): on a system's PAGE an item that waits on its group's type
+ *  question is its own tile, never drawn inside the question's card; the walk (no set) still draws them together. */
+export function previewSteps(systems: readonly TemplateNode[], applies: (nodeId: string) => boolean, typeQuestions?: ReadonlySet<string>): GuidedStep[] {
+  const inside = typeQuestions
+    ? (row: TemplateNode, rows: readonly TemplateNode[]) => { const h = drawnInside(row, rows); return h && typeQuestions.has(h.id) ? undefined : h; }
+    : drawnInside;
+  return guidedSteps(systems, { tilesOf, rowsOf: tile => leavesOf(tile, applies), drawnInside: inside, kindOf });
+}
+
+// ── TYPE FIRST (app w16 + w16b, owner 2026-11-24; ScopeScreen + ScopeWorkspace + core/taxonomy/typeFirst.ts) ─────────────
+// A group whose items wait on one of ITS OWN questions (Fiberglass Doors on Door Material) asks it first: the question is
+// the group's first row, its tile says "Choose types" / "To answer" until answered. A question deciding TYPES_AT+ items is a
+// TYPE LIST — the group's page is that picker and each type's condition on one screen. Read from the rules a new
+// inspection captures (rulesFor), through the app's own typeFirst.ts (a byte-identical copy). Heating / Cooling keep their
+// unit tiles (app TYPE_FIRST_SKIP).
+export const TYPE_FIRST_SKIP: ReadonlySet<string> = new Set(['heating', 'cooling']);
+export type PreviewTypeQuestion = { key: string; attrId: string; label: string; value: string | null; tileLine: string; typeList: boolean };
+
+/** Every type question's node id across these systems (the app's `typeQuestionIds`). */
+export function typeQuestionIdsOf(systems: readonly TemplateNode[], defs: RuleDefinitions): Set<string> {
+  const out = new Set<string>();
+  for (const sys of systems) {
+    if (TYPE_FIRST_SKIP.has(sys.id)) continue;
+    for (const tile of tilesOf(sys)) for (const q of groupTypeQuestions(tile as never, b => frozenRuleNode(defs, b) as never)) out.add(q.node.id);
+  }
+  return out;
+}
+
+/** Per group (tile id) of these systems: the question it asks first — the first one unanswered, else its first. */
+export function previewTypeQuestions(systems: readonly TemplateNode[], defs: RuleDefinitions, picks: Picks): { byTile: Record<string, PreviewTypeQuestion>; order: string[]; labels: Record<string, string> } {
+  const byTile: Record<string, PreviewTypeQuestion> = {}, order: string[] = [], labels: Record<string, string> = {};
+  for (const sys of systems) {
+    for (const tile of tilesOf(sys)) {
+      order.push(tile.id); labels[tile.id] = tile.label;
+      if (TYPE_FIRST_SKIP.has(sys.id)) continue;
+      const qs = groupTypeQuestions(tile as never, b => frozenRuleNode(defs, b) as never);
+      if (!qs.length) continue;
+      const valueOf = (q: typeof qs[number]) => { const v = (picks[pickKey(q.node.id, q.attrId)] ?? []).join(', ').trim(); return v && v !== 'Present' ? v : null; };
+      const q = qs.find(x => !valueOf(x)) ?? qs[0];
+      byTile[tile.id] = {
+        key: q.node.id, attrId: q.attrId, label: typeQuestionLabel(q.node.label ?? q.node.id, q.gated), value: valueOf(q),
+        tileLine: q.gated >= TYPES_AT ? 'Choose types' : 'To answer', typeList: q.gated >= TYPES_AT,
+      };
+    }
+  }
+  return { byTile, order, labels };
+}
+
+// ── ASKED WHEN (app ScopeRowList `asked`, owner 2026-12-07): a field asked only when another of the item's fields holds a
+// value (the panel's Fed From, a Sub-Panel only) shows then, or while it still holds an answer (so a stale one can be
+// cleared). The rule is the app's own whatsHere.askWhenHolds; the pack's attribute carries it when the draft's does not.
+const PACK_NODE: Record<string, unknown> = {};
+for (const sys of ((ledrixPack as { systems?: Array<{ nodes?: Array<{ id: string }> }> }).systems ?? [])) for (const n of sys.nodes ?? []) PACK_NODE[n.id] = n;
+export function previewAsked(n: TemplateNode, a: ComponentAttribute, picks: Picks): boolean {
+  const read = (attrId: string) => (picks[pickKey(n.id, attrId)] ?? []).join(', ');
+  return askWhenHolds(a as never, PACK_NODE[baseOf(n.id)], read) || !!read(a.id).trim();
 }
 
 

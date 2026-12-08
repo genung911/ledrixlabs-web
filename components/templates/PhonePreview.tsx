@@ -20,15 +20,28 @@
 //                              Satisfactory / Limitation / Finding, limitation + finding sheets, value grids)
 //   · value grids ........... src/components/systems/SpecChipRow.tsx (SpecOptionGrid: three-across tiles, "Add …")
 //   · bottom tabs ........... src/components/inspect/InspectTabBar.tsx (Job info · Photos · Camera · Findings · Systems, 2026-11-16)
-//   · colours ............... src/core/theme/starlink.ts and the literals in the files above
+//   · type first ............ src/core/taxonomy/typeFirst.ts (a byte-identical copy in lib/scope) + ScopeScreen / ScopeWorkspace
+//                              (w16, 2026-11-24: a group asks its own items' question as its first row; w16b: a TYPE LIST
+//                              group's page is its picker and each type's condition on one screen)
+//   · colours ............... src/core/theme/starlink.ts, src/components/kit/Kit.tsx (KIT, TitaniumFill) and the literals in
+//                              the files above
 // The phone is ALWAYS dark, as the app is, whatever the website's theme.
+//
+// THE LEDRIX LOOK (app fc24dcc94, 2026-12-07; rematched here 2026-12-08 against app 62c2066ba): the working accent is
+// TITANIUM, not Apple / Ledrix blue — `PV_KIT` below holds the app's KIT values (homePalette.ts TITANIUM + dark Ledrix Home),
+// the website having no titanium tokens of its own. The main buttons (Next, the raised camera, Start) wear the brushed
+// titanium gradient with white text. Ledrix Intelligence blue #217BE8 stays only where the app keeps it (Ledrix's own
+// suggestions); the preview's selection outline is the website's, not the phone's. Same day: a one-group system opens on
+// its tiles like every system (the 2026-11-16 one-group page is gone), and the Condition list is the big thin count, sentence-
+// case group names, and a row's finding named in one line.
 //
 // Condition is never a grade (app DECISIONS 2026-08-10): the only answers are Satisfactory, Limitation, Finding.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { InspectionTemplate, TemplateNode } from '@/lib/templateBuilder/core/InspectionTemplate';
 import {
   axesOf, buildIndex, findingShortcutsOf, itemApplies, leafProgress, leavesOf, limitationReasonsFor, METHOD_ATTR, pickKey,
-  previewDescribe, previewDetailsKeys, previewOffered, previewRowTitle, previewSpecValue, previewSteps, prunePicks, rulesFor, shownSystems, shownSpaces, sumProgress, tilesOf, type CondPick, type Picks,
+  previewAsked, previewDescribe, previewDetailsKeys, previewOffered, previewRowTitle, previewSpecValue, previewSteps, previewTypeQuestions, prunePicks, rulesFor, shownSystems, shownSpaces,
+  sumProgress, tilesOf, typeQuestionIdsOf, type CondPick, type Picks,
 } from './phonePreviewModel';
 import {
   crossesSystem, GUIDED_KIND_LABEL, positionInSystem, reconcileIndex, resumeIndex, stepIndexOf, systemSummary, type GuidedStep,
@@ -42,6 +55,7 @@ import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
 export type PreviewSelection = { systemId: string | null; nodeId: string | null };
+type PvTypeQ = ReturnType<typeof previewTypeQuestions>['byTile'][string];
 
 // The app's screens (2026-10-24): the Coverage grid, a system's item list, a guided step, and the system-boundary
 // card that Next / Back stops on between two systems — a state of the walk, never a step.
@@ -99,8 +113,20 @@ function TileIco({ name, size = 24, color }: { name: string; size?: number; colo
 }
 const UNIT_SYSTEMS = ['mini_split', 'heat_pump'];
 
+/** ledrix-app src/components/kit/Kit.tsx `KIT` (2026-12-07): dark Ledrix Home's palette (homePalette.ts DARK) with Inspect's
+ *  TITANIUM. Values copied; the CSS below reads them through custom properties on .ldx-pv. */
+const PV_KIT = {
+  accent: '#9FB3C8',                    // TITANIUM.tint — icons, links, picked text, Started
+  accentFill: '#4C5866',                // TITANIUM.solid — the filled state, under the brushed fill
+  accentSoft: 'rgba(143,163,184,0.15)', // TITANIUM.soft
+  group: '#101113', edge: '#383A40', separator: '#24262A', label: '#E9E7E1', value: '#ACA9A2', dim: '#77746E',
+  red: '#FF7A7F', orange: '#ff9f0a', green: '#6CCB93',
+} as const;
+/** TitaniumFill: TITANIUM.metal at TITANIUM.metalAt, top to bottom, a pale rim on top and a dark lip below. */
+const TI_METAL = 'linear-gradient(180deg,#8C9BAB 0%,#7A8999 4%,#6F7E8E 14%,#56636F 40%,#4C5866 55%,#36404B 82%,#2A323B 100%)';
+
 const toneOf = (p: { met: number; total: number; finding: boolean; limited: boolean }) =>
-  p.finding ? '#ff5a5a' : p.limited ? '#f0a020' : p.total && p.met >= p.total ? '#7dc9a0' : p.met ? '#217BE8' : '#8fa0ad';
+  p.finding ? '#ff5a5a' : p.limited ? '#f0a020' : p.total && p.met >= p.total ? '#7dc9a0' : p.met ? PV_KIT.accent : '#8fa0ad';
 const HL_MS = 1400;
 
 export function PhonePreview({ tree, selection, onSelect, address = 'Sample inspection', answer = null }: {
@@ -179,6 +205,13 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   // its own walk. The preview's room items carry their own ids, so a room's steps sit after the systems' in one list.
   const roomIds = useMemo(() => new Set(spaces.map(sp => sp.id)), [spaces]);
   const allSteps = useMemo(() => [...previewSteps(walkSystems, applies), ...previewSteps(spaces, applies)], [walkSystems, spaces, applies]);
+  // TYPE FIRST (app w16, 2026-11-24): the groups' own type questions. On a PAGE an item waiting on one is its own tile
+  // (pageSteps); the walk draws them together (allSteps) and asks an unanswered one even when Details would pass it by.
+  const typeQIds = useMemo(() => typeQuestionIdsOf(walkSystems, rules), [walkSystems, rules]);
+  const pageSteps = useMemo(() => [...previewSteps(walkSystems, applies, typeQIds), ...previewSteps(spaces, applies, typeQIds)], [walkSystems, spaces, applies, typeQIds]);
+  const unansweredType = (st: GuidedStep) => typeQIds.has(st.key) && (() => {
+    const n = index.byId[st.key]?.node; const a = n ? axesOf(n).attributes[0] : undefined;
+    const v = n && a ? (picks[pickKey(n.id, a.id)] ?? []).join(', ').trim() : ''; return !v || v === 'Present'; })();
   // DESCRIBED IN DETAILS (app 2026-11-08): the spec fields Details asks — a description step made only of them leaves the
   // walk and folds into one line on its system page; on a card they show as one line, not a grid.
   const detailsKeys = useMemo(() => previewDetailsKeys(tree, rules), [tree, rules]);
@@ -193,7 +226,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   };
   // START HERE = THE TILES, IN ORDER (app 2026-11-16, mockup 5NVwdqPKENDv2i6ZiENxdz): every item is a walk stop — a
   // condition-only one too — so a tile and the walk open the same card. Only an item Details asks in full is passed by.
-  const steps = useMemo(() => allSteps.filter(st => !describedStep(st)), [allSteps, detailsKeys, index]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = useMemo(() => allSteps.filter(st => !describedStep(st) || unansweredType(st)), [allSteps, detailsKeys, index, typeQIds, picks]);   // eslint-disable-line react-hooks/exhaustive-deps
   const prevSteps = useRef<GuidedStep[]>([]);
   const [limReason, setLimReason] = useState<Record<string, string>>({});
   const [finding, setFinding] = useState<Record<string, string>>({});
@@ -310,6 +343,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   // Every system opens its item list — a flat system too (the app's one-card system page is gone).
   const openSystem = (sys: TemplateNode) => { go({ kind: 'system', systemId: sys.id }); emit({ systemId: sys.id, nodeId: null }); };
   const openStep = (st: GuidedStep) => {
+    // A page tile the walk draws inside another step (type first, w16: Fiberglass Doors inside Door Material) opens that step.
+    const host = steps.some(x => x.key === st.key) ? null : steps.find(x => x.rowIds.includes(st.rowIds[0]));
+    if (host) { go({ kind: 'step', key: host.key }); emit({ systemId: host.systemId, nodeId: st.rowIds[0] }); flash(st.rowIds[0]); return; }
     if (!steps.some(x => x.key === st.key)) {   // condition alone (app 2026-11-15): its system's Condition page, on that row
       const row = st.rowIds.find(id => { const r = index.byId[id]?.node; return !!r && axesOf(r).condition; });
       if (row) setCamPick({ id: row, keep: true });
@@ -374,7 +410,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
       <>
         <div className="pv-bldg"><b>Main structure <Glyph d={G.chevD} size={12} /></b></div>
         {/* NO COUNTS (app 2026-11-16: "lets use the status bar everywhere"): the bar says it. */}
-        <div className="pv-bar3" aria-label={`${tot.met} of ${tot.total} checkpoints addressed`}><i style={{ width: `${tot.total ? Math.round((tot.met / tot.total) * 100) : 0}%`, background: '#2F8CE8' }} /></div>
+        <div className="pv-bar3" aria-label={`${tot.met} of ${tot.total} checkpoints addressed`}><i style={{ width: `${tot.total ? Math.round((tot.met / tot.total) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
         {systems.length === 0 ? <p className="pv-empty">No system starts in scope. Inspectors would add each one with Add system.</p> : null}
         {/* THE TILES (app CoverageGrid, 2026-11-13/14): four across, the icon in a square, the name below; Before you start
             pinned first; a unit tile counts what folded into it. */}
@@ -425,7 +461,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             <div className="pv-tiles">
               {spaces.map(sp => (
                 <button key={sp.id} type="button" data-pv-id={sp.id} className={`pv-cell${hl === sp.id ? ' pv-hit' : ''}`} onClick={() => openSystem(sp)} aria-label={`${sp.label}, room. Open`}>
-                  <span className="pv-sq pv-sp"><TileIco name={sp.icon ?? 'door'} /></span>
+                  <span className="pv-sq pv-sp"><TileIco name={sp.icon ?? 'door'} color={PV_KIT.accent} /></span>
                   <span className="pv-tl">{displayLabel(sp.label)}</span>
                 </button>
               ))}
@@ -465,14 +501,76 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   );
 
 
+  // ── TYPE FIRST (app w16 / w16b, owner 2026-11-24) ──
+  // The group's first row: its question, "Pick every one at this house" while unanswered, the answer (or "Choose") on the right.
+  // Its grid picks every one that applies, as the app's SpecOptionGrid does.
+  const typeRow = (q: PvTypeQ) => {
+    const qn = index.byId[q.key]?.node;
+    const open = !!opened[`tq:${q.key}`];
+    const a = qn ? axesOf(qn).attributes.find(x => x.id === q.attrId) : undefined;
+    return (
+      <>
+        <button type="button" className="pv-typerow" data-pv-id={q.key} onClick={() => setOpened(o => ({ ...o, [`tq:${q.key}`]: !open }))}
+          aria-label={`${q.label}: ${q.value ?? 'not answered'}. ${q.value ? 'Change' : 'Choose'}`}>
+          <span style={{ flex: 1, minWidth: 0 }}><b>{q.label}</b>{!q.value ? <small>Pick every one at this house</small> : null}</span>
+          <em className={q.value ? '' : 'need'}>{q.value ?? 'Choose'}</em><Glyph d={open ? G.chevD : G.chevR} size={16} color="#5a6066" />
+        </button>
+        {open && qn && a ? <div className="pv-leaf">{optionGrid(qn, pickKey(qn.id, a.id), displayLabel(a.label ?? qn.label).toUpperCase(), previewOffered(qn, a.id, a.values, picks), true, `Add ${(a.label ?? 'type').toLowerCase()}`)}</div> : null}
+      </>
+    );
+  };
+  // A TYPE LIST's page (app renderTypeList → ScopeRowList conditionList + typeHead): the picker ("Door types · pick every one
+  // here", Add another type), then CONDITION · n OF m and each type / every-house item on its own row: ✓ · camera.
+  const typeListView = (sysId: string, groupId: string, q: PvTypeQ) => {
+    const qn = index.byId[q.key]?.node;
+    const a = qn ? axesOf(qn).attributes[0] : undefined;
+    const rows = condRowsOf(sysId, groupId).filter(id => id !== q.key);
+    const reviewed = rows.filter(id => !!cond[id]).length;
+    return (
+      <div className="pv-tl1">
+        {qn && a ? (
+          <div className="pv-typehead">
+            <div className="pv-typecap">{`${a.label ?? 'Types'} · pick every one here`.toUpperCase()}</div>
+            {optionGrid(qn, pickKey(qn.id, a.id), '', previewOffered(qn, a.id, a.values, picks), true, 'Add another type')}
+          </div>
+        ) : null}
+        <div className="pv-clhead"><span>{`Condition · ${reviewed} of ${rows.length}`.toUpperCase()}</span>
+          {reviewed < rows.length ? (
+            <button type="button" className="pv-okchip" onClick={() => setCond(p => { const o = { ...p }; rows.forEach(id => { if (!o[id]) o[id] = 'ok'; }); return o; })}
+              aria-label={reviewed > 0 ? 'Mark the remaining items OK' : 'Mark every item OK'}>{reviewed > 0 ? 'REMAINING OK' : 'ALL OK'}</button>
+          ) : null}
+        </div>
+        {!rows.length ? <p className="pv-clsub">Nothing to judge yet: pick what is at this house above.</p> : null}
+        {rows.map(id => {
+          const r = index.byId[id]!.node;
+          const c = cond[id];
+          return (
+            <div key={id} data-pv-id={id} className={`pv-clrow${hl === id ? ' pv-hit' : ''}`}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b>{previewRowTitle(r, picks)}</b>
+                {c === 'lim' ? <small className="lim">⚠ {limReason[id] ?? 'Limited'}</small> : null}
+              </div>
+              {c === 'fnd' ? <span className="pv-clfnd">⚑ 1 finding</span> : null}
+              <button type="button" className={`pv-ibtn${c === 'ok' ? ' ok' : ''}${c === 'fnd' ? ' dis' : ''}`} disabled={c === 'fnd'} aria-pressed={c === 'ok'}
+                aria-label={`${c === 'ok' ? 'Clear OK for' : 'Mark OK:'} ${r.label}`}
+                onClick={() => setCond(p => { const o = { ...p }; if (o[id] === 'ok') delete o[id]; else o[id] = 'ok'; return o; })}><Glyph d={G.check} size={26} /></button>
+              <button type="button" className="pv-ibtn cam" aria-label={`Camera for ${r.label}`} onClick={() => setSheet({ kind: 'camera', nodeId: id })}><Glyph d={G.camera} size={26} /></button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   // ── A SYSTEM'S PAGE: ITS ITEMS (ScopeWorkspace, 2026-10-24) ──
   // ── A SYSTEM'S PAGE: ITS GROUPS AS TILES; A GROUP OPENS ITS CARDS (app ScopeWorkspace, 2026-11-08) ──
-  // Several groups → one tile per group; a one-group system opens straight on its cards. A group's page stacks each
+  // One tile per group — a one-group system too (app 2026-12-07, "Tiles like every system"). A group's page stacks each
   // item's cards (the same leafCard a guided step draws).
   const systemPage = (sysId: string, openGroup?: string) => {
     const sys = index.allSystems[sysId]; if (!sys) return null;
-    // A unit tile's page lists what folded into it too (app ScopeScreen ofSys, 2026-11-14).
-    const mine = allSteps.filter(st => tileOf(st.systemId) === sysId);
+    // A unit tile's page lists what folded into it too (app ScopeScreen ofSys, 2026-11-14). The PAGE's steps (w16): an item
+    // waiting on its group's type question is its own tile here.
+    const mine = pageSteps.filter(st => tileOf(st.systemId) === sysId);
     const parts = [sysId, ...(fold.into === sysId ? folded : [])];
     const shots = parts.flatMap(id => shotsFor(id));
     // Photos & details (app 2026-11-08): shots or questions give the tile; its line is what is still needed.
@@ -486,20 +584,30 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
     const isDescribed = (st: GuidedStep) => { const q = stepStat(st); const n = index.byId[st.key]?.node;
       return !!describedStep(st) && !q.finding && !q.limited && !(n && previewNeeds(n)); };
     const knownValue = (st: GuidedStep) => st.rowIds.flatMap(id => { const r = index.byId[id]?.node; return r ? axesOf(r).attributes.flatMap(a => picks[pickKey(r.id, a.id)] ?? []) : []; }).join(', ') || 'Set';
-    const groups: Array<{ id: string; label: string; items: GuidedStep[] }> = [];
+    const groups: Array<{ id: string; label: string; items: GuidedStep[]; typeQuestion?: PvTypeQ }> = [];
     mine.forEach(st => { let g = groups.find(x => x.id === st.tileId); if (!g) { g = { id: st.tileId, label: st.tileLabel, items: [] }; groups.push(g); } g.items.push(st); });
-    // Every system like Heating (app ScopeWorkspace, owner 2026-11-10): tiles first, one group or many.
+    // TYPE FIRST (app ScopeScreen w16, 2026-11-24): a group whose items wait on one of its own questions asks it first — the
+    // question is the group's first row, not an item; a group with nothing else to show yet is still drawn; the groups stay in
+    // the system's tile order.
+    const tq = previewTypeQuestions(parts.map(id => index.allSystems[id]).filter(Boolean) as TemplateNode[], rules, picks);
+    for (const [tileId, q] of Object.entries(tq.byTile)) {
+      let g = groups.find(x => x.id === tileId);
+      if (!g) { g = { id: tileId, label: tq.labels[tileId] ?? tileId, items: [] }; groups.push(g); }
+      g.items = g.items.filter(st => st.key !== q.key);
+      g.typeQuestion = q;
+    }
+    groups.sort((a, b) => (tq.order.indexOf(a.id) === -1 ? 1e9 : tq.order.indexOf(a.id)) - (tq.order.indexOf(b.id) === -1 ? 1e9 : tq.order.indexOf(b.id)));
+    // Every system like Heating (app ScopeWorkspace, owner 2026-11-10): tiles first, one group or many — a one-group system
+    // too since 2026-12-07 ("Tiles like every system"; the 2026-11-16 one-group page is retired).
     const condOpen = openGroup === '__condition__';
-    // ONE GROUP, ONE PAGE (app 2026-11-16): a one-group system shows its items on its own page, Details first.
-    const sole = !openGroup && groups.length === 1 ? groups[0] : undefined;
-    const active = groups.find(g => g.id === openGroup) ?? sole;
+    const active = groups.find(g => g.id === openGroup);
     const inGroup = !!active;
     const items = active ? active.items : mine;
     const done = items.filter(isDone).length;
     const pool = (inGroup ? items : mine).filter(st => steps.some(x => x.key === st.key));   // the walk (app 2026-11-15: on-the-spot items)
     const nextUp = pool.length ? pool[resumeIndex(pool, stepDone, 0)] : null;
     const start = () => { if (nextUp) { setWalkScope(sysId); openStep(nextUp); } else if (tour) finishSys(sysId); };
-    const met = inGroup && active !== sole ? done : p.met, total = inGroup && active !== sole ? items.length : p.total;
+    const met = inGroup ? done : p.met, total = inGroup ? items.length : p.total;
     // THE DETAILS TILE (app 2026-11-16: "lets put the tile back"; named Details): first, opens the page without the camera.
     // CONDITION AS A TILE (app ap1, 2026-11-24, mockup 4CT9tfXGvMFEVShhNcq8Mk): beside Details ("This system"); on a group page
     // "‹Group› condition". Its line uses the tiles' words; it opens the same Condition page.
@@ -519,7 +627,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
     };
     const detailsTile = hasTile ? (
       <button type="button" className="pv-cell" onClick={() => setOpened(o => ({ ...o, [`photos:${sysId}`]: true }))} aria-label="Details. Open to check or edit">
-        <span className="pv-sq" style={{ borderColor: 'rgba(33,123,232,0.55)', background: 'rgba(33,123,232,0.12)' }}><TileIco name="camera-outline" /></span>
+        <span className="pv-sq" style={{ borderColor: PV_KIT.accent, background: PV_KIT.accentSoft }}><TileIco name="camera-outline" /></span>
         <span className="pv-tl">Details</span>
         <span className="pv-tl" style={{ color: dsc.left ? '#f5c46a' : '#4fd88a', fontSize: 10 }}>{dsc.left ? 'To answer' : 'Check & edit'}</span>
       </button>
@@ -529,11 +637,11 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-eyebrow">{address.toUpperCase()} · MAIN STRUCTURE{inGroup ? ` · ${sysName(sys).toUpperCase()}` : ''}</div>
         <div className="pv-sysrow">
           <button type="button" className="pv-iconbtn" onClick={back} aria-label={inGroup ? `Back to ${sysName(sys)}` : 'Back to all systems'}><Glyph d={G.chevL} size={22} color="#c7d0d6" /></button>
-          <span className="pv-big1">{inGroup && active !== sole ? displayLabel(active!.label) : condOpen ? 'Condition' : sysName(sys)}</span>
+          <span className="pv-big1">{inGroup ? displayLabel(active!.label) : condOpen ? 'Condition' : sysName(sys)}</span>
           {/* ⚠ BY EVERY PAGE'S TITLE (app 2026-11-16): on the phone it files or reviews this system's limitations. No counter. */}
           <span className="pv-tlim" title="Limitations on this system (on the phone)">⚠</span>
         </div>
-        <div className="pv-bar3"><i style={{ width: `${total ? Math.round((met / total) * 100) : 0}%`, background: '#2F8CE8' }} /></div>
+        <div className="pv-bar3"><i style={{ width: `${total ? Math.round((met / total) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
         <div className="pv-syssub">{!active ? 'Tap a group to open it' : 'Tap an item to open it'}</div>
         {!mine.length ? <p className="pv-empty">Nothing in scope for this category yet.</p> : null}
         {/* THE PHOTOS TILE (app ScopeWorkspace, 2026-11-08): the system's named shots first — on the phone Ledrix reads them
@@ -573,14 +681,15 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           const doneN = rows.filter(doneOf).length;
           return (
             <div className="pv-group">
-              <div className="pv-1count">{doneN} of {rows.length} done</div>
+              {/* The Ledrix look (app 2026-12-07, mockup 1v245qkUU2n5XXAUjqQMHG band 2): a big thin number over a titanium bar. */}
+              <div className="pv-1count" role="heading" aria-level={2} aria-label={`${doneN} of ${rows.length} checked`}><b>{doneN}</b><span>of {rows.length} checked</span></div>
               <div className="pv-1bar"><i style={{ width: `${rows.length ? Math.round((doneN / rows.length) * 100) : 0}%` }} /></div>
               {!rows.length ? <p className="pv-empty">Nothing to judge yet.</p> : null}
               {sections.map((sec, si) => {
                 const rest = sec.ids.filter(id => !cond[id]);
                 return (
                   <Fragment key={`sec:${si}:${sec.name}`}>
-                    {sec.name ? <div className="pv-1cap">{displayLabel(sec.name).toUpperCase()}</div> : null}
+                    {sec.name ? <div className="pv-1cap">{displayLabel(sec.name)}</div> : null}
                     <div className="pv-1card">
                       {sec.ids.map(id => {
                         const r = index.byId[id]!.node;
@@ -588,15 +697,18 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                         const c = cond[id];
                         return (
                           <div key={id} data-pv-id={id} className="pv-1row">
+                            {/* A row with a finding wears its finding's severity tile (app SeverityTile); the preview's finding has no
+                                severity yet, so it is the app's default, Maint & improve's slate. */}
                             <button type="button" className={`pv-1dot${c === 'ok' ? ' ok' : ''}${c === 'fnd' ? ' fnd' : ''}${c === 'lim' ? ' lim' : ''}`} disabled={c === 'fnd'} aria-pressed={c === 'ok'}
                               aria-label={`${c === 'ok' ? 'Clear Satisfactory for' : 'Mark Satisfactory:'} ${r.label}`}
                               onClick={e => { e.stopPropagation(); setCond(p => { const o = { ...p }; if (o[id] === 'ok') delete o[id]; else o[id] = 'ok'; return o; }); }}>
-                              {c === 'ok' ? <Glyph d={G.check} size={14} color="#000" /> : null}
+                              {c === 'ok' ? <Glyph d={G.check} size={14} color="#000" /> : c === 'fnd' ? <b className="pv-sevico">!</b> : null}
                             </button>
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <b>{displayLabel(r.label)}</b>
+                              <b>{displayLabel(previewRowTitle(r, picks))}</b>
                               {t?.need ? <small className="choose">Choose type</small> : t?.value ? <small>{t.value}</small> : null}
-                              {c === 'fnd' ? <small className="fnd">Finding</small> : c === 'lim' ? <small className="lim">{limReason[id] ?? 'Couldn’t inspect'}</small> : null}
+                              {c === 'fnd' ? <small className="fnd">{finding[id] ?? 'Finding'}</small> : c === 'ok' ? <small className="ok">Satisfactory</small>
+                                : c === 'lim' ? <small className="lim">{limReason[id] ?? 'Couldn’t inspect'}</small> : null}
                             </div>
                             <button type="button" className="pv-1cam" aria-label={`Shoot a finding on ${r.label}`} onClick={() => setSheet({ kind: 'camera', nodeId: id })}><Glyph d={G.camera} size={20} /></button>
                           </div>
@@ -626,6 +738,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                   <span className="pv-sq"><TileIco name={groupIconFor(g.label, () => 'shape-outline')} />
                     <span className="pv-prog" aria-hidden="true"><i className={all ? 'g' : ''} style={{ width: `${g.items.length ? Math.round((d / g.items.length) * 100) : 0}%` }} /></span></span>
                   <span className="pv-tl">{displayLabel(g.label)}</span>
+                  {/* TYPE FIRST (w16): "Choose types" / "To answer" until answered; a type list then names what was picked. */}
+                  {g.typeQuestion && !g.typeQuestion.value ? <span className="pv-tl pv-gneed">{g.typeQuestion.tileLine}</span>
+                    : g.typeQuestion?.typeList && g.typeQuestion.value ? <span className="pv-tl pv-ghave">{g.typeQuestion.value}</span> : null}
                 </button>
               );
             })}
@@ -633,11 +748,14 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         ) : (
           <div className="pv-group">
             <div className="pv-ghead" data-pv-id={active.id !== sysId ? active.id : undefined}><span>{active.label.toUpperCase()}</span><em>+ Item</em></div>
-            {/* ITEM TILES (app 2026-11-15): GROUP START HERE first (mockup UECFWqxWVPYRhPKppCNUwP) — this group's Details
-                questions, then its first open item — then every item, a described one opening Photos & details. */}
+            {/* TYPE FIRST (app ScopeWorkspace w16): the question the group's items wait on, first — "Door types · Choose", then
+                what was picked. On the phone it opens the question's own screen; here its grid opens under the row. */}
+            {active.typeQuestion && !active.typeQuestion.typeList ? typeRow(active.typeQuestion) : null}
+            {/* TYPE LIST (app w16b): one screen — the picker, then each type and every-house item with OK · camera · its limitation. */}
+            {active.typeQuestion?.typeList ? typeListView(sysId, active.id, active.typeQuestion) : (
             <div className="pv-itiles">
-              {active === sole ? detailsTile : null}
-              {active === sole ? condTile() : condTile(active.id)}
+              {/* A group page has its condition tile only; Details is on the system's tiles (app 2026-12-07). */}
+              {condTile(active.id)}
               {/* The items to inspect only (app 2026-11-15, build 872): a described item is Photos & details'; Start here and
                   Condition are the bottom pair. */}
               {active.items.filter(st => !isDescribed(st)).map(st => {
@@ -653,6 +771,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                 );
               })}
             </div>
+            )}
           </div>
         )}
         {/* Off the grid Guided is the first tile (app 2026-11-15); the thin bar is the grid's only. */}
@@ -666,7 +785,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
     const all = values.concat(extra);
     return (
       <>
-        <div className="pv-cap">{caption}<em>{multi ? 'Select all that apply' : 'Pick one'}</em></div>
+        {caption ? <div className="pv-cap">{caption}<em>{multi ? 'Select all that apply' : 'Pick one'}</em></div> : null}
         <div className="pv-ogrid">
           {all.map(o => {
             const on = v.indexOf(o) >= 0;
@@ -756,7 +875,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
     // Details · Change (opens the grid), or "Not described yet · Details".
     const moved = ax.attributes.filter(a => detailsKeys.has(`${n.id}|${a.id}`));
     const specOpen = showSpecs || !!opened[`spec:${n.id}`];
-    const gridAttrs = ax.attributes.filter(a => specOpen || !moved.includes(a));
+    // ASKED WHEN (app ScopeRowList `asked`, 2026-12-07): a field waiting on another of the item's answers (Fed From, a
+    // Sub-Panel only) shows once that answer holds, or while it still has one.
+    const gridAttrs = ax.attributes.filter(a => (specOpen || !moved.includes(a)) && previewAsked(n, a, picks));
     const movedVals = moved.flatMap(a => picks[pickKey(n.id, a.id)] ?? []);
     const movedMissing = moved.some(a => !(picks[pickKey(n.id, a.id)] ?? []).length);
     const first = ax.attributes[0];
@@ -816,10 +937,10 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           <button type="button" className="pv-exit" onClick={() => go({ kind: 'landing' })}>Exit guided</button></div>
         <div className="pv-sysrow" style={{ marginTop: 4 }}>
           <button type="button" className="pv-sysbtn" onClick={() => go({ kind: 'system', systemId: st.systemId })} aria-label={`Open the ${displayLabel(st.systemLabel)} page`}>
-            <Glyph d={G.chevL} size={20} color="#2F8CE8" /><span className="pv-big1">{displayLabel(st.systemLabel)}</span>
+            <Glyph d={G.chevL} size={20} color={PV_KIT.accent} /><span className="pv-big1">{displayLabel(st.systemLabel)}</span>
           </button>
         </div>
-        <div className="pv-bar3"><i style={{ width: `${pos.of ? Math.round((pos.n / pos.of) * 100) : 0}%`, background: '#2F8CE8' }} /></div>
+        <div className="pv-bar3"><i style={{ width: `${pos.of ? Math.round((pos.n / pos.of) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
         <div className="pv-kindrow"><span>{GUIDED_KIND_LABEL[st.kind]}{sub ? <small>{`  ·  ${sub}`}</small> : null}</span>
           <span className="pv-pill" style={{ color: c, borderColor: c }}>{state}</span></div>
         <div className="pv-steptitle">{st.label} <span className="pv-tlim" title="Limitation on this item (on the phone)">⚠</span></div>
@@ -843,22 +964,22 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-eyebrow">{address.toUpperCase()} · MAIN STRUCTURE</div>
         <div className="pv-xcap">Suggested next</div>
         <div className="pv-xsys">{name(to)}</div>
-        <div className="pv-bar3"><i style={{ width: `${pctOf(to)}%`, background: '#2F8CE8' }} /></div>
+        <div className="pv-bar3"><i style={{ width: `${pctOf(to)}%`, background: PV_KIT.accent }} /></div>
         <div className="pv-xcard"><em>Starts with</em><b>{pageOfSys(to) ? 'Details' : toPool[0]?.label ?? 'Condition'}</b></div>
         {others.length ? (<>
           <div className="pv-xcap" style={{ marginTop: 12 }}>Still to do</div>
           {others.map(id => (
             <button key={id} type="button" className="pv-crow" style={{ width: '100%', textAlign: 'left', font: 'inherit' }} onClick={() => enterSys(id)} aria-label={`Go to ${name(id)}`}>
               <div style={{ flex: 1, minWidth: 0 }}><b>{name(id)}</b></div>
-              <span className="pv-bar3" style={{ width: 64, margin: 0 }}><i style={{ width: `${pctOf(id)}%`, background: '#2F8CE8' }} /></span>
-              <span style={{ color: '#9cc4f2', fontWeight: 800 }}>›</span>
+              <span className="pv-bar3" style={{ width: 64, margin: 0 }}><i style={{ width: `${pctOf(id)}%`, background: PV_KIT.accent }} /></span>
+              <span style={{ color: PV_KIT.accent, fontWeight: 800 }}>›</span>
             </button>
           ))}
         </>) : null}
         <div className="pv-xleave">Leaving {name(from)} · {!fromPool.length || fromPool.every(stepDone) ? 'Every item done' : fromPool.some(stepDone) ? 'Some items left' : 'Items not started'}</div>
         <button type="button" className="pv-crow" style={{ width: '100%', textAlign: 'left', font: 'inherit', marginTop: 8 }}
           onClick={() => { setTour(false); setCondGrp(null); go({ kind: 'system', systemId: from, group: '__condition__' }); }}>
-          <div style={{ flex: 1, minWidth: 0 }}><b>✓ Condition</b><small>{condTxt}</small></div><span style={{ color: '#9cc4f2', fontWeight: 800 }}>Open ›</span>
+          <div style={{ flex: 1, minWidth: 0 }}><b>✓ Condition</b><small>{condTxt}</small></div><span style={{ color: PV_KIT.accent, fontWeight: 800 }}>Open ›</span>
         </button>
       </>
     );
@@ -874,7 +995,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-eyebrow">{address.toUpperCase()} · MAIN STRUCTURE</div>
         <div className="pv-xcap">{dir === 'forward' ? 'NEXT SYSTEM' : 'BACK TO'}</div>
         <div className="pv-xsys">{displayLabel(t.systemLabel)}</div>
-        <div className="pv-bar3"><i style={{ width: `${toSum.steps ? Math.round((toSum.done / toSum.steps) * 100) : 0}%`, background: '#2F8CE8' }} /></div>
+        <div className="pv-bar3"><i style={{ width: `${toSum.steps ? Math.round((toSum.done / toSum.steps) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
         <div className="pv-xcard"><em>{dir === 'forward' ? 'STARTS WITH' : 'RETURNS TO'}</em><span>{GUIDED_KIND_LABEL[t.kind]}</span><b>{t.label}</b></div>
         <div className="pv-xleave">Leaving {displayLabel(fromSum.systemLabel)}. Nothing changes by moving on.</div>
       </>
@@ -1046,6 +1167,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
 
 // Scoped under .ldx-pv. Literal colours are the app's (see the header comment); they do not follow the site theme.
 const CSS_TEXT = `
+.ldx-pv{--ti:${PV_KIT.accent};--ti-fill:${PV_KIT.accentFill};--ti-soft:${PV_KIT.accentSoft};--ti-metal:${TI_METAL};--k-group:${PV_KIT.group};--k-edge:${PV_KIT.edge};--k-sep:${PV_KIT.separator};--k-label:${PV_KIT.label};--k-value:${PV_KIT.value};--k-dim:${PV_KIT.dim};--k-red:${PV_KIT.red};--k-green:${PV_KIT.green}}
 .ldx-pv .pv-phone{width:100%;height:min(720px,calc(100vh - 180px));min-height:520px;border-radius:48px;background:#1b1f24;padding:11px;box-shadow:0 0 0 1px #2c3238,0 12px 40px rgba(10,15,20,.18)}
 .ldx-pv .pv-screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:#05070b;color:#8fa0ad;display:flex;flex-direction:column;font-family:-apple-system,'SF Pro Text',Inter,system-ui,sans-serif;font-size:13px;line-height:1.35}
 .ldx-pv button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
@@ -1055,7 +1177,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-island{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:96px;height:26px;border-radius:14px;background:#000}
 .ldx-pv .pv-chrome{flex:none;padding:6px 16px 10px;border-bottom:1px solid rgba(38,50,62,.55);display:flex;gap:8px;align-items:flex-start}
 .ldx-pv .pv-addr{display:flex;align-items:center;gap:7px;color:#eef3f5;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ldx-pv .pv-addr i{width:7px;height:7px;border-radius:4px;background:#2F8CE8;flex:none}
+.ldx-pv .pv-addr i{width:7px;height:7px;border-radius:4px;background:var(--ti);flex:none}
 .ldx-pv .pv-sub1{color:#a9b6bd;font-size:11px;font-weight:600;margin-top:2px;padding-left:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ldx-pv .pv-scroll{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 14px 16px;scrollbar-width:none}
 .ldx-pv .pv-scroll::-webkit-scrollbar{display:none}
@@ -1065,7 +1187,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-rail{align-items:flex-end;padding:4px 6px 16px}
 .ldx-pv .pv-rail button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 9.5px/1.2 inherit;color:#6f7b82;background:none;border:0;padding:0;cursor:pointer}
 .ldx-pv .pv-rail button.on{color:#EAF1FB;font-weight:800}
-.ldx-pv .pv-rail .pv-railcam span{width:44px;height:44px;border-radius:50%;background:#217BE8;display:flex;align-items:center;justify-content:center;margin-top:-16px;border:3px solid #05070b}
+.ldx-pv .pv-rail .pv-railcam span{width:44px;height:44px;border-radius:50%;background:var(--ti-metal);box-shadow:inset 0 1px 0 rgba(210,225,240,.6),inset 0 -1px 0 rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;margin-top:-16px;border:3px solid #05070b}
 .ldx-pv .pv-bldg{display:flex;justify-content:center;min-height:30px;align-items:center}
 .ldx-pv .pv-bldg b{color:#e8ecef;font-size:11.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;display:inline-flex;gap:4px;align-items:center}
 .ldx-pv .pv-bmeta{text-align:center;color:#8a959c;font-size:11px;font-weight:600;margin-top:-2px;font-variant-numeric:tabular-nums}
@@ -1083,25 +1205,42 @@ const CSS_TEXT = `
 .ldx-pv .pv-pcond,.ldx-pv .pv-pstart{display:flex;align-items:center;justify-content:space-between;gap:6px;border-radius:12px;padding:9px 11px;font:inherit;text-align:left;cursor:pointer}
 .ldx-pv .pv-pcond{flex:1;flex-direction:column;align-items:flex-start;border:1px solid #26363b;background:#0d151b;color:#fff}
 .ldx-pv .pv-pcond.ok{border-color:rgba(47,197,110,.5)}.ldx-pv .pv-pcond.ready{background:#2fc56e;border-color:#2fc56e}.ldx-pv .pv-pcond.ready small{color:#eafff2}.ldx-pv .pv-pcond.dim{background:#0a0f13;border-color:#1c262c}.ldx-pv .pv-pcond.dim b{color:#6f7d84}.ldx-pv .pv-pcond.fnd{border-color:rgba(232,90,79,.55)}
-.ldx-pv .pv-pstart{flex:1.25;border:0;background:#217BE8;color:#fff}.ldx-pv .pv-pstart span{display:flex;flex-direction:column}
-.ldx-pv .pv-pcond b,.ldx-pv .pv-pstart b{font-size:12.5px;font-weight:800}.ldx-pv .pv-pcond small{font-size:9.5px;color:#8fa0ad}.ldx-pv .pv-pstart small{font-size:9.5px;color:#d6e7fb}
+.ldx-pv .pv-pstart{flex:1.25;border:0;background:var(--ti-metal);box-shadow:inset 0 1px 0 rgba(210,225,240,.6),inset 0 -1px 0 rgba(0,0,0,.4);color:#fff}.ldx-pv .pv-pstart span{display:flex;flex-direction:column}
+.ldx-pv .pv-pcond b,.ldx-pv .pv-pstart b{font-size:12.5px;font-weight:800}.ldx-pv .pv-pcond small{font-size:9.5px;color:#8fa0ad}.ldx-pv .pv-pstart small{font-size:9.5px;color:rgba(255,255,255,.8)}
 .ldx-pv .pv-pstart i{font-style:normal;font-size:14px}
 .ldx-pv .pv-pstart.pv-mobile,.ldx-pv .pv-nb.pv-mobile{background:#1b2328;color:#7d8a91;border:1px solid #26333a;cursor:not-allowed}.ldx-pv .pv-pstart.pv-mobile small{color:#6a777e}
 .ldx-pv .pv-gridkey{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid #26363b;border-radius:8px;color:#c7d0d6}
-.ldx-pv .pv-1count{font-size:12px;font-weight:600;color:#eef2f4;margin:2px 0 4px}
-.ldx-pv .pv-1bar{height:3px;border-radius:2px;background:#2c2c2e;overflow:hidden;margin-bottom:12px}.ldx-pv .pv-1bar i{display:block;height:3px;background:#30d158}
-.ldx-pv .pv-1cap{font-size:10px;letter-spacing:.3px;color:#8e8e93;margin:0 0 5px 10px}
-.ldx-pv .pv-1card{background:#1c1c1e;border-radius:9px;overflow:hidden;margin-bottom:14px}
-.ldx-pv .pv-1row{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 9px;border-top:1px solid rgba(84,84,88,.45)}.ldx-pv .pv-1row:first-child{border-top:none}
-.ldx-pv .pv-1row b{display:block;font-size:12px;font-weight:400;color:#fff}.ldx-pv .pv-1row small{display:block;font-size:10px;color:#8e8e93}
-.ldx-pv .pv-1row small.choose{color:#ff9f0a;font-weight:600}.ldx-pv .pv-1row small.fnd{color:#ff6961;font-weight:600}.ldx-pv .pv-1row small.lim{color:#ff9f0a}
-.ldx-pv .pv-1dot{width:20px;height:20px;border-radius:50%;border:2px solid #5a5a5f;background:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;cursor:pointer}
-.ldx-pv .pv-1dot.ok{background:#30d158;border-color:#30d158}.ldx-pv .pv-1dot.fnd{border-color:#ff6961;background:#ff6961}.ldx-pv .pv-1dot.lim{border-color:#ff9f0a}
-.ldx-pv .pv-1cam{background:none;border:none;color:#0a84ff;padding:6px;cursor:pointer}
-.ldx-pv .pv-1rest{display:block;width:100%;text-align:left;background:none;border:none;border-top:1px solid rgba(84,84,88,.45);color:#0a84ff;font-size:12px;padding:10px 9px 10px 37px;cursor:pointer}
+.ldx-pv .pv-1count{display:flex;align-items:baseline;gap:6px;margin:2px 0 6px}
+.ldx-pv .pv-1count b{color:var(--k-label);font-size:28px;font-weight:300;letter-spacing:-.8px;font-variant-numeric:tabular-nums;line-height:1}.ldx-pv .pv-1count span{color:var(--k-value);font-size:12px;font-weight:500}
+.ldx-pv .pv-1bar{height:3px;border-radius:2px;background:#232529;overflow:hidden;margin-bottom:12px}.ldx-pv .pv-1bar i{display:block;height:3px;background:var(--ti)}
+.ldx-pv .pv-1cap{font-size:10.5px;color:var(--k-value);margin:0 0 5px 10px}
+.ldx-pv .pv-1card{background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;overflow:hidden;margin-bottom:14px}
+.ldx-pv .pv-1row{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 9px;border-top:1px solid var(--k-sep)}.ldx-pv .pv-1row:first-child{border-top:none}
+.ldx-pv .pv-1row b{display:block;font-size:12px;font-weight:400;color:var(--k-label)}.ldx-pv .pv-1row small{display:block;font-size:10px;color:var(--k-value)}
+.ldx-pv .pv-1row small.choose{color:#ff9f0a;font-weight:600}.ldx-pv .pv-1row small.fnd{color:#64748B;font-weight:600}.ldx-pv .pv-1row small.lim{color:#ff9f0a}.ldx-pv .pv-1row small.ok{color:var(--k-green)}
+.ldx-pv .pv-1dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--k-dim);background:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;cursor:pointer}
+.ldx-pv .pv-1dot.ok{background:var(--k-green);border-color:var(--k-green)}.ldx-pv .pv-1dot.lim{border-color:#ff9f0a}
+.ldx-pv .pv-1dot.fnd{border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(100,116,139,.4);box-shadow:0 0 0 3px rgba(100,116,139,.22)}
+.ldx-pv .pv-sevico{color:#fff;font-size:11px;font-weight:900;line-height:1}
+.ldx-pv .pv-1cam{background:none;border:none;color:var(--ti);padding:6px;cursor:pointer}
+.ldx-pv .pv-1rest{display:block;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--k-sep);color:var(--ti);font-size:12px;padding:10px 9px 10px 37px;cursor:pointer}
+/* TYPE FIRST (app ScopeWorkspace w16): the group's first row, and its tile's line. */
+.ldx-pv .pv-typerow{display:flex;align-items:center;gap:6px;width:100%;background:var(--k-group);border:1px solid var(--k-edge);border-radius:10px;padding:9px 10px;margin:8px 0 4px}
+.ldx-pv .pv-typerow b{display:block;color:#f2f2f7;font-size:12.5px;font-weight:400}.ldx-pv .pv-typerow small{display:block;color:#8e8e93;font-size:10px;margin-top:2px}
+.ldx-pv .pv-typerow em{font-style:normal;color:#8e8e93;font-size:11.5px;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldx-pv .pv-typerow em.need{color:#ff9f0a;font-weight:600}
+.ldx-pv .pv-cell .pv-gneed{color:#f5c46a;font-size:9.5px;font-weight:600;margin-top:-3px}.ldx-pv .pv-cell .pv-ghave{color:#8e8e93;font-size:9.5px;font-weight:400;margin-top:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* TYPE LIST (app w16b, ScopeRowList conditionList + typeHead). */
+.ldx-pv .pv-tl1{margin-top:8px}
+.ldx-pv .pv-typehead{margin:2px 0 12px}.ldx-pv .pv-typecap{color:#8e8e93;font-size:10px;font-weight:600;letter-spacing:.3px;margin:0 0 6px 2px}
+.ldx-pv .pv-clhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:#8a959c;font-size:9.5px;font-weight:800;letter-spacing:1.2px}
+.ldx-pv .pv-okchip{border:1px solid rgba(125,201,160,.45);border-radius:999px;padding:3px 9px;color:#7dc9a0;font-size:9px;font-weight:900;letter-spacing:.8px}
+.ldx-pv .pv-clsub{color:#8a959c;font-size:10.5px;margin:0 0 8px}
+.ldx-pv .pv-clrow{display:flex;align-items:center;gap:4px;border:1px solid #23303a;border-radius:11px;background:#11171c;padding:4px 4px 4px 10px;margin-bottom:6px}
+.ldx-pv .pv-clrow b{display:block;color:#eef2f4;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldx-pv .pv-clrow small.lim{display:block;color:#f5c46a;font-size:10px;margin-top:2px}
+.ldx-pv .pv-clrow .pv-ibtn{width:40px;height:40px}.ldx-pv .pv-clfnd{color:#f07a6e;font-size:10px;font-weight:700;white-space:nowrap}
 .ldx-pv .pv-crow{display:flex;align-items:center;gap:8px;border:1px solid #1f2d37;border-radius:11px;background:#0d151b;padding:8px 10px;margin-bottom:6px;cursor:pointer}
 .ldx-pv .pv-crow b{display:block;font-size:12px;color:#eef2f4}.ldx-pv .pv-crow small{display:block;font-size:10px;color:#8a959c}.ldx-pv .pv-crow small.lim{color:#f5c46a}
-.ldx-pv .pv-crow.campick{border-color:#217BE8;box-shadow:inset 0 0 0 1px #217BE8}
+.ldx-pv .pv-crow.campick{border-color:var(--ti);box-shadow:inset 0 0 0 1px var(--ti)}
 .ldx-pv .pv-tlim{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border:1px solid #5a4520;border-radius:7px;color:#f5c46a;font-size:11px;vertical-align:middle}
 .ldx-pv .pv-guided{background:#217BE8;border-color:#217BE8;display:flex;align-items:center;justify-content:center;font-size:22px}
 .ldx-pv .pv-itiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 10px}
@@ -1112,13 +1251,13 @@ const CSS_TEXT = `
 .ldx-pv .pv-itile.lim{border-color:rgba(245,166,35,.55)}.ldx-pv .pv-itile.lim small{color:#f5b94a}
 .ldx-pv .pv-itile.start{border-color:#217BE8;background:#217BE8}.ldx-pv .pv-itile.start b,.ldx-pv .pv-itile.start small{color:#fff}
 .ldx-pv .pv-itile.dsc{border-color:rgba(106,168,240,.45)}.ldx-pv .pv-itile.dsc small{color:#6aa8f0}
-.ldx-pv .pv-leaf.campick{border-color:#217BE8;box-shadow:inset 0 0 0 1px #217BE8}
+.ldx-pv .pv-leaf.campick{border-color:var(--ti);background:var(--ti-soft)}
 .ldx-pv .pv-cell{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
 .ldx-pv .pv-sq{position:relative;width:100%;aspect-ratio:1/1;border-radius:15px;background:#11171b;border:1px solid #2a3439;display:flex;align-items:center;justify-content:center;color:#eef3f5;box-sizing:border-box}
 .ldx-pv .pv-sq .pv-prog{position:absolute;left:5px;right:5px;bottom:7px;margin:0}
 .ldx-pv .pv-sq > svg,.ldx-pv .pv-sq > .pv-ci{margin-bottom:6px}
 .ldx-pv .pv-ci{display:inline-flex;flex:none}.ldx-pv .pv-ci svg{width:100%;height:100%}
-.ldx-pv .pv-pin{background:#0f1a24;border-color:#2b4a6a}.ldx-pv .pv-photo{border-color:rgba(33,123,232,0.55);background:rgba(33,123,232,0.12)}.ldx-pv .pv-sp{background:rgba(33,123,232,0.10);border-color:rgba(33,123,232,0.45)}
+.ldx-pv .pv-pin{background:#0f1a24;border-color:#2b4a6a}.ldx-pv .pv-photo{border-color:rgba(33,123,232,0.55);background:rgba(33,123,232,0.12)}.ldx-pv .pv-sp{background:var(--ti-soft);border-color:var(--ti);color:var(--ti)}
 .ldx-pv .pv-add .pv-sq{border-style:dashed;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.03);color:#8a959c}
 .ldx-pv .pv-cell .pv-tl{font-size:10.5px;line-height:1.25}.ldx-pv .pv-cell .pv-iv2{font-size:9.5px;color:#9cc4f2;margin-top:-3px}
 .ldx-pv .pv-review{background:#217BE8;border-color:#217BE8;animation:none}.ldx-pv .pv-review b,.ldx-pv .pv-review small,.ldx-pv .pv-review span{color:#fff}
@@ -1159,12 +1298,12 @@ const CSS_TEXT = `
 .ldx-pv .pv-crumb b{color:#cfe2f8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ldx-pv .pv-phead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .ldx-pv .pv-leaf{background:#0d151b;border:1px solid #1f2d37;border-radius:12px;padding:10px;margin-bottom:8px}
-.ldx-pv .pv-leaf.sel{border-color:#2F8CE8;background:#10202e}
+.ldx-pv .pv-leaf.sel{border-color:var(--ti);background:var(--ti-soft)}
 .ldx-pv .pv-leafhead{display:flex;flex-direction:column;width:100%}
 .ldx-pv .pv-ct{color:#eef3f5;font-size:16px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:6px;width:100%;min-width:0}
 .ldx-pv .pv-hv{margin-left:auto;color:#8fa0ad;font-size:11.5px;font-weight:400;max-width:55%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ldx-pv .pv-hv.empty{color:#f0a020}
-.ldx-pv .pv-tips{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;border-radius:50%;background:#217BE8;color:#fff;font:italic 800 8.5px Georgia,serif;vertical-align:1px}
+.ldx-pv .pv-tips{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;border-radius:50%;background:var(--ti);color:#fff;font:italic 800 8.5px Georgia,serif;vertical-align:1px}
 .ldx-pv .pv-guide{display:block;color:#6d7d87;font-size:10.5px;line-height:1.4;margin-top:2px}
 .ldx-pv .pv-linkbtn{margin-top:8px;color:#6aa8f0;font-size:11px;font-weight:800;letter-spacing:.4px}
 .ldx-pv .pv-sec{margin-top:12px}
@@ -1175,7 +1314,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-icons{justify-content:flex-end;align-items:center;gap:8px}
 .ldx-pv .pv-ibtn{width:52px;height:52px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:#8a959c}
 .ldx-pv .pv-ibtn.ok{color:#7dd3a0}
-.ldx-pv .pv-ibtn.cam{color:#9cc4f2}
+.ldx-pv .pv-ibtn.cam{color:var(--ti)}
 .ldx-pv .pv-ibtn.dis{opacity:.35}
 .ldx-pv .pv-verdict{font-size:12px;font-weight:800;margin-right:auto}.ldx-pv .pv-verdict.fnd{color:#ffa3a3}.ldx-pv .pv-verdict.lim{color:#f5c46a}
 .ldx-pv .pv-cbtn{flex:1;min-height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#12181c;border:1px solid #2a3439;color:#7c878e;font-size:11.5px;font-weight:700}
@@ -1190,7 +1329,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-ogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .ldx-pv .pv-opt{min-height:54px;border-radius:12px;padding:7px;display:flex;flex-direction:column;justify-content:space-between;background:#12181c;border:1px solid #2a3439;color:#4a5660;min-width:0}
 .ldx-pv .pv-opt span{color:#c7d0d6;font-size:11.5px;font-weight:600;line-height:1.2;margin-top:5px;overflow-wrap:anywhere}
-.ldx-pv .pv-opt.on{background:#0f2236;border-color:#3d8fe0;color:#8cc4ff}
+.ldx-pv .pv-opt.on{background:var(--ti-soft);border-color:var(--ti);color:var(--ti)}
 .ldx-pv .pv-opt.on span{color:#eaf3fb;font-weight:700}
 .ldx-pv .pv-addrow{display:flex;align-items:center;gap:7px;min-height:36px;margin-top:2px;color:#c7d0d6;font-size:12px;font-weight:600;width:100%}
 .ldx-pv .pv-addrow input,.ldx-pv .pv-reading{flex:1;min-width:0;background:#12181c;border:1px solid #2a3439;border-radius:8px;color:#eaf6f7;font-size:12.5px;padding:7px 9px;font-family:inherit}
@@ -1203,7 +1342,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-cap2{color:#46525a;font-size:8.5px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;padding:12px 20px 4px}
 .ldx-pv .pv-row{display:block;width:100%;padding:12px 20px;border-bottom:1px solid #0d0d0d;color:#ffe6bf;font-size:13px;font-weight:600}
 .ldx-pv .pv-row.f{color:#e8ecef}
-.ldx-pv .pv-big{display:block;margin:12px 20px 0;padding:12px;border-radius:12px;text-align:center;background:rgba(33,123,232,.16);border:1px solid rgba(33,123,232,.45);color:#9cc4f2;font-size:10px;font-weight:900;letter-spacing:.8px;width:calc(100% - 40px)}
+.ldx-pv .pv-big{display:block;margin:12px 20px 0;padding:12px;border-radius:12px;text-align:center;background:var(--ti-soft);border:1px solid var(--ti);color:var(--ti);font-size:10px;font-weight:900;letter-spacing:.8px;width:calc(100% - 40px)}
 .ldx-pv .pv-big{text-align:center}
 .ldx-pv .pv-foot{color:#5f6d78;font-size:10.5px;line-height:1.5;padding:10px 20px 0;margin:0}
 .ldx-pv .pv-toast{position:absolute;left:12px;right:12px;bottom:84px;z-index:6;background:rgba(14,24,34,.96);border:1px solid rgba(47,74,98,.5);border-radius:12px;padding:10px 12px;color:#eef3f5;font-size:11.5px;font-weight:600;text-align:center}
@@ -1217,28 +1356,28 @@ const CSS_TEXT = `
 .ldx-pv .pv-known{margin-top:8px;border:1px solid #24313B;border-radius:10px;overflow:hidden;background:#11171b}
 .ldx-pv .pv-knownh{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;background:#0e1714;color:#7fe0a8;font-size:9px;font-weight:800;letter-spacing:1.2px;text-align:left}
 .ldx-pv .pv-knownh span{flex:1;min-width:0}
-.ldx-pv .pv-knownh em{font-style:normal;color:#8fc0f2;letter-spacing:0;font-size:10.5px}
+.ldx-pv .pv-knownh em{font-style:normal;color:var(--ti);letter-spacing:0;font-size:10.5px}
 .ldx-pv .pv-known.left{border-color:#4a3a17}
 .ldx-pv .pv-known.left .pv-knownh{background:#2a1f0b;color:#f5b03c}
 .ldx-pv .pv-knownr b.miss{color:#f5b03c}
-.ldx-pv .pv-dicon{display:inline-flex;color:#6aa8f0;cursor:pointer}.ldx-pv .pv-dicon.miss{color:#f0b44a}
+.ldx-pv .pv-dicon{display:inline-flex;color:var(--ti);cursor:pointer}.ldx-pv .pv-dicon.miss{color:#f0b44a}
 .ldx-pv .pv-dline{display:flex;align-items:center;gap:10px;padding:5px 0 3px;font-size:11px;color:#8a959c}
 .ldx-pv .pv-dline span{flex:1;min-width:0}
 .ldx-pv .pv-dline span.miss{color:#f0a020;font-weight:600}
 .ldx-pv .pv-dline b{color:#e6ebee;font-weight:600}
-.ldx-pv .pv-dline em,.ldx-pv .pv-dline button{font-style:normal;color:#8fc0f2;font-weight:800;font-size:10.5px;background:none;border:0;padding:0}
+.ldx-pv .pv-dline em,.ldx-pv .pv-dline button{font-style:normal;color:var(--ti);font-weight:800;font-size:10.5px;background:none;border:0;padding:0}
 .ldx-pv .pv-knownr{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;border:0;border-top:1px solid #24313B;background:transparent;color:#8a959c;font-size:11px;text-align:left}
 .ldx-pv .pv-knownr b{flex:1;min-width:0;color:#e6ebee;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ldx-pv .pv-knownr em,.ldx-pv .pv-knownr button{font-style:normal;color:#8fc0f2;font-weight:800;font-size:10.5px;background:none;border:0;margin-left:auto}
+.ldx-pv .pv-knownr em,.ldx-pv .pv-knownr button{font-style:normal;color:var(--ti);font-weight:800;font-size:10.5px;background:none;border:0;margin-left:auto}
 .ldx-pv .pv-ghead{display:flex;justify-content:space-between;align-items:center;padding:0 3px 5px;border-bottom:1px solid #1b2429;color:#8a959c;font-size:9.5px;font-weight:900;letter-spacing:1.3px}
 .ldx-pv .pv-ghead > span{text-transform:uppercase}
-.ldx-pv .pv-ghead em{font-style:normal;color:#2F8CE8;font-size:11px;font-weight:700;letter-spacing:0}
+.ldx-pv .pv-ghead em{font-style:normal;color:var(--ti);font-size:11px;font-weight:700;letter-spacing:0}
 .ldx-pv .pv-itiles{margin-top:8px}
 .ldx-pv .pv-itile{height:100px;min-height:0;gap:3px;cursor:pointer;font:inherit}
 .ldx-pv .pv-phototile{border-color:rgba(33,123,232,0.55);background:rgba(33,123,232,0.12)}
 .ldx-pv .pv-phototile .pv-iv2{color:#9cc4f2}
 .ldx-pv .pv-shots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
-.ldx-pv .pv-shot{border:1px dashed rgba(33,123,232,0.45);border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:3px;min-height:72px}
+.ldx-pv .pv-shot{border:1px dashed var(--ti);border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:3px;min-height:72px}
 .ldx-pv .pv-shot b{font-size:10.5px;color:#e6ebee}
 .ldx-pv .pv-shot span{font-size:9px;color:#8a959c;line-height:1.3}
 .ldx-pv .pv-iv2{font-size:10px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1254,16 +1393,16 @@ const CSS_TEXT = `
 .ldx-pv .pv-toprow .pv-eyebrow{flex:1;min-width:0}
 .ldx-pv .pv-exit{border:1px solid #26363b;border-radius:999px;padding:3px 8px;color:#8fa0ad;font-size:9px;font-weight:900;letter-spacing:.7px;white-space:nowrap}
 .ldx-pv .pv-sysbtn{flex:1;min-width:0;display:flex;align-items:center;margin-left:-5px}
-.ldx-pv .pv-kindrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:#8cc4ff;font-size:9.5px;font-weight:900;letter-spacing:1.1px}
+.ldx-pv .pv-kindrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:var(--ti);font-size:9.5px;font-weight:900;letter-spacing:1.1px}
 .ldx-pv .pv-kindrow small{color:#7f9197;font-size:9.5px}
 .ldx-pv .pv-pill{border:1px solid;border-radius:999px;padding:2px 8px;font-size:9.5px;font-weight:800;letter-spacing:0;white-space:nowrap}
 .ldx-pv .pv-steptitle{color:#dfe7ec;font-size:16px;font-weight:700;margin:2px 0 12px}
-.ldx-pv .pv-xcap{color:#8cc4ff;font-size:10px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin-top:22px}
+.ldx-pv .pv-xcap{color:var(--ti);font-size:10px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin-top:22px}
 .ldx-pv .pv-xsys{color:#eef3f5;font-size:28px;font-weight:800;letter-spacing:-.5px;margin-top:3px}
 .ldx-pv .pv-xstat{color:#8fa0ad;font-size:11.5px;font-weight:600;margin-top:5px}
 .ldx-pv .pv-xcard{display:flex;flex-direction:column;gap:3px;margin-top:18px;padding:12px;border:1px solid #1f2d37;background:#0d151b;border-radius:12px}
 .ldx-pv .pv-xcard em{font-style:normal;color:#7c878e;font-size:9px;font-weight:900;letter-spacing:1.3px}
-.ldx-pv .pv-xcard span{color:#8cc4ff;font-size:9.5px;font-weight:900;letter-spacing:1.1px}
+.ldx-pv .pv-xcard span{color:var(--ti);font-size:9.5px;font-weight:900;letter-spacing:1.1px}
 .ldx-pv .pv-xcard b{color:#eef3f5;font-size:15px;font-weight:700}
 .ldx-pv .pv-xleave{color:#7f9197;font-size:11px;line-height:1.5;margin-top:14px}
 .ldx-pv .pv-nav{flex:none;display:flex;gap:8px;padding:8px 12px;background:#05070b;border-top:1px solid rgba(38,50,62,.55)}
@@ -1272,10 +1411,10 @@ const CSS_TEXT = `
 .ldx-pv .pv-keys{display:flex;gap:8px;padding:8px 12px 0}
 .ldx-pv .pv-klim{width:44px;border-radius:11px;border:1px solid #5a4520;color:#f5c46a;background:transparent;padding:9px 0}
 .ldx-pv .pv-kcam{flex:1;border-radius:11px;border:1px solid #26363b;background:#0d151b;color:#eef3f5;font-size:11.5px;font-weight:800;padding:9px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ldx-pv .pv-dim{background:#13283f!important;color:#7fa6d2!important}
+.ldx-pv .pv-dim{background:var(--k-group)!important;box-shadow:none!important;color:var(--k-dim)!important}
 .ldx-pv .pv-nb,.ldx-pv .pv-nn{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:11px;padding:11px 6px;font-size:11px;font-weight:900;letter-spacing:.6px;white-space:nowrap;overflow:hidden}
 .ldx-pv .pv-nb{flex:1;border:1px solid #26363b;background:#0d151b;color:#c7d0d6}
 .ldx-pv .pv-nb:disabled{opacity:.35;cursor:default}
-.ldx-pv .pv-nn{flex:2;background:#2F8CE8;color:#04101c;text-align:center}
+.ldx-pv .pv-nn{flex:2;background:var(--ti-metal);box-shadow:inset 0 1px 0 rgba(210,225,240,.6),inset 0 -1px 0 rgba(0,0,0,.4);color:#fff;text-align:center}
 @media (prefers-reduced-motion:reduce){.ldx-pv *{transition:none!important}}
 `;
