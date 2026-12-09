@@ -10,6 +10,7 @@
 //   ?kind=details      &place_id=<id>&fields=<whitelist>   → Place Details
 //   ?kind=autocomplete &input=<text>                       → Place Autocomplete (US addresses)
 //   ?kind=geocode      &address=<text>                     → Geocoding API
+//   ?kind=route        &points=lat,lng|lat,lng|…  (2–10)   → Directions API, summed: { status, seconds, meters }
 import { NextRequest, NextResponse } from 'next/server';
 
 const KEY = process.env.GOOGLE_PLACES_KEY ?? process.env.GOOGLE_PLACES_API_KEY ?? '';
@@ -77,6 +78,24 @@ export async function GET(req: NextRequest) {
       if (!address) return bad('missing address');
       url = `${GOOGLE}/geocode/json?address=${encodeURIComponent(address)}&key=${KEY}`;
       break;
+    }
+    case 'route': {
+      // THE DAY'S DRIVE (owner 2026-12-08: Inspections' "Map This Day · 1 job · 18 min drive"): here → each job in order.
+      // Coordinates only (no addresses leave the phone), 2–10 points, summed over the legs, traffic-aware when Google has it.
+      const pts = (p.get('points') ?? '').split('|').map(x => x.trim()).filter(Boolean);
+      if (pts.length < 2 || pts.length > 10 || !pts.every(x => /^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(x))) return bad('points: 2–10 lat,lng');
+      const mid = pts.slice(1, -1);
+      const dir = `${GOOGLE}/directions/json?origin=${pts[0]}&destination=${pts[pts.length - 1]}`
+        + (mid.length ? `&waypoints=${encodeURIComponent(mid.join('|'))}` : '') + `&departure_time=now&key=${KEY}`;
+      try {
+        const r = await fetch(dir, { cache: 'no-store' });
+        const d = await r.json();
+        if (d?.status !== 'OK' || !d.routes?.[0]) return NextResponse.json({ status: d?.status ?? 'UPSTREAM_ERROR' });
+        const legs: Array<{ duration?: { value: number }; duration_in_traffic?: { value: number }; distance?: { value: number } }> = d.routes[0].legs ?? [];
+        const seconds = legs.reduce((t, l) => t + (l.duration_in_traffic?.value ?? l.duration?.value ?? 0), 0);
+        const meters = legs.reduce((t, l) => t + (l.distance?.value ?? 0), 0);
+        return NextResponse.json({ status: 'OK', seconds, meters });
+      } catch { return NextResponse.json({ status: 'UPSTREAM_ERROR' }, { status: 502 }); }
     }
     default:
       return bad('unknown kind');
