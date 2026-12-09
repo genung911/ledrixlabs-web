@@ -66,6 +66,9 @@ export async function GET(req: NextRequest) {
       const lat = p.get('lat'), lng = p.get('lng');
       if (lat && lng && /^-?\d+(\.\d+)?$/.test(lat) && /^-?\d+(\.\d+)?$/.test(lng)) {
         url += `&locationbias=circle:50000@${lat},${lng}`;
+        // ORIGIN gives each prediction its distance_meters, so the app can put the nearest first (owner 2026-12-08:
+        // "150 W 1st St, I should be seeing the ones in Meridian and Boise before Virginia and Florida").
+        url += `&origin=${lat},${lng}`;
       }
       break;
     }
@@ -85,6 +88,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ status: 'UPSTREAM_ERROR' }, { status: 502 });
     }
     const data = await res.json();
+    // Nearest first here too, so a phone on an older build gets the order without an update (same order the app applies).
+    if (kind === 'autocomplete' && Array.isArray(data?.predictions)) {
+      data.predictions.sort((a: { distance_meters?: number }, b: { distance_meters?: number }) =>
+        (a.distance_meters ?? Number.MAX_SAFE_INTEGER) - (b.distance_meters ?? Number.MAX_SAFE_INTEGER));
+    }
     return NextResponse.json(data);
   } catch {
     return NextResponse.json({ status: 'UPSTREAM_ERROR' }, { status: 502 });
