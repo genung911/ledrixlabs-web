@@ -20,8 +20,8 @@ export type DrawRoom = { id: string; name: string; kind: InKind; x: number; y: n
 export const DRAW_KINDS: Array<{ kind: InKind; label: string }> = [
   { kind: 'hall', label: 'Hallway' }, { kind: 'entry', label: 'Entry' }, { kind: 'living', label: 'Living room' }, { kind: 'kitchen', label: 'Kitchen' },
   { kind: 'dining', label: 'Dining room' }, { kind: 'family', label: 'Family room' }, { kind: 'bedroom', label: 'Bedroom' }, { kind: 'bathroom', label: 'Bathroom' },
-  { kind: 'half_bath', label: 'Half bath' }, { kind: 'closet', label: 'Closet' }, { kind: 'pantry', label: 'Pantry' }, { kind: 'laundry', label: 'Laundry' },
-  { kind: 'office', label: 'Office' }, { kind: 'stairs', label: 'Stairs' }, { kind: 'bonus', label: 'Bonus room' }, { kind: 'utility', label: 'Utility' },
+  { kind: 'half_bath', label: 'Half bathroom' }, { kind: 'closet', label: 'Closet' }, { kind: 'pantry', label: 'Pantry' }, { kind: 'laundry', label: 'Laundry room' },
+  { kind: 'office', label: 'Office' }, { kind: 'stairs', label: 'Stairway' }, { kind: 'bonus', label: 'Bonus room' }, { kind: 'utility', label: 'Utility room' },
 ];
 
 // A ROOM INSIDE A ROOM (owner 2026-12-06: "I need a way to put a closet in a bedroom… I can't drop that though because of

@@ -105,7 +105,7 @@ const KINDS: InKind[] = ['entry', 'living', 'family', 'dining', 'kitchen', 'bedr
 const TO: ExitTo[] = ['room', 'closet', 'outside', 'garage', 'stairs_up', 'stairs_down'];
 const FINDS: FindKind[] = ['electrical_panel', 'water_heater', 'furnace', 'main_water_shutoff', 'gas_shutoff', 'attic_access', 'crawl_access'];
 export const KIND_NAME: Record<InKind, string> = { entry: 'Entry', living: 'Living room', family: 'Family room', dining: 'Dining room', kitchen: 'Kitchen',
-  bedroom: 'Bedroom', bathroom: 'Bathroom', half_bath: 'Half bath', laundry: 'Laundry', office: 'Office', hall: 'Hall', stairs: 'Stairs', closet: 'Closet',
+  bedroom: 'Bedroom', bathroom: 'Bathroom', half_bath: 'Half bathroom', laundry: 'Laundry room', office: 'Office', hall: 'Hallway', stairs: 'Stairway', closet: 'Closet',
   pantry: 'Pantry', garage: 'Garage', bonus: 'Bonus room', utility: 'Utility room', other: 'Room' };
 export const FIND_NAME: Record<FindKind, string> = { electrical_panel: 'Electrical panel', water_heater: 'Water heater', furnace: 'Furnace',
   main_water_shutoff: 'Main water shut-off', gas_shutoff: 'Gas shut-off', attic_access: 'Attic access', crawl_access: 'Crawlspace access' };

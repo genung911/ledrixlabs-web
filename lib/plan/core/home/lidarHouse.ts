@@ -42,7 +42,7 @@ const FT = 3.28084;
 const SECTION_NAME: Record<string, string> = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom', livingRoom: 'Living room', diningRoom: 'Dining room' };
 // What a found thing says about the room it's in, strongest first.
 const ROOM_BY_THING: Array<[RegExp, string]> = [
-  [/^(toilet|bathtub)$/, 'Bathroom'], [/^(refrigerator|stove|oven|dishwasher)$/, 'Kitchen'], [/^washerDryer$/, 'Laundry'],
+  [/^(toilet|bathtub)$/, 'Bathroom'], [/^(refrigerator|stove|oven|dishwasher)$/, 'Kitchen'], [/^washerDryer$/, 'Laundry room'],
   [/^bed$/, 'Bedroom'], [/^fireplace$/, 'Living room'], [/^(sofa|television)$/, 'Living room'], [/^table$/, 'Dining room'],
 ];
 /** The things worth keeping as Ledrix things (furniture is not), with their system. */
@@ -64,7 +64,7 @@ export function guessName(r: Pick<ScanRoomIn, 'sections' | 'objects'>, n: number
 }
 /** The other names worth offering for a room (the guess first). */
 export function nameChoices(guess: string): string[] {
-  const all = ['Kitchen', 'Living room', 'Dining room', 'Bedroom', 'Bathroom', 'Laundry', 'Hall', 'Office', 'Garage', 'Closet'];
+  const all = ['Kitchen', 'Living room', 'Dining room', 'Bedroom', 'Bathroom', 'Laundry room', 'Hallway', 'Office', 'Garage', 'Closet'];
   return [guess, ...all.filter(n => n !== guess)].slice(0, 6);
 }
 /** The things found in a room, as Ledrix things (one of each). */
@@ -360,7 +360,7 @@ export function splitRooms(plan: LidarPlan, merges: string[][] = []): LidarPlan 
     // Which scanned room this patch mostly came from keeps that room's name when the scan named it.
     const from = fromOf(cells);
     const long = Math.max(w, d), short = Math.min(w, d);
-    const shapeName = sqft < 30 ? 'Closet' : short <= 6 && long / Math.max(short, 1) >= 2.5 ? 'Hall' : null;
+    const shapeName = sqft < 30 ? 'Closet' : short <= 6 && long / Math.max(short, 1) >= 2.5 ? 'Hallway' : null;
     const thingName = guessName({ sections: [], objects: cats.map(c => ({ id: '', category: c, center: [0, 0] as XZ })) }, i + 1);
     const name = !/^Room \d+$/.test(thingName) ? thingName : shapeName ?? (from && patches.length === 1 ? from.name : `Room ${i + 1}`);
     const photo = (plan.snaps ?? []).find(sn => inRoom(sn.ahead))?.uri;
