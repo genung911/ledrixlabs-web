@@ -8,6 +8,7 @@
 // look broken, and a proposal must not be able to hide a new error behind an old one.
 //
 // PURE. Type-only imports.
+import { checkOperate, operateOf } from './operate';
 import type { InspectionTemplate, TemplateNode } from './InspectionTemplate';
 import { parseOp, applyOp, runtimePendingFields, classifyOp, allIds, storageFields, type TemplateOp, type Predicate, type OpClass } from './templateOps';
 import { ruleShapeError } from './templateRules';
@@ -151,6 +152,20 @@ export function validateTemplate(tpl: InspectionTemplate): Issue[] {
         vals.add(e.value);
         if (!(n.limitations ?? []).some(r => r.trim().toLowerCase() === String(e.reason).trim().toLowerCase())) add('error', 'starts_limited_reason', `"${n.label}" starts as "${e.reason}", which is not one of its limitation reasons.`, n.id);
         if (!String(e.sentence ?? '').trim()) add('error', 'starts_limited_sentence', `"${n.label}" needs a report sentence for "${e.value}".`, n.id);
+      }
+    }
+
+    // OPERATED (2026-12-10, artboard-Operated): the shape (operate.checkOperate), on an item, never on a link (a room's link
+    // is the trade item's — its Operated section lives there), and a "starts Not operated" item that is also started limited
+    // by "we don't operate it" would say it twice.
+    if (x.operate !== undefined) {
+      const e = checkOperate(x.operate);
+      if (e) add('error', 'operate_shape', `"${n.label}" Operated: ${e}.`, n.id);
+      else {
+        if (n.kind !== 'component') add('error', 'operate_not_item', `"${n.label}" is not an item; only an item can be operated.`, n.id);
+        if (n.pointsTo) add('error', 'operate_on_link', `"${n.label}" points at another item; set Operated on that item.`, n.id);
+        if (operateOf(n).startsAs === 'not_operated' && Array.isArray(x.startsLimited) && x.startsLimited.length)
+          add('warning', 'operate_starts_twice', `"${n.label}" starts as Not operated and also as a limitation; the report would say it twice.`, n.id);
       }
     }
 

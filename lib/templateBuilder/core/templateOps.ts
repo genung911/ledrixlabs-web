@@ -20,6 +20,7 @@
 //   · Fields marked RUNTIME_PENDING are authored and validated here, but no consumer reads them until the shared
 //     template runtime lands. validateOps warns on every op that writes one, so a draft never looks more live
 //     than it is.
+import { checkOperate } from './operate';
 import type { InspectionTemplate, TemplateNode } from './InspectionTemplate';
 import { checkPropertyTypes } from './propertyTypes';
 
@@ -155,6 +156,10 @@ export const NODE_FIELDS: Record<string, FieldSpec> = {
     // every new job, following no question (the evaporator coil, enclosed and not visible).
     && typeof e.field === 'string' && (/^[^:]+::[^:]+$/.test(e.field) || (e.field === '' && e.value === '*')) && !nonEmpty(e.value) && !nonEmpty(e.reason) && !nonEmpty(e.sentence)) ? null
     : 'must be a list of {field "<nodeId>::<attrId>" (or "" with value "*": from the start), value, reason, sentence}'), class: 'policy', why: 'what the company does not operate — a disclosure in the report' },
+  // 2026-12-10 (owner, mockup artboard-Operated): the item's Operated section (templates/operate). `required` entries are
+  // accepted from a standard by a person (each names its standard, version, section, quote, who and when). Pending until
+  // the phone reads it (build step 3).
+  operate:          { check: (v) => checkOperate(v), class: 'policy', pending: true, why: 'whether the inspector must state they operated it — a disclosure in the report' },
   defaultActive:    { check: bool, class: 'policy', why: 'what a new inspection covers' },
   // 2026-11-14 (owner, add-on services gated by booking): an add-on section — in a job only when booked (addOnServices.ts).
   addOn:            { check: bool, class: 'policy', why: 'an add-on service, in a job only when it is booked' },
@@ -193,6 +198,10 @@ export const ATTR_FIELDS: Record<string, FieldSpec> = {
   freeText:   { check: bool, class: 'content', why: 'whether the inspector may type their own answer' },
   optional:   { check: bool, class: 'content', why: 'asked, never owed at Seal & Send' },
   emptyLabel: { check: nonEmpty, class: 'content', why: 'what an unanswered field shows ("Unknown")' },
+  // 2026-12-10: Ledrix's own fields carry it (Filter › Size, the supply temperatures); a template that removes one and
+  // undoes it re-adds it with its `input`, which this list refused (verify-template-ops' random undo, found while adding
+  // Operated). Ledrix-authored — how the answer is typed, never a company choice to invent.
+  input:      { check: oneOf('dimensions', 'temperature'), class: 'content', why: 'how the answer is typed (a size, a temperature)' },
 };
 
 export const TEMPLATE_FIELDS: Record<string, FieldSpec> = {
