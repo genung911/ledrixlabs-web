@@ -5,7 +5,7 @@
   "src/components/inspect/InspectTabBar.tsx": "14e2fbd2c28bb155b79cb709e9fede9909abede806e21981224e3fe08245f799",
   "src/components/systems/ScopeWorkspace.tsx": "951a65a1d436a46fe57470587215ae4f7435d2de378e227742cdc2fb2349c5ab",
   "src/components/systems/GuidedStep.tsx": "7839bfaf018be525a2d0fe8bc6350040895d84038854cfc4c92c02d6aca17f30",
-  "src/components/systems/ScopeRowList.tsx": "2cf6726cb87748fcbd66fe376d16e0863816d55ef7e9a3558c874faf38b1ad28",
+  "src/components/systems/ScopeRowList.tsx": "b6921b7a9c43d98161a1486e641888850bf51f317841ad11b55521c821ed82fa",
   "src/core/taxonomy/guidedRows.ts": "67e2f3ed9c5243325010b2f74756e58f56eb912f06cd65492f87ed044a0714dc"
  }
 }
