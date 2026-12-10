@@ -167,3 +167,56 @@ export function checkOperate(v: unknown): string | null {
   if (o.reasons !== undefined) { const e = textList(o.reasons, MAX_REASONS); if (e) return `reasons: ${e}`; }
   return null;
 }
+
+// ── one job's answer, as stored (build step 3) ───────────────────────────────────────────────────────────────────
+/** Where the answer lives: the item's own spec entry under this attribute id (beside Method's `__method`), so it syncs,
+ *  conflicts and is read exactly like every other answer on the item. The value is this JSON, versioned (`v`). */
+export const OPERATED_ATTR_ID = '__operated';
+export function encodeOperated(a: OperatedAnswer): string { return JSON.stringify({ v: 1, ...a }); }
+/** The stored answer, or null when absent or unreadable (an unreadable entry reads as unstated, never as Operated). */
+export function decodeOperated(raw: string | null | undefined): OperatedAnswer | null {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const o = JSON.parse(raw);
+    if (!o || o.v !== 1 || (o.state !== 'operated' && o.state !== 'not_operated') || typeof o.by !== 'string' || typeof o.at !== 'string') return null;
+    const { v: _v, ...a } = o;
+    return a as OperatedAnswer;
+  } catch { return null; }
+}
+
+/** How a standard reads on the item ("Required · InterNACHI"). */
+export function standardLabel(id: string): string {
+  if (id === 'internachi_sop') return 'InterNACHI';
+  if (id === 'ashi_sop') return 'ASHI';
+  if (id.startsWith('state_sop:')) return `${id.slice(10)} standard`;
+  return 'Your company';
+}
+
+// ── at send: what a job still owes (the gates read this; pure, injected like owedFacts) ─────────────────────────
+type OpNode = { id: string; label: string; kind?: string; pointsTo?: unknown; operate?: unknown; children?: readonly OpNode[] };
+export type OperatedOwed = { nodeId: string; label: string; systemLabel: string; owes: 'statement' | 'proof' };
+/** Required items not stated (Must fix) and Operated answers missing a required proof photo (Worth a look). An item owes
+ *  only when it applies to this job AND somebody has been to it — the facts gate's rule (a template lists what COULD be
+ *  there; a Boiler row on a furnace house owes nothing). A room's link never owes: its item does. */
+export function owedOperated(systems: readonly OpNode[], q: {
+  isApplicable: (nodeId: string) => boolean;
+  encountered: (nodeId: string) => boolean;
+  answerOf: (node: OpNode) => OperatedAnswer | null;
+}): OperatedOwed[] {
+  const out: OperatedOwed[] = [];
+  for (const sys of systems) {
+    const walk = (n: OpNode) => {
+      if (n.kind === 'component' && !n.pointsTo) {
+        const sec = operateOf(n);
+        if (sec.asked && q.isApplicable(n.id) && q.encountered(n.id)) {
+          const a = q.answerOf(n);
+          if (operatedMustFix(sec, a)) out.push({ nodeId: n.id, label: n.label, systemLabel: sys.label, owes: 'statement' });
+          else if (operatedNeedsProof(sec, a)) out.push({ nodeId: n.id, label: n.label, systemLabel: sys.label, owes: 'proof' });
+        }
+      }
+      (n.children ?? []).forEach(walk);
+    };
+    walk(sys);
+  }
+  return out;
+}
