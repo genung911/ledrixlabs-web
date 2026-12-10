@@ -148,7 +148,7 @@ export function LedrixPanel(props: {
             {history.map(h => (
               <li key={h.id} className="flex items-center justify-between gap-2 text-xs">
                 <span className={h.reverted ? 'text-muted line-through' : 'text-body'}>
-                  {h.source === 'ai' ? 'Accepted from Ledrix' : h.source === 'rollback' ? 'Undo' : 'Your edit'} · {h.applied} change{h.applied === 1 ? '' : 's'}{h.systems.length ? ` · ${h.systems.join(', ')}` : ''}
+                  {h.source === 'ai' ? 'Accepted from Ledrix' : h.source === 'ledrix_update' ? 'Ledrix’s starting answers' : h.source === 'rollback' ? 'Undo' : 'Your edit'} · {h.applied} change{h.applied === 1 ? '' : 's'}{h.systems.length ? ` · ${h.systems.join(', ')}` : ''}
                 </span>
                 {h.source !== 'rollback' && !h.reverted && !readOnly && (
                   <button className={btn.ghost + ' text-xs'} onClick={() => act(session.undo(h.id, author))}>Undo</button>
@@ -227,7 +227,7 @@ export function LedrixPanel(props: {
   );
 }
 
-function Proposals({ core, live, session, author, act, readOnly, onSelect }: {
+export function Proposals({ core, live, session, author, act, readOnly, onSelect }: {
   core: TemplateDraft; live: boolean; session: ReturnType<typeof createBuilderSession>; author: { userId: string | null; role?: string };
   act: (r: { ok: boolean; error?: string }) => void; readOnly?: string | null; onSelect: (s: { systemId: string | null; nodeId: string | null }) => void;
 }) {

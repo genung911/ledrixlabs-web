@@ -18,6 +18,8 @@ import { EveryTypeOperates } from './TypeBuilder';
 import { ItemLimitations, LimitationsRow, PartLimitations, UtilitiesPanel } from './GatesPanel';
 import { ServiceLivesPanel } from './ServiceLivesPanel';
 import { UsuallyLimited } from './UsuallyLimited';
+import { OperatedEditor } from './OperatedEditor';
+import { operateOf, standardLabel } from '@/lib/templateBuilder/core/operate';
 import { accessGatesOfPart, templateGates } from '@/lib/templates/limitationModel';
 import { useBuildingLens } from './BuildingLens';
 import { MaterialAnswers } from './MaterialsBuilder';
@@ -28,7 +30,7 @@ import { displayLabel as displayName } from './systemLabel';
 
 type Sel = { systemId: string | null; nodeId: string | null };
 type OnOps = (o: TemplateOp[]) => boolean;
-export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfindings' | 'details' | 'requirements' | 'applicability' | 'utilities' | 'expectedlife';
+export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfindings' | 'details' | 'requirements' | 'applicability' | 'utilities' | 'expectedlife' | 'operated';
 
 // ONE SHAPE AT EVERY LEVEL (owner 2026-11-07, mockup https://claude.ai/artifact/CgiHJ5LqFQb4hAFSrAr3ox, "approved"): an item
 // has no tabs. 'overview' is its rows (Limitations · Condition · Details · Requirements · Applies when); every other value
@@ -39,7 +41,7 @@ export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfind
 // both. Build and push"): an item's rows are Condition · Details · Requirements · Applies when; Condition (on) opens Quick
 // findings and Limitations, each with back to Condition. Groups have no Limitations row; a system has one only when an
 // access situation reaches it. 'utilities' is the Utilities screen, opened from the top of the systems list.
-const TAB_LABEL: Record<ComponentTab, string> = { overview: 'Item', limitations: 'Limitations', condition: 'Condition', quickfindings: 'Quick findings', details: 'Details', requirements: 'Required photos & readings', applicability: 'Shows when', utilities: 'Utilities', expectedlife: 'Expected life' };
+const TAB_LABEL: Record<ComponentTab, string> = { overview: 'Item', limitations: 'Limitations', condition: 'Condition', quickfindings: 'Quick findings', details: 'Details', requirements: 'Required photos & readings', applicability: 'Shows when', utilities: 'Utilities', expectedlife: 'Expected life', operated: 'Operated' };
 
 /** A request to bring one panel section into view (the tree's section rows, owner 2026-11-05). `n` changes per click. */
 export type Reveal = { id: string; n: number };
@@ -195,6 +197,8 @@ export function NodeWorkspace({ tree, sel, onSelect, onOps, disabled, tab, setTa
   if (tab === 'requirements') return facet('requirements', <>
     {sw('Required photos & readings', 'Photos or readings your inspectors must capture here', reqsOn, onReqs)}
     {reqsOn && <RequirementsEditor tree={tree} node={node} onOps={onOps} disabled={disabled} />}</>);
+  // OPERATED (owner 2026-12-10, artboard-Operated): required by an accepted standard, or switched on; how it starts, proof, checklist, reasons.
+  if (tab === 'operated') return facet('operated', <OperatedEditor node={node} onOps={onOps} disabled={disabled} />);
   if (tab === 'applicability') return facet('applicability', <Applicability tree={tree} system={system} node={node} onOps={onOps} disabled={disabled} onOpenBuildingTypes={onOpenBuildingTypes} />);
   // THE ITEM: its rows, then where else it shows.
   const aw = (node as TemplateNode & { appliesWhen?: unknown }).appliesWhen;
@@ -228,6 +232,7 @@ export function NodeWorkspace({ tree, sel, onSelect, onOps, disabled, tab, setTa
             return <>
           <FacetRow title="Condition" line={assessesCondition(node) ? `Satisfactory · Limitation · Finding${shortcuts ? ` · ${shortcuts} quick finding${shortcuts === 1 ? '' : 's'}` : ''}${ownLimits.length ? ` · ${ownLimits.length} limitation${ownLimits.length === 1 ? '' : 's'}` : ''}` : 'Off — not rated'} onOpen={() => setTab('condition')} />
           <FacetRow title="Details" line={detailsOn ? ((node.attributes ?? []).map(a => a.label).join(' · ') || 'On · nothing asked yet') : 'Off'} onOpen={() => setTab('details')} />
+          {!node.pointsTo && <FacetRow title="Operated" line={operatedLine(node)} onOpen={() => setTab('operated')} />}
                 {rowsReq}{rowWhen}
               </>;
           })()}
@@ -238,6 +243,14 @@ export function NodeWorkspace({ tree, sel, onSelect, onOps, disabled, tab, setTa
       {moveDialog}
     </Shell>
   );
+}
+
+/** The item's Operated row: "Required · InterNACHI", "On · your company · starts Not operated", or "Off". */
+function operatedLine(node: TemplateNode): string {
+  const sec = operateOf(node as { operate?: unknown });
+  if (!sec.asked) return 'Off';
+  const who = sec.required ? `Required · ${sec.requiredBy.map(standardLabel).join(' · ')}` : 'On · your company';
+  return [who, sec.startsAs === 'not_operated' ? 'starts Not operated' : '', sec.proofPhoto ? 'proof photo' : '', sec.steps.length ? `${sec.steps.length}-step checklist` : ''].filter(Boolean).join(' · ');
 }
 
 function pathOf(tree: InspectionTemplate, id: string): string {
