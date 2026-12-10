@@ -317,6 +317,9 @@ export type ShotItem = { nodeId: string; label: string; intents: readonly { id: 
   /** Another trade's item (CROSS_TRADE): the system it files under. */
   systemId?: string; systemLabel?: string };
 export type ShotContext = {
+  /** ADDRESS CHECK (owner 2026-12-09, artboard-Arrive "Approved"): an outside photo also reads the street number on the
+   *  house — never shown when it matches; a mismatch alerts, and the inspector confirms the address at the review. */
+  houseNumber?: boolean;
   systemLabel: string;
   shot: Shot;
   /** This system's open questions first; then other systems' (a photo can show them too). */
@@ -398,6 +401,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     '4. "reading": only if a reading slot is listed and an instrument\'s display is legible: the number and unit shown.\n' +
     '5b. "seen": only if equipment to look for is listed — each listed item the photo PLAINLY shows (it is unmistakably ' +
     'there), with a short note of what you see and where. Never one you only suspect. Most photos show none.\n' +
+    (ctx.houseNumber ? '5c. "house_number": the street number mounted on the house (or its mailbox), digits only, ONLY when the ' +
+      'digits are plainly legible in the photo; else null. Never guess one.\n' : '') +
     '5. "shot": only if helpful shots are listed — the one this photo plainly IS (a legible data plate is the "plate"), ' +
     'else null. Never a shot it merely shows part of.\n' +
     (g.guards
@@ -405,7 +410,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
         'on the filter frame, top edge"). No "seen", no answer. The order of the choices means nothing.\n' +
         'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…"}],"cant_tell":[{"key":"…","need":"…"}],'
       : 'Return JSON: {"answers":[{"key":"…","value":"…"}],"cant_tell":[{"key":"…","need":"…"}],') +
-    (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null}';
+    (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (ctx.houseNumber ? ',"house_number":"…"|null' : '') + '}';
   const user =
     `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n\n` +
     `Questions for ${ctx.systemLabel}:\n${own.length ? own.map(q).join('\n') : '(none open)'}\n` +
@@ -428,6 +433,8 @@ export type ShotRead = {
   /** Equipment the photo plainly shows (ctx.sightable only) — a proposal the inspector confirms. */
   seen?: { nodeId: string; label: string; note: string }[];
   reading: { point: string; value: number; unit: string } | null;
+  /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
+  houseNumber?: string | null;
 };
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -497,7 +504,9 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   }
   const placed = String(raw?.shot ?? '').trim();
   const shot = ctx.placeable?.some(p => p.id === placed) ? placed : null;
-  return { answers, cantTell, noticed, ...(sightings.length ? { seen: sightings } : {}), reading, shot };
+  const hn = String(raw?.house_number ?? '').trim().toUpperCase();
+  const houseNumber = ctx.houseNumber && /^\d{1,6}[A-Z]?$/.test(hn) ? hn : null;
+  return { answers, cantTell, noticed, ...(sightings.length ? { seen: sightings } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}) };
 }
 
 // ── ANSWERS THAT CANNOT BOTH BE TRUE (owner's run on build 759: "it says I have a metal b vent on the furnace even though
