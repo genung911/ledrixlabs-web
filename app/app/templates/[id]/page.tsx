@@ -43,7 +43,8 @@ import { GuidedSetup } from '@/components/templates/GuidedSetup';
 import { previewAnswer, typeLayoutOf, type TypeLayout } from '@/lib/templates/typeLayout';
 import { rulesFor } from '@/components/templates/phonePreviewModel';
 import type { TypeView } from '@/components/templates/EditorParts';
-import { TemplateApiError } from '@/lib/templates/api';
+import { TemplateApiError, loadCompanyContext } from '@/lib/templates/api';
+import { OperatedCard } from '@/components/templates/OperatedCard';
 import { forgetPlace, placeKey, readPlace, writePlace } from '@/lib/templates/lastPlace';
 
 type Sel = { systemId: string | null; nodeId: string | null };
@@ -94,6 +95,13 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
   companyId: string; templateId: string; draftId: string | null; owner: boolean; me: { userId: string; role: string }; onDone: () => void;
 }) {
   const d = useDraft({ companyId, templateId, draftId });
+  // OPERATED (2026-12-10): the standards the company picked (company context) — Ledrix's starting answers come from these.
+  const [standards, setStandards] = useState<string[]>([]);
+  useEffect(() => {
+    let on = true;
+    loadCompanyContext(companyId).then(r => { if (on && r && r !== 'unavailable') setStandards(r.context.standards); }).catch(() => {});
+    return () => { on = false; };
+  }, [companyId]);
   const [sel, setSel] = useState<Sel>({ systemId: null, nodeId: null });
   const [section, setSection] = useState<Section>('systems');
   // Steps looked at this visit — a ✓ on the step bar; never a gate (every step stays clickable).
@@ -334,7 +342,8 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
                 <p className="mt-2 text-muted">Requirement defaults: {pinnedDefaultSet(tree) === 'ledrix-r0' ? 'Ledrix r0' : pinnedDefaultSet(tree)}</p>
                 <p className="mt-2 text-[11px] leading-snug text-muted">Each inspection keeps the copy of the template it started with.</p>
               </section>
-              <OverviewSection tree={tree} status={status} issues={issues} onGo={go} onOps={onOps} disabled={!!readOnly} />
+              <OverviewSection tree={tree} status={status} issues={issues} onGo={go} onOps={onOps} disabled={!!readOnly}
+                operated={<OperatedCard core={m.core} change={d.change} author={me} standards={standards} readOnly={readOnly} onSelect={select} />} />
             </div>
           )}
           {section === 'report' && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6"><ReportSection tree={tree} onGo={go} onOps={onOps} disabled={!!readOnly} /></div>}

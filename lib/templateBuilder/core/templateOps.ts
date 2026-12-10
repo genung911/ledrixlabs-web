@@ -157,9 +157,9 @@ export const NODE_FIELDS: Record<string, FieldSpec> = {
     && typeof e.field === 'string' && (/^[^:]+::[^:]+$/.test(e.field) || (e.field === '' && e.value === '*')) && !nonEmpty(e.value) && !nonEmpty(e.reason) && !nonEmpty(e.sentence)) ? null
     : 'must be a list of {field "<nodeId>::<attrId>" (or "" with value "*": from the start), value, reason, sentence}'), class: 'policy', why: 'what the company does not operate — a disclosure in the report' },
   // 2026-12-10 (owner, mockup artboard-Operated): the item's Operated section (templates/operate). `required` entries are
-  // accepted from a standard by a person (each names its standard, version, section, quote, who and when). Pending until
-  // the phone reads it (build step 3).
-  operate:          { check: (v) => checkOperate(v), class: 'policy', pending: true, why: 'whether the inspector must state they operated it — a disclosure in the report' },
+  // accepted from a standard by a person (each names its standard, version, section, quote, who and when). Read by the
+  // phone since build step 3 (OperatedSection, the send gates), so no longer pending.
+  operate:          { check: (v) => checkOperate(v), class: 'policy', why: 'whether the inspector must state they operated it — a disclosure in the report' },
   defaultActive:    { check: bool, class: 'policy', why: 'what a new inspection covers' },
   // 2026-11-14 (owner, add-on services gated by booking): an add-on section — in a job only when booked (addOnServices.ts).
   addOn:            { check: bool, class: 'policy', why: 'an add-on service, in a job only when it is booked' },

@@ -54,9 +54,11 @@ const Stat = ({ n, label: l }: { n: number | string; label: string }) => (
 
 // ── Overview ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function OverviewSection({ tree, status, issues, onGo, onOps, disabled }: {
+export function OverviewSection({ tree, status, issues, onGo, onOps, disabled, operated }: {
   tree: InspectionTemplate; status: string; issues: Issue[]; onGo: (section: string, sel?: Sel) => void;
   onOps: (o: TemplateOp[]) => boolean; disabled: boolean;
+  /** OPERATED (2026-12-10, artboard-OperatedBuilder): the card, built by the page (it needs the draft and the reviewer). */
+  operated?: React.ReactNode;
 }) {
   const f = useMemo(() => templateFacts(tree), [tree]);
   const types = useMemo(() => structureTypesOf(tree), [tree]);
@@ -107,6 +109,7 @@ export function OverviewSection({ tree, status, issues, onGo, onOps, disabled }:
               {f.setAside > 0 && <li>{f.setAside} switched off (inspectors can still add {f.setAside === 1 ? 'it' : 'them'} on site).</li>}
             </ul>
           </Card>
+          {operated}
           <Card title="Building types" action={<button className={btn.ghost} onClick={() => onGo('buildings')}>Open</button>}>
             <p>{types.source === 'template' ? 'This template has its own building types: ' : 'Using Ledrix’s default building types: '}{types.types.map(t => t.name).join(', ') || 'none'}.</p>
           </Card>
