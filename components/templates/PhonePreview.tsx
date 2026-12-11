@@ -414,28 +414,15 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         {systems.length === 0 ? <p className="pv-empty">No system starts in scope. Inspectors would add each one with Add system.</p> : null}
         {/* THE TILES (app CoverageGrid, 2026-11-13/14): four across, the icon in a square, the name below; Before you start
             pinned first; a unit tile counts what folded into it. */}
-        {/* THIS INSPECTION (app ap1, 2026-11-24, mockup 4CT9tfXGvMFEVShhNcq8Mk): Before you start and Review & send as tiles above
-            the systems; the bar is one camera button. */}
-        {(() => {
-          const sysSteps = steps.filter(st => !roomIds.has(st.systemId));
-          const left = systems.flatMap(x => condRowsOf(x.id)).filter(id => !cond[id]).length + sysSteps.filter(st => !stepDone(st)).length;
-          const covered = left === 0;
-          return (
-            <div className="pv-tiles">
-              <div className="pv-areacap">This inspection</div>
-              <button type="button" className="pv-cell" onClick={() => go({ kind: 'facts' })} aria-label="Before you start, the house facts. Open">
-                <span className="pv-sq pv-pin"><TileIco name="clipboard-text-outline" /></span>
-                <span className="pv-tl">Before you start</span>
-              </button>
-              <button type="button" className="pv-cell" onClick={() => say(covered ? 'On the phone, Review & send opens Post-Inspect.' : 'On the phone, Review & send opens Post-Inspect, which lists what is still left.')}
-                aria-label={covered ? 'Review and send. Everything is covered' : `Review and send: ${left} left`}>
-                <span className={`pv-sq pv-pin${covered ? ' pv-ready' : ''}`}><TileIco name="send" /></span>
-                <span className="pv-tl">Review &amp; send</span>
-                <span className="pv-tl" style={{ color: covered ? '#4fd88a' : '#8a959c', fontSize: 10 }}>{covered ? 'Everything covered' : 'Not all covered'}</span>
-              </button>
-            </div>
-          );
-        })()}
+        {/* THIS HOUSE (app 2026-12-11, the job hub): Before you start's scope questions are a filter above the systems; Review is
+            the thumb bar's and Finish & Send the job hub's, so neither is a tile here any more. */}
+        <div className="pv-tiles">
+          <div className="pv-areacap">This house</div>
+          <button type="button" className="pv-cell" onClick={() => go({ kind: 'facts' })} aria-label="This house: the questions that shape the scope. Open">
+            <span className="pv-sq pv-pin"><TileIco name="filter-variant" /></span>
+            <span className="pv-tl">This house</span>
+          </button>
+        </div>
         <div className="pv-tiles">
           <div className="pv-areacap">Systems</div>
           {tileSystems.map(sys => {
