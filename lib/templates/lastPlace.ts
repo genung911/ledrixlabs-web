@@ -66,3 +66,12 @@ export function forgetPlace(companyId: string, key: string): void {
     window.localStorage.setItem(KEY(companyId), JSON.stringify(s));
   } catch { /* nothing to forget */ }
 }
+
+// ── A DISMISSED NOTICE (2026-12-10, artboard-StandardsWatch): the Overview's "Ledrix applied …" notice, dismissed on this
+//    computer. Kept here with the other per-computer memory (browser storage is written only by draftStore and this file).
+export function noticeDismissed(key: string): boolean {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(`ledrix.notice.${key}`) === '1'; } catch { return false; }
+}
+export function dismissNotice(key: string): void {
+  try { window.localStorage.setItem(`ledrix.notice.${key}`, '1'); } catch { /* private mode: it shows again next visit */ }
+}

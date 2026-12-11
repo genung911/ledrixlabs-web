@@ -45,6 +45,7 @@ import { rulesFor } from '@/components/templates/phonePreviewModel';
 import type { TypeView } from '@/components/templates/EditorParts';
 import { TemplateApiError, loadCompanyContext } from '@/lib/templates/api';
 import { OperatedCard } from '@/components/templates/OperatedCard';
+import { applyLedrixOperate } from '@/lib/templates/operateAuto';
 import { forgetPlace, placeKey, readPlace, writePlace } from '@/lib/templates/lastPlace';
 
 type Sel = { systemId: string | null; nodeId: string | null };
@@ -189,6 +190,15 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
   const readOnly = d.conflict === 'draft' ? 'This draft was saved somewhere else. Reload it to keep editing.'
     : d.conflict === 'base' ? 'The live template changed (for example on a phone) before your first change was saved. Reload to start from the newest version — your unsaved change is not kept.'
     : d.conflict === 'gone' ? 'This draft no longer exists.' : null;
+
+  // OPERATED APPLIES BY ITSELF (owner 2026-12-10, artboard-StandardsWatch "Approved"): what the company's standards require is
+  // put on the draft without asking (lib/templates/operateAuto) — once per standards/version, whenever the template opens.
+  useEffect(() => {
+    if (!m || readOnly || !owner || !standards.length) return;
+    const next = applyLedrixOperate(m.core, standards, Date.now());
+    if (next) d.change(next);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m?.core.tree, standards.join(','), readOnly, owner]);
 
   const onOps = useCallback((o: TemplateOp[]): boolean => {
     if (!m || readOnly) return false;
