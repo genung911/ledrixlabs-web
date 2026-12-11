@@ -1344,7 +1344,7 @@ const RULES = {
   'preview: the app\'s tiles — four across, Before you start and Photos & details pinned, color icons, the unit fold, Guided names the tile': all => {
     const p = strip(all['components/templates/PhonePreview.tsx'] ?? '');
     return /\.pv-tiles\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(p)
-      && /onClick=\{\(\) => go\(\{ kind: 'facts' \}\)\} aria-label="Before you start, the house facts\. Open"/.test(p) && /\{HOUSE_FACTS\.map\(f => \(/.test(p)
+      && /onClick=\{\(\) => go\(\{ kind: 'facts' \}\)\} aria-label="Before you start, the house facts\. Open"/.test(p) && /\{HOUSE_FACTS\.filter\(f => START_FACT_IDS\.includes\(f\.id\)\)\.map\(f => \(/.test(p) /* 2026-12-10: the phone asks only the six (artboard-ShootThenReview) */
       && /const xml = COLOR_ICONS \? COLOR_SVGS\[name\] : undefined;/.test(p) && /<TileIco name=\{groupIconFor\(g\.label, \(\) => 'shape-outline'\)\} \/>/.test(p)
       /* 2026-11-15 (app 2b9ee2d27): Photos & details is no grid tile — Start here is the bottom pair's right key */
       && /className="pv-pstart pv-mobile"/.test(p) && /return hvacFold\(\{ heating: sv\('hvac_heating::fuel_source'\), cooling: sv\('hvac_cooling::spec'\) \}\);/.test(p)
