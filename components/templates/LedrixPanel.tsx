@@ -343,7 +343,7 @@ function OperateCard({ e, op, core, session, act, disabled, onSelect }: {
       : v.on ? 'Asks whether it was operated.' : 'No longer asked.';
   const extra = Array.isArray(v.steps) && v.steps.length ? `Checklist: ${v.steps.join(' · ')}` : null;
   const state = e.status === 'accepted' || e.status === 'edited' ? 'accepted' : e.status === 'declined' ? 'declined' : 'open';
-  const title = loc ? [loc.system.label, loc.node.label].filter((x, i, a) => i === 0 || x !== a[0]).map(x => x.charAt(0) + x.slice(1).toLowerCase().replace(/(^|[\s/(-])(\w)/g, (_m, p, c) => p + c.toUpperCase())).join(' › ') : op.nodeId;
+  const title = loc ? [loc.system.label, loc.node.label].filter((x, i, a) => i === 0 || x !== a[0]).map(x => x.toLowerCase().replace(/(^|[\s/(-])(\w)/g, (_m, p, c) => p + c.toUpperCase())).join(' › ') : op.nodeId;
   return (
     <div className={`rounded-xl border px-3 py-3 ${state === 'accepted' ? 'border-ok/50 bg-ok/5' : state === 'declined' ? 'border-hairline opacity-60' : 'border-hairline bg-surface'}`}>
       <div className="flex items-start justify-between gap-3">
