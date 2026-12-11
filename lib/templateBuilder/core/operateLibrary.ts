@@ -26,7 +26,7 @@ export type StartingEntry = {
 
 export const STANDARD_DOCS: Record<string, StandardDoc> = {
   internachi_sop: { id: 'internachi_sop', label: 'InterNACHI', version: '2022-10', source: 'https://www.nachi.org/sop.htm' },
-  ashi_sop: { id: 'ashi_sop', label: 'ASHI', version: '2014-03-01', source: 'ASHI Standard of Practice for Home Inspections, effective March 1, 2014' },
+  ashi_sop: { id: 'ashi_sop', label: 'ASHI', version: '2027-01-01', source: 'https://www.homeinspector.org/wp-content/uploads/2026/11/ASHI-SOP-Effective-01-01-2027.pdf' },
 };
 
 const HEATING = ['hvac_furnace', 'hvac_type_boiler', 'hvac_older_steam_boiler', 'hvac_older_gravity_furnace', 'hvac_older_oil_furnace', 'hvac_type_minisplit', 'hvac_hp_operation'];
@@ -54,17 +54,18 @@ export const STARTING_ANSWERS: Record<string, readonly StartingEntry[]> = {
   // effect). Outside 10.1.F, operation comes from its definition: "Inspect: The process of examining readily accessible
   // systems and components by (1) applying this Standard, and (2) operating normal operating controls, and (3) opening
   // readily openable access panels."
+  // ASHI 2027 (effective January 1, 2027; owner approved the mapping 2026-12-10: "Approve 2027 mapping … just do now. It
+  // won't be live to paying customers before 2027"). Quotes from ASHI-SOP-Effective-01-01-2027.pdf, verbatim.
   ashi_sop: [
-    { items: HEATING, answer: 'required', ref: '8.1.B.1', quote: 'installed heating equipment.', basis: 'definition' },
-    { items: COOLING, answer: 'required', ref: '9.1.A.1', quote: 'central and permanently installed cooling equipment.', basis: 'definition' },
-    { items: ['plumb_sinks', 'plumb_tubshower'], answer: 'required', ref: '6.1.A.1', quote: 'interior water supply and distribution systems including fixtures and faucets.', basis: 'definition' },
-    { items: ['plumb_toilets'], answer: 'required', ref: '6.1.A.2', quote: 'interior drain, waste, and vent systems including fixtures.', basis: 'definition' },
-    { items: ['elec_grounding'], answer: 'required', ref: '7.1.A.9', quote: 'ground fault circuit interrupters and arc fault circuit interrupters.', basis: 'definition' },
-    { items: ['elec_receptacles', 'int_lighting'], answer: 'required', ref: '7.1.A.8', quote: 'a representative number of installed lighting fixtures, switches, and receptacles.', basis: 'definition' },
-    { items: ['int_doors', 'int_windows'], answer: 'required', ref: '10.1.D', quote: 'a representative number of doors and windows.', basis: 'definition' },
-    { items: ['gar_door', 'gar_opener'], answer: 'required', ref: '10.1.E', quote: 'garage vehicle doors and garage vehicle door operators.', basis: 'definition' },
-    { items: ['kit_range', 'kit_oven', 'kit_microwave', 'kit_dishwasher', 'kit_disposal'], answer: 'required', ref: '10.1.F', quote: 'installed ovens, ranges, surface cooking appliances, microwave ovens, dishwashing machines, and food waste grinders by using normal operating controls to activate the primary function.', basis: 'stated' },
-    { items: WOOD_FIRE, answer: 'starts_not_operated', ref: '13.2.F.6', quote: 'ignite or extinguish fires, pilot lights, burners, and other open flames that require manual ignition.', basis: 'stated', reason: NOT_TESTED },
+    { items: HEATING, answer: 'required', ref: '9.1.B.1', quote: 'permanently installed heating and cooling systems.', basis: 'definition' },
+    { items: COOLING, answer: 'required', ref: '9.1.B.1', quote: 'permanently installed heating and cooling systems.', basis: 'definition' },
+    { items: ['plumb_sinks', 'plumb_tubshower'], answer: 'required', ref: '7.1.A.1', quote: 'interior water service and predominant distribution systems including fixtures and faucets.', basis: 'definition' },
+    { items: ['plumb_toilets'], answer: 'required', ref: '7.1.A.2', quote: 'predominant interior drain, waste and vent systems including fixtures.', basis: 'definition' },
+    { items: ['elec_grounding', 'elec_receptacles', 'int_lighting'], answer: 'required', ref: '8.1.A.8', quote: 'a representative number of installed lighting fixtures, switches and receptacles, ground fault circuit interrupters (GFCIs) and arc fault circuit interrupters (AFCIs) when possible.', basis: 'definition' },
+    { items: ['int_doors', 'int_windows'], answer: 'required', ref: '10.1.B.1', quote: 'a representative number of doors and windows.', basis: 'definition' },
+    { items: ['gar_door', 'gar_opener'], answer: 'required', ref: '14.1.B.2', quote: 'garage vehicle doors including automatic door openers and entrapment protection mechanisms, excluding remote control devices.', basis: 'definition' },
+    { items: ['kit_range', 'kit_oven', 'kit_microwave', 'kit_dishwasher', 'kit_disposal'], answer: 'required', ref: '10.1.B.2', quote: 'permanently installed household appliances (i.e. ovens, ranges, surface cooking appliances, microwave ovens, dishwashing machines and food waste disposers) by using normal operating controls to activate the primary function.', basis: 'stated' },
+    { items: WOOD_FIRE, answer: 'starts_not_operated', ref: '15.2.D.7', quote: 'ignite or extinguish fires, pilot lights, burners, and other open flames that require manual ignition.', basis: 'stated', reason: NOT_TESTED },
   ],
 };
 
