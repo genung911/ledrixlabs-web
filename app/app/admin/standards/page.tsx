@@ -5,11 +5,9 @@
 // approve a new version (it becomes what templates apply), and send the owners' notice. Runs as the signed-in admin under
 // the tables' row-level security (is_ledrix_admin); the notice goes through /api/standards-notify.
 import { useCallback, useEffect, useState } from 'react';
-import { workspace } from '@/lib/workspace/client';
+import { amLedrixAdmin, loadStandards, markNotRelevant, publishVersion, notifyOwners, type LibraryVersion as Version, type StandardCheck as Check } from '@/lib/standards/admin';
 import { Page, PageHeader, Loading, ErrorBox } from '@/components/workspace/ui';
 
-type Version = { id: string; standard: string; version: string; label: string; source: string; entries: Array<{ items: string[]; answer: string; ref: string; quote: string; basis?: string; reason?: string }>; status: string; approved_at: string | null };
-type Check = { id: string; standard: string; checked_at: string; changed: boolean; changes: Array<{ ref: string; before?: string; note: string }> | null; decision: string | null; owners_notified_at: string | null; error: string | null; source_url: string };
 const LABEL: Record<string, string> = { internachi_sop: 'InterNACHI', ashi_sop: 'ASHI' };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const btn = 'rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50';
@@ -25,25 +23,20 @@ export default function StandardsAdminPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const a = await workspace.rpc('is_ledrix_admin');
-    if (a.error) { setState({ error: a.error.message }); return; }
-    if (!a.data) { setState('denied'); return; }
-    const [v, c] = await Promise.all([
-      workspace.from('operate_library_versions').select('id, standard, version, label, source, entries, status, approved_at').order('created_at', { ascending: false }),
-      workspace.from('standard_checks').select('id, standard, checked_at, changed, changes, decision, owners_notified_at, error, source_url').order('checked_at', { ascending: false }).limit(24),
-    ]);
-    if (v.error || c.error) { setState({ error: (v.error ?? c.error)!.message }); return; }
-    setVersions((v.data ?? []) as Version[]); setChecks((c.data ?? []) as Check[]); setState('ready');
+    try {
+      if (!(await amLedrixAdmin())) { setState('denied'); return; }
+      const r = await loadStandards();
+      setVersions(r.versions); setChecks(r.checks); setState('ready');
+    } catch (e) { setState({ error: String((e as Error).message ?? e) }); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
   const published = (std: string) => versions.find(v => v.standard === std && v.status === 'published') ?? null;
 
-  async function decide(checkId: string, decision: 'not_relevant') {
+  async function decide(checkId: string) {
     setBusy(true); setMsg(null);
-    const { data: u } = await workspace.auth.getUser();
-    const r = await workspace.from('standard_checks').update({ decision, decided_by: u.user?.id, decided_at: new Date().toISOString() }).eq('id', checkId);
-    setBusy(false); setMsg(r.error ? r.error.message : 'Marked not relevant.'); void load();
+    const err = await markNotRelevant(checkId);
+    setBusy(false); setMsg(err ?? 'Marked not relevant.'); void load();
   }
 
   async function approve() {
@@ -56,16 +49,9 @@ export default function StandardsAdminPage() {
     const cur = published(editing.standard);
     if (cur && cur.version === editing.version.trim()) { setMsg('Give the new version its own name (for example its effective date).'); return; }
     setBusy(true); setMsg(null);
-    const { data: u } = await workspace.auth.getUser();
-    const me = u.user?.id;
-    if (cur) { const r = await workspace.from('operate_library_versions').update({ status: 'retired' }).eq('id', cur.id); if (r.error) { setBusy(false); setMsg(r.error.message); return; } }
-    const ins = await workspace.from('operate_library_versions').insert({ standard: editing.standard, version: editing.version.trim(), label: LABEL[editing.standard] ?? editing.standard,
-      source: cur?.source ?? '', entries, status: 'published', approved_by: me, approved_at: new Date().toISOString() }).select('id').maybeSingle();
-    if (ins.error) {
-      if (cur) await workspace.from('operate_library_versions').update({ status: 'published' }).eq('id', cur.id);   // put it back
-      setBusy(false); setMsg(ins.error.message); return;
-    }
-    if (editing.checkId) await workspace.from('standard_checks').update({ decision: 'approved', decided_by: me, decided_at: new Date().toISOString(), draft_version_id: (ins.data as { id: string }).id }).eq('id', editing.checkId);
+    const err = await publishVersion({ standard: editing.standard, label: LABEL[editing.standard] ?? editing.standard, version: editing.version.trim(),
+      entries: entries as Version['entries'], current: cur, checkId: editing.checkId });
+    if (err) { setBusy(false); setMsg(err); return; }
     const std = editing.standard, checkId = editing.checkId;
     setEditing(null); setBusy(false); setMsg(`${LABEL[std]} ${editing.version.trim()} is published. Templates on it update when their owners open them.`);
     setNotice({ standard: std, checkId, summary: '' });
@@ -75,13 +61,10 @@ export default function StandardsAdminPage() {
   async function sendNotice() {
     if (!notice) return;
     setBusy(true); setMsg(null);
-    const { data: s } = await workspace.auth.getSession();
-    const r = await fetch('/api/standards-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
-      body: JSON.stringify({ standard: notice.standard, checkId: notice.checkId, summary: notice.summary }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
+    const r = await notifyOwners(notice.standard, notice.checkId, notice.summary);
     setBusy(false);
-    if (!r?.ok) { setMsg(j.error ?? 'The notice could not be sent.'); return; }
-    setNotice(null); setMsg(`Sent to ${j.sent} owner${j.sent === 1 ? '' : 's'} (${j.companies} compan${j.companies === 1 ? 'y' : 'ies'} on ${LABEL[notice.standard]}).`); void load();
+    if (!r.ok) { setMsg(r.error); return; }
+    setNotice(null); setMsg(`Sent to ${r.sent} owner${r.sent === 1 ? '' : 's'} (${r.companies} compan${r.companies === 1 ? 'y' : 'ies'} on ${LABEL[notice.standard]}).`); void load();
   }
 
   if (state === 'loading') return <Page><Loading /></Page>;
@@ -138,7 +121,7 @@ export default function StandardsAdminPage() {
             {c.changed && !c.decision && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className={`${btn} bg-accent text-white`} disabled={busy} onClick={() => { const p = published(c.standard); setEditing({ standard: c.standard, checkId: c.id, version: '', json: JSON.stringify(p?.entries ?? [], null, 2) }); }}>Update the library…</button>
-                <button className={`${btn} border border-hairline text-ink`} disabled={busy} onClick={() => void decide(c.id, 'not_relevant')}>Not relevant</button>
+                <button className={`${btn} border border-hairline text-ink`} disabled={busy} onClick={() => void decide(c.id)}>Not relevant</button>
               </div>
             )}
           </div>
