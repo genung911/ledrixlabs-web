@@ -43,7 +43,8 @@ import { GuidedSetup } from '@/components/templates/GuidedSetup';
 import { previewAnswer, typeLayoutOf, type TypeLayout } from '@/lib/templates/typeLayout';
 import { rulesFor } from '@/components/templates/phonePreviewModel';
 import type { TypeView } from '@/components/templates/EditorParts';
-import { TemplateApiError, loadCompanyContext } from '@/lib/templates/api';
+import { TemplateApiError, loadCompanyContext, loadOperateLibrary } from '@/lib/templates/api';
+import type { OperateLibrary } from '@/lib/templateBuilder/core/operateLibrary';
 import { OperatedCard } from '@/components/templates/OperatedCard';
 import { applyLedrixOperate } from '@/lib/templates/operateAuto';
 import { forgetPlace, placeKey, readPlace, writePlace } from '@/lib/templates/lastPlace';
@@ -101,8 +102,11 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
   useEffect(() => {
     let on = true;
     loadCompanyContext(companyId).then(r => { if (on && r && r !== 'unavailable') setStandards(r.context.standards); }).catch(() => {});
+    // The published library (#178); `undefined` while loading, so nothing is applied from the built-in copy first.
+    loadOperateLibrary().then(l => { if (on) setLibrary(l); }).catch(() => { if (on) setLibrary(null); });
     return () => { on = false; };
   }, [companyId]);
+  const [library, setLibrary] = useState<OperateLibrary | null | undefined>(undefined);
   const [sel, setSel] = useState<Sel>({ systemId: null, nodeId: null });
   const [section, setSection] = useState<Section>('systems');
   // Steps looked at this visit — a ✓ on the step bar; never a gate (every step stays clickable).
@@ -194,11 +198,11 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
   // OPERATED APPLIES BY ITSELF (owner 2026-12-10, artboard-StandardsWatch "Approved"): what the company's standards require is
   // put on the draft without asking (lib/templates/operateAuto) — once per standards/version, whenever the template opens.
   useEffect(() => {
-    if (!m || readOnly || !owner || !standards.length) return;
-    const next = applyLedrixOperate(m.core, standards, Date.now());
+    if (!m || readOnly || !owner || !standards.length || library === undefined) return;
+    const next = applyLedrixOperate(m.core, standards, Date.now(), library);
     if (next) d.change(next);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m?.core.tree, standards.join(','), readOnly, owner]);
+  }, [m?.core.tree, standards.join(','), readOnly, owner, library]);
 
   const onOps = useCallback((o: TemplateOp[]): boolean => {
     if (!m || readOnly) return false;
@@ -353,7 +357,7 @@ function Editor({ companyId, templateId, draftId, owner, me, onDone }: {
                 <p className="mt-2 text-[11px] leading-snug text-muted">Each inspection keeps the copy of the template it started with.</p>
               </section>
               <OverviewSection tree={tree} status={status} issues={issues} onGo={go} onOps={onOps} disabled={!!readOnly}
-                operated={<OperatedCard core={m.core} change={d.change} author={me} standards={standards} readOnly={readOnly} onSelect={select} />} />
+                operated={<OperatedCard core={m.core} change={d.change} author={me} standards={standards} library={library ?? null} readOnly={readOnly} onSelect={select} />} />
             </div>
           )}
           {section === 'report' && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6"><ReportSection tree={tree} onGo={go} onOps={onOps} disabled={!!readOnly} /></div>}

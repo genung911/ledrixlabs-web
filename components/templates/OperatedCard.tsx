@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { TemplateDraft } from '@/lib/templateBuilder/core/templateDraft';
 import { operateOf } from '@/lib/templateBuilder/core/operate';
-import { STANDARD_DOCS } from '@/lib/templateBuilder/core/operateLibrary';
+import { STANDARD_DOCS, type OperateLibrary } from '@/lib/templateBuilder/core/operateLibrary';
 import type { TemplateNode } from '@/lib/templateBuilder/core/InspectionTemplate';
 import { locate } from '@/lib/templates/editorModel';
 import { noticeDismissed, dismissNotice } from '@/lib/templates/lastPlace';
@@ -20,13 +20,14 @@ const titleCase = (x: string) => x.toLowerCase().replace(/(^|[\s/(-])(\w)/g, (_m
 const quote = (q: string) => `“${String(q ?? '').trim()}”`;
 const std = (id: string) => STANDARD_DOCS[id]?.label ?? id;
 
-export function OperatedCard({ core, standards, onSelect }: {
-  core: TemplateDraft; standards: readonly string[]; onSelect: (s: { systemId: string | null; nodeId: string | null }) => void;
+export function OperatedCard({ core, standards, library, onSelect }: {
+  core: TemplateDraft; standards: readonly string[]; library?: OperateLibrary | null; onSelect: (s: { systemId: string | null; nodeId: string | null }) => void;
   /** Kept for the page's call; the card no longer edits. */
   change?: unknown; author?: unknown; readOnly?: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  const names = standards.filter(s => STANDARD_DOCS[s]).map(s => `${STANDARD_DOCS[s].label} ${STANDARD_DOCS[s].version}`);
+  const docs = { ...STANDARD_DOCS, ...(library?.docs ?? {}) };
+  const names = standards.filter(s => docs[s]).map(s => `${docs[s].label} ${docs[s].version}`);
   const { rows, required, startsNot, on } = useMemo(() => {
     const rows: Row[] = [];
     let required = 0, startsNot = 0, on = 0;

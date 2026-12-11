@@ -75,9 +75,15 @@ const baseOf = (id: string) => String(id).replace(/~i\d+$/, '');
  *  what the company already set (on, proof photo, checklist, its own reasons). An item already holding this standard's
  *  current version is left alone; an older version is proposed again (the standard changed). `who` = the person
  *  reviewing, recorded as `acceptedBy` on the entries they accept. */
-export function startingOperateOps(tree: { systems: readonly Node[] }, standards: readonly string[], who: string, nowIso: string):
+/** THE LIBRARY IN THE DATABASE (owner 2026-12-10, "Go with database"; #178 operate_library_versions): the published version
+ *  of each standard, as the website loads it. Absent (or a standard missing from it) → this file's copy. */
+export type OperateLibrary = { docs: Record<string, StandardDoc>; answers: Record<string, readonly StartingEntry[]> };
+export function startingOperateOps(tree: { systems: readonly Node[] }, standards: readonly string[], who: string, nowIso: string,
+  library?: OperateLibrary | null):
   Array<{ op: { op: 'setNodeField'; nodeId: string; field: 'operate'; value: OperateDef }; rationale: string; nodeId: string; label: string }> {
-  const picked = standards.filter(s => STARTING_ANSWERS[s]);
+  const DOCS: Record<string, StandardDoc> = { ...STANDARD_DOCS, ...(library?.docs ?? {}) };
+  const ANSWERS: Record<string, readonly StartingEntry[]> = { ...STARTING_ANSWERS, ...(library?.answers ?? {}) };
+  const picked = standards.filter(s => ANSWERS[s] && DOCS[s]);
   if (!picked.length) return [];
   const out: ReturnType<typeof startingOperateOps> = [];
   const walk = (n: Node) => {
@@ -90,8 +96,8 @@ export function startingOperateOps(tree: { systems: readonly Node[] }, standards
       const why: string[] = [];
       let changed = false;
       for (const std of picked) {
-        const doc = STANDARD_DOCS[std];
-        for (const e of STARTING_ANSWERS[std]) {
+        const doc = DOCS[std];
+        for (const e of ANSWERS[std]) {
           if (!e.items.includes(base)) continue;
           const tag = `${doc.label} ${e.ref}${e.basis === 'definition' ? ' (its definition of "inspect")' : ''}: "${e.quote}"`;
           if (e.answer === 'required') {

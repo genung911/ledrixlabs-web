@@ -1413,7 +1413,10 @@ const RULES = {
   },
   'writes: only lib/templates/api.ts writes to the database': all => Object.entries(all).filter(([f, s]) => f !== API && f !== ROUTE && WRITE.test(strip(s))).map(([f]) => f),
   'writes: only the three template tables, the company template context and the publish RPC': all => {
-    const s = strip(all[API] ?? '');
+    // 2026-12-10 (#178): + Ledrix's published Operated library — READ only (no insert/update/delete on it here).
+    const raw = strip(all[API] ?? '');
+    if (/from\(\s*'operate_library_versions'\s*\)\s*\.(insert|update|upsert|delete)\(/.test(raw)) return [API];
+    const s = raw.replace(/from\(\s*'operate_library_versions'\s*\)\s*\.select\(/g, 'READ(');
     const tables = [...s.matchAll(/from\(\s*'([\w]+)'\s*\)/g)].map(m => m[1]);
     const rpcs = [...s.matchAll(/\.rpc\(\s*'([\w]+)'/g)].map(m => m[1]);
     return tables.every(t => ['company_templates', 'company_template_drafts', 'company_inspection_types', 'company_template_context'].includes(t)) && rpcs.every(x => x === 'publish_company_template_draft') && rpcs.length === 1 ? [] : [API];

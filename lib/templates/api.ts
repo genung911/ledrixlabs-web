@@ -13,6 +13,7 @@
 //   'local'  — #65 is not applied yet (it must ship together with the phone build that versions template sync).
 //              Templates are read-only on the server; the draft lives in this browser (lib/templateBuilder/
 //              draftStore) and the owner-only actions are disabled with the reason. Nothing is written remotely.
+import type { OperateLibrary, StartingEntry } from '@/lib/templateBuilder/core/operateLibrary';
 import { workspace } from '@/lib/workspace/client';
 import type { InspectionTemplate } from '@/lib/templateBuilder/core/InspectionTemplate';
 import { createDraft, isTemplateDraft, type TemplateDraft } from '@/lib/templateBuilder/core/templateDraft';
@@ -319,3 +320,18 @@ export const systemCount = (tree: InspectionTemplate | null): number =>
 
 export const BASE_LABEL: Record<string, string> = { internachi: 'Ledrix Default', fourpoint: '4-Point', custom: 'Custom', blank: 'Blank' };
 export const baseLabel = (b: string | null) => (b ? BASE_LABEL[b] ?? b.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Custom');
+
+// ── LEDRIX'S OPERATED LIBRARY (owner 2026-12-10, "Go with database"; #178) ─────────────────────────────────────────────
+/** The published version of each standard (operate_library_versions). Null when it can't be read — the builder then uses
+ *  the copy built into the code (operateLibrary.STARTING_ANSWERS), the same list the database was seeded from. */
+export async function loadOperateLibrary(): Promise<OperateLibrary | null> {
+  const res = await workspace.from('operate_library_versions').select('standard, version, label, source, entries').eq('status', 'published');
+  if (res.error || !Array.isArray(res.data) || !res.data.length) return null;
+  const lib: OperateLibrary = { docs: {}, answers: {} };
+  for (const r of res.data as Array<{ standard: string; version: string; label: string; source: string; entries: unknown }>) {
+    if (!Array.isArray(r.entries)) continue;
+    lib.docs[r.standard] = { id: r.standard, label: r.label, version: r.version, source: r.source };
+    lib.answers[r.standard] = r.entries as StartingEntry[];
+  }
+  return lib;
+}
