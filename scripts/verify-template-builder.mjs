@@ -1344,12 +1344,13 @@ const RULES = {
   'preview: the app\'s tiles — four across, Before you start and Photos & details pinned, color icons, the unit fold, Guided names the tile': all => {
     const p = strip(all['components/templates/PhonePreview.tsx'] ?? '');
     return /\.pv-tiles\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(p)
-      && /onClick=\{\(\) => go\(\{ kind: 'facts' \}\)\} aria-label="Before you start, the house facts\. Open"/.test(p) && /\{HOUSE_FACTS\.filter\(f => START_FACT_IDS\.includes\(f\.id\)\)\.map\(f => \(/.test(p) /* 2026-12-10: the phone asks only the six (artboard-ShootThenReview) */
+      && /onClick=\{\(\) => go\(\{ kind: 'facts' \}\)\} aria-label="This house: the questions that shape the scope\. Open"/.test(p)   /* RE-ANCHORED 2026-12-11 (app, the job hub): Before you start is the "This house" filter */ && /\{HOUSE_FACTS\.filter\(f => START_FACT_IDS\.includes\(f\.id\)\)\.map\(f => \(/.test(p) /* 2026-12-10: the phone asks only the six (artboard-ShootThenReview) */
       && /const xml = COLOR_ICONS \? COLOR_SVGS\[name\] : undefined;/.test(p) && /<TileIco name=\{groupIconFor\(g\.label, \(\) => 'shape-outline'\)\} \/>/.test(p)
       /* 2026-11-15 (app 2b9ee2d27): Photos & details is no grid tile — Start here is the bottom pair's right key */
       && /className="pv-pstart pv-mobile"/.test(p) && /return hvacFold\(\{ heating: sv\('hvac_heating::fuel_source'\), cooling: sv\('hvac_cooling::spec'\) \}\);/.test(p)
       && /const allSteps = useMemo\(\(\) => \[\.\.\.previewSteps\(walkSystems, applies\), \.\.\.previewSteps\(spaces, applies\)\], \[walkSystems, spaces, applies\]\);/.test(p)   /* 2026-11-16: + the rooms */
-      && /<span className="pv-tl">Review &amp; send<\/span>/.test(p) && /<span className=\{`pv-sq pv-pin\$\{covered \? ' pv-ready' : ''\}`\}><TileIco name="send" \/><\/span>/.test(p)   /* 2026-11-24 app ap1: Review & send is a tile beside Before you start */
+      /* RE-ANCHORED 2026-12-11 (app, the job hub): Review is the thumb bar's and Finish & Send the hub's — no tile here */
+      && !/<span className="pv-tl">Review &amp; send<\/span>/.test(p)   /* 2026-11-24 app ap1: Review & send is a tile beside Before you start */
       && /<div className="pv-itiles">\s*(?:\{\}\s*)?\{condTile\(active\.id\)\}/.test(p) && !/const sole =/.test(p)   /* 2026-12-08 (app 2026-12-07): a one-group system opens on its tiles too; a group page has its condition tile only */ && /<div className="pv-areacap">This system<\/div>\s*\{detailsTile\}\s*\{condTile\(\)\}/.test(p)   /* …and Condition a tile beside Details */ ? [] : ['components/templates/PhonePreview.tsx'];
   },
   // THE CAMERA KEYS ARE MOBILE ONLY (owner 2026-11-24, w21: "Grey it out and add a note if clicked saying mobile function
