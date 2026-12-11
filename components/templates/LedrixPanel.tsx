@@ -25,6 +25,7 @@ import { workspace } from '@/lib/workspace/client';
 import { ACTIONS, SOURCE_LABEL, type AnswerPart, type AssistantAction, type AssistantScope, type Turn } from '@/lib/templates/assistant';
 import { locate } from '@/lib/templates/editorModel';
 import { Pill, btn, field } from './ui';
+import { STANDARD_DOCS } from '@/lib/templateBuilder/core/operateLibrary';
 
 type Msg = { id: string; role: 'owner' | 'ledrix'; context: string; text?: string; answer?: AnswerPart[]; notes?: string[]; csId?: string; refused?: RefusedProposal[]; error?: string };
 
@@ -260,6 +261,9 @@ function ProposalCard({ e, core, session, act, disabled, onSelect }: {
   act: (r: { ok: boolean; error?: string }) => void; disabled: boolean; onSelect: (s: { systemId: string | null; nodeId: string | null }) => void;
 }) {
   const op = e.edited ?? e.op;
+  // OPERATED STARTING ANSWERS (owner 2026-12-10: "Can you clean this screen up" → the approved card, artboard-OperatedBuilder
+  // panel 2): the item and one plain line — what requires it, or how it starts — with Accept / Decline. No JSON.
+  if (op.op === 'setNodeField' && (op as { field?: string }).field === 'operate') return <OperateCard e={e} op={op as any} core={core} act={act} session={session} disabled={disabled} onSelect={onSelect} />;
   const s = (() => { try { return summarizeOp(op, core.tree); } catch { return { title: op.op, section: [] as string[] } as ReturnType<typeof summarizeOp>; } })();
   const editable = editableOf(op);
   const [editing, setEditing] = useState(false);
@@ -315,6 +319,45 @@ function ProposalCard({ e, core, session, act, disabled, onSelect }: {
           {state !== 'open' && <button className={btn.ghost + ' text-xs'} disabled={disabled} onClick={() => act(session.decide(e.id, 'proposed'))}>Reopen</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** One Operated starting answer, as the approved board draws it: "Heating › Boiler", then "Required by InterNACHI 3.4.I.1:
+ *  “the heating system, using normal operating controls.”" (each standard), or "Starts Not operated: “Not tested by home
+ *  inspectors” — InterNACHI 3.8.IV.10: “…” Inspectors can still test it." */
+function OperateCard({ e, op, core, session, act, disabled, onSelect }: {
+  e: ChangeEntry; op: { nodeId: string; value: any }; core: TemplateDraft; session: ReturnType<typeof createBuilderSession>;
+  act: (r: { ok: boolean; error?: string }) => void; disabled: boolean; onSelect: (s: { systemId: string | null; nodeId: string | null }) => void;
+}) {
+  const loc = locate(core.tree, op.nodeId);
+  const v = op.value ?? {};
+  const std = (id: string) => STANDARD_DOCS[id]?.label ?? id;
+  const quote = (q: string) => `“${String(q ?? '').trim()}”`;
+  const reqs: { standard: string; ref: string; quote: string }[] = Array.isArray(v.required) ? v.required : [];
+  const line = reqs.length
+    ? `Required by ${reqs.map(r => `${std(r.standard)} ${r.ref}: ${quote(r.quote)}`).join(' · ')}`
+      + (v.startsAs === 'not_operated' ? ` · Starts Not operated: ${quote(v.startsReason)}` : '')
+    : v.startsAs === 'not_operated'
+      ? `Starts Not operated: ${quote(v.startsReason)}${(() => { const m = /Starts Not operated — (.+?)(?: · |$)/.exec(e.rationale ?? ''); return m ? ` — ${m[1].replace(/"([^"]*)"/g, '“$1”')}` : ''; })()}. Inspectors can still test it.`
+      : v.on ? 'Asks whether it was operated.' : 'No longer asked.';
+  const extra = Array.isArray(v.steps) && v.steps.length ? `Checklist: ${v.steps.join(' · ')}` : null;
+  const state = e.status === 'accepted' || e.status === 'edited' ? 'accepted' : e.status === 'declined' ? 'declined' : 'open';
+  const title = loc ? [loc.system.label, loc.node.label].filter((x, i, a) => i === 0 || x !== a[0]).map(x => x.charAt(0) + x.slice(1).toLowerCase().replace(/(^|[\s/(-])(\w)/g, (_m, p, c) => p + c.toUpperCase())).join(' › ') : op.nodeId;
+  return (
+    <div className={`rounded-xl border px-3 py-3 ${state === 'accepted' ? 'border-ok/50 bg-ok/5' : state === 'declined' ? 'border-hairline opacity-60' : 'border-hairline bg-surface'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <button className="text-left text-sm font-semibold text-ink hover:underline" onClick={() => loc && onSelect({ systemId: loc.system.id, nodeId: loc.depth ? loc.node.id : null })}>{title}</button>
+        {state === 'accepted' ? <span className="shrink-0 text-xs font-semibold text-ok">✓ Accepted</span>
+          : state === 'declined' ? <span className="shrink-0 text-xs text-muted">Declined</span> : null}
+      </div>
+      <p className="mt-1 text-xs leading-relaxed text-body">{line}</p>
+      {extra && <p className="mt-0.5 text-xs text-muted">{extra}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {state !== 'accepted' && <button className={btn.accent + ' px-3 py-1 text-xs'} disabled={disabled} onClick={() => act(session.decide(e.id, 'accepted'))}>Accept</button>}
+        {state !== 'declined' && <button className={btn.secondary + ' px-3 py-1 text-xs'} disabled={disabled} onClick={() => act(session.decide(e.id, 'declined'))}>Decline</button>}
+        {state !== 'open' && <button className={btn.ghost + ' text-xs'} disabled={disabled} onClick={() => act(session.decide(e.id, 'proposed'))}>Undo</button>}
+      </div>
     </div>
   );
 }
