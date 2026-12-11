@@ -87,8 +87,17 @@ export const HOUSE_FACT_GROUPS: readonly { id: HouseFactGroup; label: string }[]
 export function factsFor(hasNode: (nodeId: string, attr: string) => boolean): HouseFact[] {
   // A PAGE ONLY WITH SOMETHING TO ANSWER (owner 2026-11-15, build 854: "This template has no stairs field to answer" on a
   // page with nothing to tap): a spec fact is asked only when the job's item has that field, not merely the item.
-  return HOUSE_FACTS.filter(f => f.source.kind === 'extras' || hasNode(f.source.nodeId, f.source.attr));
+  return HOUSE_FACTS.filter(f => START_FACT_IDS.includes(f.id) && (f.source.kind === 'extras' || hasNode(f.source.nodeId, f.source.attr)));
 }
+
+/** WHAT BEFORE YOU START ASKS (owner 2026-12-10, mockup EBFUwodFDB9AbxuY1mzQXs#artboard-ShootThenReview, "Approved"; What
+ *  heats / What cools removed too, after the risk was laid out): only what photos can't tell, and what shapes the job — the
+ *  garage (a detached one is its own building) and the foundation (basement or crawlspace items). Everything else on
+ *  HOUSE_FACTS — gas, water, sewer, heating, cooling, the water heater, laundry, fireplace, attic, stories, deck, gutters,
+ *  and the appliances page — is settled by the photos and the system pages; a system nobody recorded is Finish & send's
+ *  "Nothing recorded" step. The other entries stay on HOUSE_FACTS as the record of where each answer lives (Scope's "Not at
+ *  this house" line and TYPE_HOST_FIELDS read them). */
+export const START_FACT_IDS: readonly string[] = ['front', 'weather', 'occupancy', 'utilities_on', 'garage', 'foundation'];
 
 /** The facts asked NOW, with the answers so far: a fact with `askWhen` only while the fact it follows names one of its
  *  words (Backup heat while What heats includes Heat Pump or a Mini-Split). The wizard's pages and the count read this. */

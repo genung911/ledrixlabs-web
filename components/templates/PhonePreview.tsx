@@ -50,7 +50,7 @@ import { previewNeeds } from '@/lib/templates/requirementModel';
 import { displayLabel } from './systemLabel';
 import { shotsFor } from '@/lib/scope/core/taxonomy/systemShots';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
-import { HOUSE_FACTS } from '@/lib/scope/core/taxonomy/houseFacts';
+import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
@@ -491,9 +491,10 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <button type="button" className="pv-iconbtn" onClick={back} aria-label="Back to all systems"><Glyph d={G.chevL} size={22} color="#c7d0d6" /></button>
         <span className="pv-big1">Before you start</span>
       </div>
-      <div className="pv-syssub">Asked first, one question per page, Next to move on. Scope is built from these.</div>
+      <div className="pv-syssub">Asked first, one question per page. Only what photos can't tell; photos fill in the rest.</div>
       <div className="pv-group">
-        {HOUSE_FACTS.map(f => (
+        {/* 2026-12-10 (owner, artboard-ShootThenReview): the phone asks only these six. */}
+        {HOUSE_FACTS.filter(f => START_FACT_IDS.includes(f.id)).map(f => (
           <div key={f.id} className="pv-fact"><b>{f.question ?? f.label}</b><span>{f.multi ? 'Pick every one. ' : ''}{(f.hint ?? '').replace(/^Pick every one\.?\s*/, '')}</span></div>
         ))}
       </div>
