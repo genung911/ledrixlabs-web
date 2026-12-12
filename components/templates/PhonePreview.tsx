@@ -622,8 +622,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-sysrow">
           <button type="button" className="pv-iconbtn" onClick={back} aria-label={inGroup ? `Back to ${sysName(sys)}` : 'Back to all systems'}><Glyph d={G.chevL} size={22} color="#c7d0d6" /></button>
           <span className="pv-big1">{inGroup ? displayLabel(active!.label) : condOpen ? 'Condition' : sysName(sys)}</span>
-          {/* ⚠ BY EVERY PAGE'S TITLE (app 2026-11-16): on the phone it files or reviews this system's limitations. No counter. */}
-          <span className="pv-tlim" title="Limitations on this system (on the phone)">⚠</span>
+          {/* ⚠ LIMITATION BY EVERY PAGE'S TITLE (app 2026-11-16; labelled 2026-12-11, option A): on the phone it files or reviews this
+              system's limitations. (The checklist's Ledrix suggestions and drafts, 2026-12-11, have no preview: no reads here.) */}
+          <span className="pv-tlim" title="Limitations on this system (on the phone)">⚠ Limitation</span>
         </div>
         <div className="pv-bar3"><i style={{ width: `${total ? Math.round((met / total) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
         <div className="pv-syssub">{!active ? 'Tap a group to open it' : 'Tap an item to open it'}</div>
@@ -1225,7 +1226,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-crow{display:flex;align-items:center;gap:8px;border:1px solid #1f2d37;border-radius:11px;background:#0d151b;padding:8px 10px;margin-bottom:6px;cursor:pointer}
 .ldx-pv .pv-crow b{display:block;font-size:12px;color:#eef2f4}.ldx-pv .pv-crow small{display:block;font-size:10px;color:#8a959c}.ldx-pv .pv-crow small.lim{color:#f5c46a}
 .ldx-pv .pv-crow.campick{border-color:var(--ti);box-shadow:inset 0 0 0 1px var(--ti)}
-.ldx-pv .pv-tlim{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border:1px solid #5a4520;border-radius:7px;color:#f5c46a;font-size:11px;vertical-align:middle}
+.ldx-pv .pv-tlim{display:inline-flex;align-items:center;gap:4px;height:22px;margin-left:6px;vertical-align:middle;padding:0 9px;border:1px solid #5a4520;border-radius:11px;color:#f5c46a;font-size:11px;font-weight:600;white-space:nowrap}
 .ldx-pv .pv-guided{background:#217BE8;border-color:#217BE8;display:flex;align-items:center;justify-content:center;font-size:22px}
 .ldx-pv .pv-itiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 10px}
 .ldx-pv .pv-itile{display:flex;flex-direction:column;justify-content:space-between;min-height:72px;text-align:left;border:1px solid #1d2a31;border-radius:11px;background:#0c1117;padding:8px 8px 7px;color:#e6ecef;font:inherit;cursor:pointer}
