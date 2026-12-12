@@ -17,6 +17,7 @@ import { MoveToDialog, moveBlockFor } from './MoveTo';
 import { EveryTypeOperates } from './TypeBuilder';
 import { ItemLimitations, LimitationsRow, PartLimitations, UtilitiesPanel } from './GatesPanel';
 import { ServiceLivesPanel } from './ServiceLivesPanel';
+import { OptionalFactsPanel } from './OptionalFactsPanel';
 import { UsuallyLimited } from './UsuallyLimited';
 import { OperatedEditor } from './OperatedEditor';
 import { operateOf, standardLabel } from '@/lib/templateBuilder/core/operate';
@@ -30,7 +31,7 @@ import { displayLabel as displayName } from './systemLabel';
 
 type Sel = { systemId: string | null; nodeId: string | null };
 type OnOps = (o: TemplateOp[]) => boolean;
-export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfindings' | 'details' | 'requirements' | 'applicability' | 'utilities' | 'expectedlife' | 'operated';
+export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfindings' | 'details' | 'requirements' | 'applicability' | 'utilities' | 'expectedlife' | 'optional' | 'operated';
 
 // ONE SHAPE AT EVERY LEVEL (owner 2026-11-07, mockup https://claude.ai/artifact/CgiHJ5LqFQb4hAFSrAr3ox, "approved"): an item
 // has no tabs. 'overview' is its rows (Limitations · Condition · Details · Requirements · Applies when); every other value
@@ -41,7 +42,7 @@ export type ComponentTab = 'overview' | 'limitations' | 'condition' | 'quickfind
 // both. Build and push"): an item's rows are Condition · Details · Requirements · Applies when; Condition (on) opens Quick
 // findings and Limitations, each with back to Condition. Groups have no Limitations row; a system has one only when an
 // access situation reaches it. 'utilities' is the Utilities screen, opened from the top of the systems list.
-const TAB_LABEL: Record<ComponentTab, string> = { overview: 'Item', limitations: 'Limitations', condition: 'Condition', quickfindings: 'Quick findings', details: 'Details', requirements: 'Required photos & readings', applicability: 'Shows when', utilities: 'Utilities', expectedlife: 'Expected life', operated: 'Operated' };
+const TAB_LABEL: Record<ComponentTab, string> = { overview: 'Item', limitations: 'Limitations', condition: 'Condition', quickfindings: 'Quick findings', details: 'Details', requirements: 'Required photos & readings', applicability: 'Shows when', utilities: 'Utilities', expectedlife: 'Expected life', optional: 'Optional facts', operated: 'Operated' };
 
 /** A request to bring one panel section into view (the tree's section rows, owner 2026-11-05). `n` changes per click. */
 export type Reveal = { id: string; n: number };
@@ -94,6 +95,12 @@ export function NodeWorkspace({ tree, sel, onSelect, onOps, disabled, tab, setTa
   if (tab === 'expectedlife') return (
     <Shell scrollKey="expectedlife" reveal={null} kind="Template setting" title="Expected life" sub="How long each kind of equipment typically lasts" onBack={{ label: loc?.node.label ?? system.label, go: () => setTab('overview') }}>
       <ServiceLivesPanel tree={tree} onOps={onOps} disabled={disabled} />
+    </Shell>
+  );
+  // OPTIONAL FACTS (owner 2026-12-12, mockup X8H5XogsUaBK1qkV3MfgDq): in the template = owed, except what's listed here.
+  if (tab === 'optional') return (
+    <Shell scrollKey="optional" reveal={null} kind="Template setting" title="Optional facts" sub="Asked, never owed at Send" onBack={{ label: loc?.node.label ?? system.label, go: () => setTab('overview') }}>
+      <OptionalFactsPanel tree={tree} onOps={onOps} disabled={disabled} />
     </Shell>
   );
   // A system's access situations (roof method, attic, crawlspace, panel cover): its Limitations row and screen.
