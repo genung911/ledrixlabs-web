@@ -411,18 +411,14 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-bldg"><b>Main structure <Glyph d={G.chevD} size={12} /></b></div>
         {/* NO COUNTS (app 2026-11-16: "lets use the status bar everywhere"): the bar says it. */}
         <div className="pv-bar3" aria-label={`${tot.met} of ${tot.total} checkpoints addressed`}><i style={{ width: `${tot.total ? Math.round((tot.met / tot.total) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
+        {/* THIS HOUSE AS THE PROGRESS CARD'S CAPTION (app 2026-12-11, option C — CoverageGrid + HouseFilter): one grey line under the
+            bar, the open questions first; a tap opens them. Review and Finish & Send are the job hub's, not tiles here. */}
+        <button type="button" className="pv-hcap" onClick={() => go({ kind: 'facts' })} aria-label="This house: the questions that shape the scope. Open">
+          <span><em>Attic?</em> · Water, gas, power on · Basement</span><Glyph d={G.chevR} size={12} />
+        </button>
         {systems.length === 0 ? <p className="pv-empty">No system starts in scope. Inspectors would add each one with Add system.</p> : null}
         {/* THE TILES (app CoverageGrid, 2026-11-13/14): four across, the icon in a square, the name below; Before you start
             pinned first; a unit tile counts what folded into it. */}
-        {/* THIS HOUSE (app 2026-12-11, the job hub): Before you start's scope questions are a filter above the systems; Review is
-            the thumb bar's and Finish & Send the job hub's, so neither is a tile here any more. */}
-        <div className="pv-tiles">
-          <div className="pv-areacap">This house</div>
-          <button type="button" className="pv-cell" onClick={() => go({ kind: 'facts' })} aria-label="This house: the questions that shape the scope. Open">
-            <span className="pv-sq pv-pin"><TileIco name="filter-variant" /></span>
-            <span className="pv-tl">This house</span>
-          </button>
-        </div>
         <div className="pv-tiles">
           <div className="pv-areacap">Systems</div>
           {tileSystems.map(sys => {
@@ -1254,6 +1250,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-tl{color:#e6ebee;font-size:11.5px;font-weight:600;text-align:center;line-height:1.2;overflow-wrap:anywhere}
 .ldx-pv .pv-add .pv-tl{color:#8a959c}
 /* THE PROGRESS LINE (app 2026-11-11, replaces the three lights): a 3px line filled with the reviewed share, green when done. */
+.ldx-pv .pv-hcap{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;padding:0 2px;background:none;border:0;color:#A3ADB8;font-size:12px;text-align:left;cursor:pointer}.ldx-pv .pv-hcap span{flex:1}.ldx-pv .pv-hcap em{font-style:normal;color:#F0B661;font-weight:600}
 .ldx-pv .pv-prog{display:block;align-self:stretch;margin:0 10px;height:3px;border-radius:2px;background:#2a333a;overflow:hidden}
 .ldx-pv .pv-prog i{display:block;height:3px;border-radius:2px;background:#5B9DF0}.ldx-pv .pv-prog i.g{background:#3ecf7e}
 .ldx-pv .pv-hit{outline:2px solid #217BE8;outline-offset:1px}
