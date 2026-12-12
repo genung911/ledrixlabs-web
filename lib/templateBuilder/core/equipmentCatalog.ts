@@ -65,7 +65,7 @@ export const detailsLabelOf = (c: CatalogComponent): string => DETAILS_LABEL[c.i
 /** Names an existing template already uses for the same part (so a pick is recognised, not duplicated). */
 const ALSO_KNOWN_AS: Record<string, string[]> = {
   vent: ['Furnace Flue / Venting', 'Flue / Venting', 'Flue'], hx: ['Heat Exchanger'], burner: ['Burner / Flame', 'Burner'],
-  combair: ['Combustion Air'], cabinet: ['Cabinet / Access'], plate: ['Data Plate (Make/Model)', 'Data Plate'],
+  combair: ['Combustion Air'], cabinet: ['Cabinet / Access'], plate: ['Data Plate (Make/Model)', 'Data Plate', 'Brand'],
   filter: ['Filter'], thermostat: ['Thermostat'], disconnect: ['Service Disconnect'], cdrain: ['Condensate Line'],
   compressor: ['Compressor'], evapcoil: ['Evaporator Coil'],
 };

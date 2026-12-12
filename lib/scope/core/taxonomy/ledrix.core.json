@@ -1,8 +1,8 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.07.2",
-  "revision": 283,
+  "packVersion": "2026.12.12.1",
+  "revision": 284,
   "locale": "en-US",
   "severityVocabulary": [
     "critical",
@@ -697,7 +697,7 @@
         },
         {
           "id": "hvac_dataplate",
-          "label": "Data Plate (Make/Model)",
+          "label": "Brand",
           "keywords": [
             "data plate",
             "id tag",
@@ -710,7 +710,7 @@
           ],
           "kind": "spec",
           "origin": "core",
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "hvac_heating::fuel_source",
@@ -2499,7 +2499,7 @@
         },
         {
           "id": "hvac_ms_dataplate",
-          "label": "Data Plate (Make/Model)",
+          "label": "Brand",
           "keywords": [
             "mini-split data plate",
             "outdoor unit label",
@@ -2508,7 +2508,7 @@
           ],
           "kind": "spec",
           "origin": "core",
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "hvac_cooling::spec",

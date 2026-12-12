@@ -262,7 +262,7 @@
             },
             {
               "id": "hvac_dataplate",
-              "label": "Data Plate (Make/Model)",
+              "label": "Brand",
               "kind": "component",
               "keywords": [
                 "data plate",
@@ -275,7 +275,7 @@
                 "rating plate"
               ],
               "trimmed": [],
-              "condition": true,
+              "condition": false,
               "attributes": [
                 {
                   "id": "spec",
@@ -1446,7 +1446,7 @@
         },
         {
           "id": "hvac_ms_dataplate",
-          "label": "Data Plate (Make/Model)",
+          "label": "Brand",
           "kind": "component",
           "keywords": [
             "mini-split data plate",
@@ -1455,7 +1455,7 @@
             "serial number"
           ],
           "trimmed": [],
-          "condition": true,
+          "condition": false,
           "attributes": [
             {
               "id": "spec",
