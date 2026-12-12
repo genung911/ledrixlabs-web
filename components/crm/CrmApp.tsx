@@ -20,6 +20,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '@/components/workspace/WorkspaceShell';
 import { Card, Empty, ErrorBox, Group, Loading, Page, PageHeader, Row, Sheet, formatDate } from '@/components/workspace/ui';
 import { loadMyCapabilities } from '@/lib/team/permissions';
+import { BLOCK_CLASS, KIND_LABEL, blockWhen, blockWho, blocksOn, loadScheduleBlocks, type ScheduleBlock } from '@/lib/crm/scheduleBlocks';
+import { loadMembers } from '@/lib/workspace/data';
 import {
   CONTACT_TYPE_LABEL, detectISNCSV, parseCSVHeaders, parseGenericCSV, parseISNCSV,
   type ContactType, type ImportRow,
@@ -525,8 +527,19 @@ function ScheduleTab({ data, act, busy }: { data: Data; act: Act; busy: boolean 
   const contactName = useMemo(() => new Map(data.contacts.map(c => [c.id, c.name])), [data.contacts]);
   const start = weekStart(anchor);
   const live = data.orders.filter(o => o.status !== 'cancelled');
-  const days = byDay(live, start);
+  const jobDays = byDay(live, start);
   const grid = monthGrid(data.orders, anchor);
+  // TRAINING DAYS AND DAYS OFF (owner 2026-12-11): the same blocks the app shows, over the visible weeks. Read-only here.
+  const [blocks, setBlocks] = useState<ScheduleBlock[]>([]);
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const winFrom = view === 'week' ? start : grid[0]?.[0]?.day ?? start;
+  const winTo = view === 'week' ? addDays(start, 6) : grid[grid.length - 1]?.[6]?.day ?? addDays(start, 6);
+  useEffect(() => { let on = true; void loadScheduleBlocks(winFrom, winTo).then(b => { if (on) setBlocks(b); }); return () => { on = false; }; }, [winFrom, winTo]);
+  useEffect(() => { let on = true; void loadMembers().then(m => { if (on) setNames(new Map(m.map(x => [x.id, x.full_name || x.email || 'Team member']))); }).catch(() => {}); return () => { on = false; }; }, []);
+  // A day with time off and no jobs still shows in the week.
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+    .map(day => ({ day, items: jobDays.find(d => d.day === day)?.items ?? [], blocks: blocksOn(blocks, day) }))
+    .filter(d => d.items.length || d.blocks.length);
   const title = view === 'week' ? `${formatDate(start)} – ${formatDate(addDays(start, 6))}` : formatDate(anchor, { month: 'long', year: 'numeric' });
   const step = (dir: number) => setAnchor(a => (view === 'week' ? addDays(a, 7 * dir) : (() => { const [y, m] = a.split('-').map(Number); const d = new Date(y, m - 1 + dir, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })()));
   return (
@@ -566,6 +579,12 @@ function ScheduleTab({ data, act, busy }: { data: Data; act: Act; busy: boolean 
               <div key={d.day}>
                 <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{formatDate(d.day, { weekday: 'short', month: 'short', day: 'numeric' })}</p>
                 <ul className="space-y-1.5">
+                  {d.blocks.map(b => (
+                    <li key={b.id} className={`flex flex-wrap items-center gap-3 rounded-lg px-3 py-2 text-sm ${BLOCK_CLASS[b.kind]}`}>
+                      <span className="min-w-0 flex-1"><span className="font-semibold">{b.note || KIND_LABEL[b.kind]}</span>
+                        <span className="opacity-80"> · {KIND_LABEL[b.kind]} · {blockWhen(b)} · {blockWho(b, names)}</span></span>
+                    </li>
+                  ))}
                   {d.items.map(o => (
                     <li key={o.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-hairline px-3 py-2 text-sm">
                       <span className="min-w-0 flex-1"><span className="font-semibold text-ink">{o.inspection_id ? <Link className="hover:underline" href={`/app/inspections/${encodeURIComponent(o.inspection_id)}`}>{o.address}</Link> : o.address}</span>
@@ -590,6 +609,12 @@ function ScheduleTab({ data, act, busy }: { data: Data; act: Act; busy: boolean 
                         <button className={`block w-full text-left ${c.inMonth ? 'text-ink' : 'text-muted'}`} onClick={() => { setAnchor(c.day); setView('week'); }}>
                           <span className="text-xs tabular-nums">{Number(c.day.slice(8))}</span>
                           {c.count > 0 && <span className="mt-1 block rounded bg-accent/10 px-1 text-[11px] font-semibold text-accent-ink">{c.count} job{c.count === 1 ? '' : 's'}</span>}
+                          {blocksOn(blocks, c.day).slice(0, 2).map(b => (
+                            <span key={b.id} className={`mt-1 block truncate rounded px-1 text-[10px] font-semibold ${BLOCK_CLASS[b.kind]}`}
+                              title={`${KIND_LABEL[b.kind]} · ${blockWho(b, names)}${b.note ? ` · ${b.note}` : ''}`}>
+                              {b.kind === 'off' ? `${blockWho(b, names)} · off` : (b.note || 'Training')}
+                            </span>
+                          ))}
                         </button>
                       </td>
                     ))}
