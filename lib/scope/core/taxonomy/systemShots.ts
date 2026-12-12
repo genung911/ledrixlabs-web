@@ -398,6 +398,9 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
         'one listed item, with a short plain note of WHAT you see and WHERE (not the finding\'s name again). Most photos have ' +
         'none — return an empty list.\n'
       : '3. You are not judging condition. Never report damage, wear or defects — the inspector does that.\n') +
+    '3b. Each answer\'s "box": WHERE in the photo you read it — the smallest box around that part (the floor strip, the ' +
+    'label, the pipe), as fractions of the image width and height from the top-left corner (0 to 1). Omit it when the ' +
+    'answer comes from the whole photo.\n' +
     '4. "reading": only if a reading slot is listed and an instrument\'s display is legible: the number and unit shown.\n' +
     '5b. "seen": only if equipment to look for is listed — each listed item the photo PLAINLY shows (it is unmistakably ' +
     'there), with a short note of what you see and where. Never one you only suspect. Most photos show none.\n' +
@@ -408,8 +411,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     (g.guards
       ? '6. EVERY answer needs "seen": the exact text you read, or what you see and WHERE in the photo (e.g. "20X20X1 printed ' +
         'on the filter frame, top edge"). No "seen", no answer. The order of the choices means nothing.\n' +
-        'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…"}],"cant_tell":[{"key":"…","need":"…"}],'
-      : 'Return JSON: {"answers":[{"key":"…","value":"…"}],"cant_tell":[{"key":"…","need":"…"}],') +
+        'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…"}],'
+      : 'Return JSON: {"answers":[{"key":"…","value":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…"}],') +
     (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (ctx.houseNumber ? ',"house_number":"…"|null' : '') + '}';
   const user =
     `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n\n` +
@@ -427,7 +430,7 @@ export type ShotRead = {
   /** The helpful shot this photo plainly is (a section photo only; one of ctx.placeable), else null. */
   shot?: string | null;
   /** `seen` — with the guards, what in the photo shows it and where. */
-  answers: { key: string; value: string; seen?: string }[];
+  answers: { key: string; value: string; seen?: string; box?: number[] }[];
   cantTell: { key: string; need: string }[];
   noticed: { nodeId: string; intentId: string; intentLabel: string; note: string; systemId?: string }[];
   /** Equipment the photo plainly shows (ctx.sightable only) — a proposal the inspector confirms. */
@@ -460,7 +463,10 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
     // One answer per question — or, on a whole-house field, one per value it does not already hold.
     if (seen.has(slot(q, hit)) || q.collects?.have.some(h => norm(h) === norm(hit))) continue;
     seen.add(slot(q, hit));
-    answers.push({ key: q.key, value: hit, ...(g.guards ? { seen: String(a.seen).trim().slice(0, 160) } : {}) });
+    // Where it was read (2026-12-11, photo annotations), as the model gave it: four numbers, checked where it is drawn
+    // (report/photoMarks.spotAmong → parseBox) — the suggestion card's white box.
+    const box = Array.isArray(a?.box) && a.box.length === 4 && a.box.every((v: unknown) => typeof v === 'number') ? (a.box as number[]).slice(0, 4) : null;
+    answers.push({ key: q.key, value: hit, ...(g.guards ? { seen: String(a.seen).trim().slice(0, 160) } : {}), ...(box ? { box } : {}) });
   }
   // A same-read follow-up stands only on this read's own answer to what it waits on (a whole-house field's values together).
   const got = new Map<string, string>();
