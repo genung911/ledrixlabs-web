@@ -12,6 +12,7 @@
 //     the job stays.
 // The form asks what the phone's New Inspection asks, with the phone's choices (lib/newJob/intake.ts).
 import Link from 'next/link';
+import { ACCESS_METHODS, accessLine, parseAccess, type Access } from '@/lib/workspace/accessMethod';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useWorkspace } from '@/components/workspace/WorkspaceShell';
 import { Card, ErrorBox, Loading, Page, PageHeader } from '@/components/workspace/ui';
@@ -59,6 +60,8 @@ export default function NewInspectionPage() {
   // the form — the phone's keys
   const [f, setF] = useState({ address: '', city: '', state: '', zip: '', date: localToday(), time: '09:00', yearBuilt: '', sqft: '', bedrooms: '', bathrooms: '',
     homeType: '', unitCount: '', buildingCount: '', deltas: [] as string[], deltasNone: false, waterSource: '', sewerType: '', gasSupply: '', inspectionType: '', lockbox: '', notes: '' });
+  // The Getting in choice, held apart from the line: an Other with nothing typed yet saves '' and must not snap back to Not set.
+  const [lockPick, setLockPick] = useState<Access['id']>(null);
   const set = (k: keyof typeof f, v: any) => setF(p => ({ ...p, [k]: v }));
   // BOOK A RE-CHECK (approval pack item 3, owner 2026-11-25): the inspection page's check request opens this form with
   // the job's address, client and home type filled in (components/workspace/CheckRequestsCard recheckHref), and the
@@ -359,9 +362,27 @@ export default function NewInspectionPage() {
             </div>
           </Card>
 
-          <Card title="Access and notes">
+          <Card title="Getting in">
             <div className="space-y-3">
-              <div className="max-w-sm"><label className={LABEL} htmlFor="ni-lock">Lockbox / access</label><input id="ni-lock" className={FIELD} value={f.lockbox} onChange={e => set('lockbox', e.target.value)} /></div>
+              {/* HOW YOU GET IN (owner 2026-12-11, mockup XDtPwwEe1AK43Tfpg3jR21 — "Yes to the website too"): the app's choices
+                  (lib/workspace/accessMethod, a copy of the app's), then only what that choice needs, saved as the same one line. */}
+              {(() => {
+                const parsed = parseAccess(f.lockbox), a: Access = { ...parsed, id: parsed.id ?? lockPick }, m = ACCESS_METHODS.find(x => x.id === a.id);
+                const put = (next: Access) => set('lockbox', accessLine(next));
+                const sub = (key: 'code' | 'where' | 'who' | 'free', label: string, numeric = false) => (
+                  <div className="max-w-sm"><label className={LABEL} htmlFor={`ni-lock-${key}`}>{label}</label>
+                    <input id={`ni-lock-${key}`} className={FIELD} inputMode={numeric ? 'numeric' : undefined} value={a[key]} onChange={e => put({ ...a, [key]: e.target.value })} /></div>);
+                return (<>
+                  <div className="max-w-sm"><label className={LABEL} htmlFor="ni-lock">How do you get in?</label>
+                    <select id="ni-lock" className={FIELD} value={a.id ?? ''} onChange={e => { const id = (e.target.value || null) as Access['id']; setLockPick(id); put({ ...a, id }); }}>
+                      <option value="">Not set</option>{ACCESS_METHODS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+                    </select></div>
+                  {m?.code ? sub('code', m.code, true) : null}
+                  {m?.where ? sub('where', m.where) : null}
+                  {m?.who ? sub('who', m.who) : null}
+                  {m?.free ? sub('free', m.free) : null}
+                </>);
+              })()}
               <div><label className={LABEL} htmlFor="ni-notes">Notes for the inspector</label><textarea id="ni-notes" className={AREA} rows={3} value={f.notes} onChange={e => set('notes', e.target.value)} />
                 <p className="mt-1 text-xs text-muted">Becomes the first entry in the job’s order notes, shared with the team.</p></div>
             </div>
