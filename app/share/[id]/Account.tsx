@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { LedrixDelta } from '@/components/LedrixDelta';
 import { BLUE, BORDER, CARD, CRITICAL, GREEN, MED, TEXT, eyebrow } from './shared';
 
 // ─── Account (owner 2026-11-26, mockup QGBCS3JhtN4vhxVSuA1b1b option A, "Approved") ─────────────────────────────────────
@@ -83,7 +84,8 @@ export function GetAppCard({ email }: { email: string | null }) {
   return (
     <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, padding: '14px 15px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <svg aria-hidden width="30" height="30" viewBox="0 0 100 100"><path d="M50 15.36 L90 84.64 L10 84.64 Z M47.40 28.86 L20.39 75.64 L74.41 75.64 Z" fill={TEXT} fillRule="evenodd" /></svg>
+        {/* The Ledrix delta, with its base gap (owner 2026-12-12: "Wrong logo"). */}
+        <span aria-hidden style={{ color: TEXT, display: 'inline-flex' }}><LedrixDelta size={30} /></span>
         <div>
           <div style={{ fontSize: 15, fontWeight: 700, color: TEXT }}>Get Ledrix Home</div>
           <div style={{ fontSize: 12.5, color: MED }}>Free on iPhone</div>

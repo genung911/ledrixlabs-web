@@ -135,7 +135,8 @@ function HrHouse({ colorOf, onPick, present, kind = 'two' }: { colorOf: (id: str
           <circle className="hr-pulse" cx={p.x} cy={p.y} r="8" fill={colorOf(p.id)} />
           <circle cx={p.x} cy={p.y} r="18" fill="transparent" />
           <circle className="hr-dot" cx={p.x} cy={p.y} r="6.5" fill={colorOf(p.id)} stroke="var(--hb)" strokeWidth="2.5" />
-          <text x={p.x} y={p.y + 26} textAnchor="middle" fill="var(--hd)" fontSize="10.5" fontWeight="600">{p.label}</text>
+          {/* Above its dot (owner 2026-12-12: "HVAC" sat on the drawn AC unit, under its dot). */}
+          <text x={p.x} y={p.y - 15} textAnchor="middle" fill="var(--hd)" fontSize="10.5" fontWeight="600">{p.label}</text>
         </g>
       ))}
     </svg>
