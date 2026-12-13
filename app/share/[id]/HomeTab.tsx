@@ -158,7 +158,7 @@ function HomeTab({ record, anomalies, reminders, onTabChange, access, shareId, o
   // Repair status (approval pack item 2): the pill on every finding row; it opens the sheet for the home's holder only.
   const [statuses, reloadStatuses] = useRepairStatuses(record.share_id);
   const [statusFor, setStatusFor] = useState<Anomaly | null>(null);
-  const systems = useMemo(() => homeSystems({ specs: Array.isArray(record.specs) ? record.specs : [], findings: anomalies, inspectedAt: record.inspection_date || null }), [record, anomalies]);
+  const systems = useMemo(() => homeSystems({ specs: Array.isArray(record.specs) ? record.specs.filter((x: any) => !/^(dismissed|rejected)$/i.test(String(x?.status ?? ''))) : [], findings: anomalies, inspectedAt: record.inspection_date || null }), [record, anomalies]);
   const subAddress = [record.city, record.state, record.zip].filter(Boolean).join(', ');
   const cover = photoUrl(record.cover_url);
   const listed = anomalies.filter(a => hrPrioOf(a));

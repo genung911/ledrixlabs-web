@@ -4,15 +4,41 @@ import { ACCENT, CRITICAL, WARN, CARD, BORDER, MED, TEXT, type Anomaly, type Hom
 import { FindingDetailModal } from './ui';
 
 const SYS_MONO = 'Roboto Mono, monospace';
+// THE LINE NAMES WHAT THE SYSTEM IS (owner 2026-12-12: rows read "Electrical · Wall", "Plumbing · Exterior side",
+// "Exterior · Poured Concrete", "Interior · Carpet" — the first fact recorded, often a location or a side item). Each system
+// shows its DEFINING fact (and a dismissed or rejected Ledrix read is never a fact at all — the callers drop them) when it has one (the type, the panel, the supply, the siding, the covering, the walls); a location,
+// a shutoff or a side surface never heads a row, and with nothing defining the line stays empty rather than misleading.
+const DEFINING: Record<string, RegExp> = {
+  heating: /heating system type|heat(ing)? type|fuel|system type/i,
+  cooling: /ac system type|cooling (system )?type|system type/i,
+  electrical: /service|panel (type|brand|size)|amp|main (panel|disconnect)|brand/i,
+  plumbing: /water supply|supply (source|piping|material)|distribution|supply/i,
+  water_heater: /water heater type|type|capacity|fuel/i,
+  roofing: /roof covering|covering|roof material|material|^type$/i,
+  roof: /roof covering|covering|roof material|material|^type$/i,
+  exterior: /siding|wall cladding|cladding|exterior wall|wall material/i,
+  interior: /^walls?$|wall material|walls/i,
+  foundation: /foundation type|foundation|type/i,
+  attic: /insulation|attic/i,
+  fireplace: /fireplace type|type/i,
+  windows: /window (type|frame|material)|frame|type/i,
+  windows_doors: /window (type|frame|material)|frame|type/i,
+};
+const NOT_A_HEADLINE = /location|shutoff|shut-off|\bside\b|access|driveway|walkway|patio|floor/i;
+const headlineOf = (s: HomeSystem): string | undefined => {
+  const rule = DEFINING[s.key];
+  const hit = rule ? s.facts.find(f => rule.test(f.label) && !NOT_A_HEADLINE.test(f.label)) : undefined;
+  return (hit ?? (rule ? undefined : s.facts.find(f => !NOT_A_HEADLINE.test(f.label))))?.value;
+};
 const sysLine = (s: HomeSystem): string => [
-  s.facts[0]?.value,
+  headlineOf(s),
   s.made ? `${s.made.year}` : '',
   s.life?.past ? 'past its typical life' : '',
   s.manual ? 'manual' : '',
 ].filter(Boolean).join(' · ');
 
 function SystemsTab({ record, anomalies, onAllFindings }: { record: HomeRecord; anomalies: Anomaly[]; onAllFindings: () => void }) {
-  const systems = useMemo(() => homeSystems({ specs: Array.isArray(record.specs) ? record.specs : [], findings: anomalies, inspectedAt: record.inspection_date ?? null }), [record, anomalies]);
+  const systems = useMemo(() => homeSystems({ specs: Array.isArray(record.specs) ? record.specs.filter((x: any) => !/^(dismissed|rejected)$/i.test(String(x?.status ?? ''))) : [], findings: anomalies, inspectedAt: record.inspection_date ?? null }), [record, anomalies]);
   const [open, setOpen] = useState<string | null>(null);
   const current = systems.find(s => s.key === open) ?? null;
   if (current) return <SystemScreen s={current} record={record} onBack={() => setOpen(null)} />;
