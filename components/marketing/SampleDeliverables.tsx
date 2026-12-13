@@ -107,15 +107,16 @@ export function SampleDeliverables() {
             className="group flex flex-col overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_18px_50px_-38px_rgba(10,15,20,0.4)] transition-all duration-300 hover:-translate-y-1 hover:border-ink/25"
           >
             <div className="relative flex justify-center overflow-hidden bg-[#e2e8ee] p-8 sm:p-10">
-              <div className="relative aspect-[772/1000] w-full max-w-[220px] overflow-hidden rounded-md shadow-[0_14px_34px_-16px_rgba(10,15,20,0.4)] ring-1 ring-black/10 transition-transform duration-500 group-hover:scale-[1.03] sm:max-w-[260px] lg:max-w-[300px]">
+              {/* The web report on a phone (owner 2026-12-12, build 1262: "use the web version"): a finding as the client sees it. */}
+              <PhoneBezel className="aspect-[9/19.5] w-full max-w-[220px] transition-transform duration-500 group-hover:scale-[1.03] sm:max-w-[260px] lg:max-w-[300px]">
                 <Image
-                  src="/screenshots/site-2026-11/s6-report-cover.jpg"
-                  alt="The Ledrix inspection report cover page"
+                  src="/screenshots/site-2026-11/s6b-web-report.jpg"
+                  alt="A finding in the Ledrix web report: the photo with its ring, the issue, component, location and priority"
                   fill
                   className="object-contain"
                   sizes="(min-width: 1024px) 300px, (min-width: 640px) 260px, 220px"
                 />
-              </div>
+              </PhoneBezel>
             </div>
             <div className="flex flex-1 flex-col p-7">
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-muted">Inspection Report · Web + PDF</span>
