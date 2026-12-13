@@ -51,6 +51,7 @@ import { displayLabel } from './systemLabel';
 import { shotsFor } from '@/lib/scope/core/taxonomy/systemShots';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
+import { sharedIndex, sharedLine } from '@/lib/scope/core/taxonomy/sharedItems';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
@@ -139,6 +140,10 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   answer?: { key: string; value: string } | null;
 }): JSX.Element {
   const index = useMemo(() => buildIndex(tree), [tree]);
+  // ONE RECORD PER SHARED ITEM (app 2026-12-12, sharedItems.ts — a byte copy): "Shown in Kitchen · Bathroom" on the item's
+  // own page, "From Interior" where another section shows it. (The phone's finding line and owed-first order need findings
+  // and progress, which the preview has none of.)
+  const shared = useMemo(() => sharedIndex(tree.systems as any), [tree]);
   // A ROOM'S LINKS ARE THE TRADE'S RECORD (app 2026-11-15, x47: "one record, the room shows it"): a link row reads and
   // writes the item it points to, so a room's Condition and progress are that record's.
   const recordId = (id: string) => { const r = index.byId[id]?.node; return r?.pointsTo && index.byId[r.pointsTo.nodeId] ? r.pointsTo.nodeId : id; };
@@ -846,6 +851,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
       return (
         <div key={n.id} data-pv-id={n.id} className={`pv-leaf${hl === n.id ? ' pv-hit' : ''}`}>
           <div className="pv-ct"><Glyph d={G.link} size={14} color="#6aa8f0" />{n.label}</div>
+          <div className="pv-shared">{sharedLine(shared, n.pointsTo.nodeId, sysId) ?? `From ${tSys ? tSys.label : 'another system'}`}</div>
           <div className="pv-guide">Recorded under {tSys ? tSys.label : 'another system'}{target ? ` › ${target.node.label}` : ''}.</div>
           {reachable && target ? (
             <button type="button" className="pv-linkbtn" onClick={() => { const at = stepIndexOf(steps, target.node.id); go(at >= 0 ? { kind: 'step', key: steps[at].key } : { kind: 'system', systemId: target.systemId }); flash(target.node.id); emit({ systemId: target.systemId, nodeId: target.node.id }); }}>
@@ -881,6 +887,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
               <Glyph d="M9 4h6v3H9zM6 6h3M15 6h3v15H6V6M9 12h6M9 16h4" size={15} /></span> : null}
           </span>
         </button>
+        {(() => { const sl = sharedLine(shared, n.id, sysId); return sl ? <div className="pv-shared">{sl}</div> : null; })()}
         {moved.length && !showSpecs && specOpen ? (
           <div className="pv-dline">
             <span>{movedVals.length ? <b>{movedVals.join(' · ')}</b> : 'Changing details'}</span>
@@ -1212,6 +1219,7 @@ const CSS_TEXT = `
 /* TYPE FIRST (app ScopeWorkspace w16): the group's first row, and its tile's line. */
 .ldx-pv .pv-typerow{display:flex;align-items:center;gap:6px;width:100%;background:var(--k-group);border:1px solid var(--k-edge);border-radius:10px;padding:9px 10px;margin:8px 0 4px}
 .ldx-pv .pv-typerow b{display:block;color:#f2f2f7;font-size:12.5px;font-weight:400}.ldx-pv .pv-typerow small{display:block;color:#8e8e93;font-size:10px;margin-top:2px}
+.ldx-pv .pv-shared{color:#6aa8ff;font-size:10.5px;margin:2px 0 4px 0}
 .ldx-pv .pv-typerow em{font-style:normal;color:#8e8e93;font-size:11.5px;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldx-pv .pv-typerow em.need{color:#ff9f0a;font-weight:600}
 .ldx-pv .pv-cell .pv-gneed{color:#f5c46a;font-size:9.5px;font-weight:600;margin-top:-3px}.ldx-pv .pv-cell .pv-ghave{color:#8e8e93;font-size:9.5px;font-weight:400;margin-top:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* TYPE LIST (app w16b, ScopeRowList conditionList + typeHead). */
