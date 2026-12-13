@@ -10,7 +10,7 @@
 // The key is the existing GOOGLE_PLACES_API_KEY. Returns Ledrix Home's own outline words (houseShape runs, feet).
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { readTiff, shellFromMask, roofOf } from '@/lib/houseSketch/shell';
+import { readTiff, shellFromMask, roofOf, lowRoofsOf } from '@/lib/houseSketch/shell';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -84,6 +84,9 @@ export async function GET(req: NextRequest) {
     imagery: { date: ins.imageryDate ?? null, quality: ins.imageryQuality ?? null },
     shape: shell ? { runs: shell.runs, parts: [] } : null,
     sqft: shell?.sqft ?? null,
+    eaveFt: 1.5,
+    // Low roofs (a covered patio or porch) in the phone's frame: the size check points at one instead of asking blind.
+    lowRoofs: shell ? lowRoofsOf(ins, shell.toHouse, shell.W, shell.D) : [],
     frontHeading: shell?.frontHeading ?? null,
     frontGuessed: frontBearing == null,
     roof,

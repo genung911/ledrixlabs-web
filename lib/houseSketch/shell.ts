@@ -192,7 +192,31 @@ export type Run = { len: number; dir: number };
  * `frontBearing`: compass degrees from the house toward the street (null = the long side facing south, a guess).
  * Returns the runs plus the house's compass heading of "front", so the app can turn it if the guess is wrong.
  */
-export function toRuns(ptsImg: XY[], frontBearing: number | null): { runs: Run[]; frontHeading: number; poly: XY[] } {
+/** The walls under the roof: every wall moved in by the overhang (the mask is the roof, eaves and all). Owner 2026-12-13,
+ *  after the listings showed Lost Rapids traced ~15% big: "Fix the overhang". A typical eave is about 1½ ft. */
+export const EAVE_M = 0.45;
+export function inset(poly: XY[], by: number): XY[] {
+  const n = poly.length; if (n < 3 || by <= 0) return poly;
+  const sgn = areaOf(poly) > 0 ? 1 : -1;   // counter-clockwise: the inside is on the left
+  const lines = poly.map((p, i) => {
+    const q = poly[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const nx = -(q[1] - p[1]) / L * sgn, ny = (q[0] - p[0]) / L * sgn;    // inward normal
+    return { p: [p[0] + nx * by, p[1] + ny * by] as XY, d: [(q[0] - p[0]) / L, (q[1] - p[1]) / L] as XY };
+  });
+  return lines.map((B, i) => {
+    const A = lines[(i - 1 + n) % n];
+    const det = A.d[0] * B.d[1] - A.d[1] * B.d[0];
+    if (Math.abs(det) < 1e-6) return B.p;
+    const t = ((B.p[0] - A.p[0]) * B.d[1] - (B.p[1] - A.p[1]) * B.d[0]) / det;
+    return [A.p[0] + A.d[0] * t, A.p[1] + A.d[1] * t] as XY;
+  });
+}
+
+/** North-up metres (x east, y north, from the mask centre) → the house frame in FEET, the same frame the phone draws in
+ *  (left edge 0, front-most wall 0). */
+export type ToHouse = (e: number, n: number) => XY;
+
+export function toRuns(ptsImg: XY[], frontBearing: number | null, eave = EAVE_M): { runs: Run[]; frontHeading: number; poly: XY[]; toHouse: ToHouse } {
   // Image frame (y south) → north-up maths frame (y north).
   const north: XY[] = ptsImg.map(([x, y]) => [x, -y]);
   const ax = axisOf(north);
@@ -206,6 +230,7 @@ export function toRuns(ptsImg: XY[], frontBearing: number | null): { runs: Run[]
   const turn = -Math.PI / 2 - frontMath;                             // rotate so street = -y
   let poly = square(north.map(p => rot(p, turn)));
   if (areaOf(poly) < 0) poly = poly.reverse();                       // counter-clockwise: the house on the left
+  poly = inset(poly, eave);
   // Start on the front-most wall heading right (dir 0).
   let s = 0, bestY = Infinity;
   poly.forEach((p, i) => {
@@ -218,7 +243,9 @@ export function toRuns(ptsImg: XY[], frontBearing: number | null): { runs: Run[]
     const d = ((Math.round(Math.atan2(q[1] - p[1], q[0] - p[0]) / (Math.PI / 4)) % 8) + 8) % 8;
     return { len: Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) * M2FT * 10) / 10, dir: d * 45 };
   });
-  return { runs, frontHeading: Math.round(frontHeading), poly };
+  const mx = Math.min(...poly.map(p => p[0])), my = Math.min(...poly.map(p => p[1]));
+  const toHouse: ToHouse = (e, n) => { const [x, y] = rot([e, n], turn); return [(x - mx) * M2FT, (y - my) * M2FT]; };
+  return { runs, frontHeading: Math.round(frontHeading), poly, toHouse };
 }
 
 /** The whole trace from a mask: centre pixel → runs. `pixelM` metres per pixel. */
@@ -228,9 +255,11 @@ export function shellFromMask(m: Mask, pixelM: number, frontBearing: number | nu
   const loop = outlineOf(blob, m.w, m.h);
   if (loop.length < 8) return null;
   const simp = simplify(loop, 0.6 / pixelM).map(([x, y]) => [(x - m.w / 2) * pixelM, (y - m.h / 2) * pixelM] as XY);
-  const { runs, frontHeading, poly } = toRuns(simp, frontBearing);
+  const { runs, frontHeading, poly, toHouse } = toRuns(simp, frontBearing);
   const sqft = Math.round(Math.abs(areaOf(poly)) * M2FT * M2FT);
-  return { runs, frontHeading, sqft };
+  const ft = poly.map(([x, y]) => [x * M2FT, y * M2FT]); const D = Math.max(...ft.map(p => p[1])) - Math.min(...ft.map(p => p[1]));
+  const W = Math.max(...ft.map(p => p[0])) - Math.min(...ft.map(p => p[0]));
+  return { runs, frontHeading, sqft, toHouse, W, D };
 }
 
 // ── The roof, from buildingInsights. ────────────────────────────────────────────────────────────────────────────────
@@ -248,4 +277,44 @@ export function roofOf(insights: any): { planes: number; pitch12: number | null;
   const quad = new Set(big.filter(g => g.stats.areaMeters2 >= tot * 0.04).map(g => Math.round((((g.azimuthDegrees ?? 0) % 360) + 360) % 360 / 90) % 4));
   const form = big.length ? (quad.size >= 4 ? 'hip' : quad.size <= 2 ? 'gable' : null) : null;
   return { planes: big.length, pitch12, form, sqft: Math.round((insights?.solarPotential?.wholeRoofStats?.areaMeters2 ?? 0) * M2FT * M2FT) };
+}
+
+// ── Low roofs: a covered patio or porch, as Ledrix sees it from above (owner 2026-12-13: "Approx 100 or 200 sq ft is
+//    probably a covered patio and can ask … Ledrix … probably can even tell"). A roof plane well below the main roof
+//    and small is a patio cover, a porch roof or a bump-out; the phone asks which, pointing at it. ──────────────────
+export type LowRoof = { x: number; y: number; w: number; d: number; sqft: number; side: 'front' | 'back' | 'left' | 'right' };
+export function lowRoofsOf(insights: any, toHouse: ToHouse, W: number, D: number): LowRoof[] {
+  const segs: any[] = insights?.solarPotential?.roofSegmentStats ?? [];
+  const c = insights?.center; if (!c || !segs.length) return [];
+  const big = segs.filter(g => Number.isFinite(g?.planeHeightAtCenterMeters) && (g?.stats?.areaMeters2 ?? 0) >= 4);
+  if (big.length < 2) return [];
+  // The main roof's height: area-weighted median of the plane heights.
+  const byH = [...big].sort((a, b) => a.planeHeightAtCenterMeters - b.planeHeightAtCenterMeters);
+  const tot = big.reduce((t, g) => t + g.stats.areaMeters2, 0);
+  let acc = 0, mainH = byH[byH.length - 1].planeHeightAtCenterMeters;
+  for (const g of byH) { acc += g.stats.areaMeters2; if (acc >= tot / 2) { mainH = g.planeHeightAtCenterMeters; break; } }
+  const kx = 111320 * Math.cos(c.latitude * Math.PI / 180), ky = 110540;
+  const en = (lat: number, lng: number): [number, number] => [(lng - c.longitude) * kx, (lat - c.latitude) * ky];
+  const boxes: LowRoof[] = [];
+  for (const g of big) {
+    const ground = g.stats.groundAreaMeters2 ?? g.stats.areaMeters2;
+    if (!(mainH - g.planeHeightAtCenterMeters >= 1.2 && ground >= 6 && ground <= 40 && g.pitchDegrees < 30)) continue;
+    const b = g.boundingBox; if (!b?.sw || !b?.ne) continue;
+    const cs = [en(b.sw.latitude, b.sw.longitude), en(b.ne.latitude, b.ne.longitude), en(b.sw.latitude, b.ne.longitude), en(b.ne.latitude, b.sw.longitude)].map(([e, n]) => toHouse(e, n));
+    const x0 = Math.min(...cs.map(p => p[0])), x1 = Math.max(...cs.map(p => p[0])), y0 = Math.min(...cs.map(p => p[1])), y1 = Math.max(...cs.map(p => p[1]));
+    boxes.push({ x: x0, y: y0, w: x1 - x0, d: y1 - y0, sqft: ground * M2FT * M2FT, side: 'back' });
+  }
+  // Two planes of one cover (a gable patio roof) are one: merge boxes that touch.
+  const out: LowRoof[] = [];
+  for (const b of boxes) {
+    const m = out.find(o => b.x <= o.x + o.w + 2 && o.x <= b.x + b.w + 2 && b.y <= o.y + o.d + 2 && o.y <= b.y + b.d + 2);
+    if (m) { const x0 = Math.min(m.x, b.x), y0 = Math.min(m.y, b.y); m.w = Math.max(m.x + m.w, b.x + b.w) - x0; m.d = Math.max(m.y + m.d, b.y + b.d) - y0; m.x = x0; m.y = y0; m.sqft += b.sqft; }
+    else out.push({ ...b });
+  }
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return out.map(o => {
+    const cx = o.x + o.w / 2, cy = o.y + o.d / 2;
+    const side: LowRoof['side'] = cy > D * 0.6 ? 'back' : cy < D * 0.3 ? 'front' : cx < W / 2 ? 'left' : 'right';
+    return { x: r(o.x), y: r(o.y), w: r(o.w), d: r(o.d), sqft: Math.round(o.sqft), side };
+  }).filter(o => o.sqft >= 60).slice(0, 4);
 }

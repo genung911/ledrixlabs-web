@@ -58,7 +58,10 @@ async function checks(M) {
   // Front toward the south-ish (the L's v = −5 side, turned 20°: compass 160°).
   const r = M.shellFromMask(back, 0.25, 160);
   ok('the house under the centre is found and traced', !!r && r.runs.length >= 6);
-  ok('the neighbour\'s roof is left out (about 110 m², not 174 m²)', r && Math.abs(r.sqft - 110 * 10.7639) < 110 * 10.7639 * 0.08);
+  // The roof is 110 m²; the walls sit 0.45 m in (the eave): 110 − 48 m perimeter × 0.45 + 4 corners × 0.45² ≈ 89 m².
+  ok('the neighbour\'s roof is left out, and the walls sit under the eaves (about 89 m², not the roof\'s 110 or 174)', r && Math.abs(r.sqft - 89.2 * 10.7639) < 89.2 * 10.7639 * 0.06);
+  const sq = M.inset([[0, 0], [10, 0], [10, 8], [0, 8]], 0.5);
+  ok('the eave inset moves every wall in by the same amount (10 × 8 → 9 × 7)', Math.abs(M.areaOf(sq) - 63) < 0.01 && Math.abs(sq[0][0] - 0.5) < 1e-9 && Math.abs(sq[0][1] - 0.5) < 1e-9);
   ok('the walls come back square to the house (90° steps, no 45° from a 20° turn)', r && r.runs.every(u => u.dir % 90 === 0));
   ok('six walls for an L (the skylight hole leaves no inner loop)', r && r.runs.length === 6);
   ok('the runs close as Ledrix Home\'s Shape needs (within a foot)', r && closes(r.runs) < 1);
@@ -75,6 +78,19 @@ async function checks(M) {
   ok('the roof: 4 real planes facing four ways is a hip at 6/12 (a 1 m² sliver ignored)', roof.planes === 4 && roof.pitch12 === 6 && roof.form === 'hip');
   const gable = M.roofOf({ solarPotential: { roofSegmentStats: [{ pitchDegrees: 33.7, azimuthDegrees: 90, stats: { areaMeters2: 60 } }, { pitchDegrees: 33.7, azimuthDegrees: 270, stats: { areaMeters2: 60 } }] } });
   ok('two planes facing opposite ways is a gable at 8/12', gable.form === 'gable' && gable.pitch12 === 8);
+  // LOW ROOFS: a patio cover 1.8 m under the main roof, at the back; a garage plane at main height is not one.
+  const ctr = { latitude: 43.6, longitude: -116.4 }, dLat = 1 / 110540, dLng = 1 / (111320 * Math.cos(43.6 * Math.PI / 180));
+  const bb = (e0, n0, e1, n1) => ({ sw: { latitude: ctr.latitude + n0 * dLat, longitude: ctr.longitude + e0 * dLng }, ne: { latitude: ctr.latitude + n1 * dLat, longitude: ctr.longitude + e1 * dLng } });
+  const seg = (h, area, pitch, box) => ({ planeHeightAtCenterMeters: h, pitchDegrees: pitch, azimuthDegrees: 180, boundingBox: box, stats: { areaMeters2: area, groundAreaMeters2: area * 0.9 } });
+  const ins = { center: ctr, solarPotential: { roofSegmentStats: [
+    seg(795, 60, 26, bb(-7, -5, 0, 5)), seg(795, 60, 26, bb(0, -5, 7, 5)), seg(795, 30, 26, bb(-7, -5, 7, 0)),
+    seg(793.2, 17, 10, bb(-3, 5, 3, 8)),                // the patio cover: 1.8 m lower, 15 m², at the back
+    seg(793.5, 70, 20, bb(-12, -5, -7, 5)),             // too big for a patio (a garage roof)
+  ] } };
+  const toHouse = (e, n) => [(e + 7) * 3.28084, (n + 5) * 3.28084];     // the house frame: front (south) at 0
+  const lows = M.lowRoofsOf(ins, toHouse, 46, 43);
+  ok('a roof 1.8 m under the main one, about 165 sq ft, at the back: offered as the covered patio', lows.length === 1 && lows[0].side === 'back' && Math.abs(lows[0].sqft - 165) < 10 && Math.abs(lows[0].y - 32.8) < 0.5);
+  ok('the size check gets nothing when every plane is up at the main roof', M.lowRoofsOf({ ...ins, solarPotential: { roofSegmentStats: ins.solarPotential.roofSegmentStats.slice(0, 3) } }, toHouse, 46, 43).length === 0);
   return out;
 }
 
@@ -99,6 +115,10 @@ const MUT = [
   ['the front ignores the street', SRC.replace('const want = frontBearing ?? 180;', 'const want = 180;')],
   ['a clockwise loop is kept', SRC.replace('if (areaOf(poly) < 0) poly = poly.reverse();', '')],
   ['Deflate is skipped', SRC.replace('if (comp !== 1) block = inflateSync(block);', '')],
+  ['no eave inset', SRC.replace('  poly = inset(poly, eave);', '')],
+  ['the inset pushes walls out', SRC.replace('const nx = -(q[1] - p[1]) / L * sgn, ny = (q[0] - p[0]) / L * sgn;', 'const nx = (q[1] - p[1]) / L * sgn, ny = -(q[0] - p[0]) / L * sgn;')],
+  ['any lower plane counts as a patio, garage too', SRC.replace('ground >= 6 && ground <= 40 &&', 'ground >= 6 &&')],
+  ['a patio needs no drop in height', SRC.replace('mainH - g.planeHeightAtCenterMeters >= 1.2 &&', '')],
   ['pitch read in radians', SRC.replace('pitch12 = Math.round(12 * Math.tan(g.pitchDegrees * Math.PI / 180));', 'pitch12 = Math.round(12 * Math.tan(g.pitchDegrees));')],
   ['every plane counts as a hip', SRC.replace("form = big.length ? (quad.size >= 4 ? 'hip' : quad.size <= 2 ? 'gable' : null) : null;", "form = big.length ? 'hip' : null;")],
 ];
