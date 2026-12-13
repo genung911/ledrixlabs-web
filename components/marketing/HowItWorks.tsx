@@ -21,6 +21,8 @@ const STEPS: Array<{
   body: string;
   icon: ReactNode;
   featured?: boolean;
+  /** A small footnote under the text (the asterisk it answers is in `body`). */
+  note?: string;
 }> = [
   {
     n: '01',
@@ -37,9 +39,11 @@ const STEPS: Array<{
     img: '/screenshots/site-2026-11/s2-details.jpg',
     fit: 'contain',
     title: 'Details fill in',
-    body: 'Ledrix reads the data plate — brand, fuel, capacity, age — fills the details from your photos, and asks only what it couldn’t see. You approve the page.',
+    body: 'Ledrix reads the data plate* — brand, fuel, capacity, age — fills the details from your photos, and asks only what it couldn’t see. You approve the page.',
     icon: <path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3Z M9.5 11.5l1.8 1.8 3.4-3.6" />,
     featured: true,
+    // Owner 2026-12-12: the screenshot's model and serial numbers are blurred; say so.
+    note: '*Model and serial numbers blurred for privacy.',
   },
   {
     n: '03',
@@ -117,6 +121,7 @@ export function HowItWorks() {
 
               <h3 className="mt-5 text-2xl font-bold text-ink">{s.title}</h3>
               <p className="mt-3 text-base leading-relaxed text-body">{s.body}</p>
+              {s.note ? <p className="mt-3 text-sm text-muted">{s.note}</p> : null}
             </motion.li>
           ))}
         </motion.ol>
