@@ -25,7 +25,8 @@ function checks(src) {
   ok('1 an older screen lights its section', src.includes("const RAIL_OF: Partial<Record<Tab, Tab>> = { findings: 'systems', specs: 'systems', reminders: 'maintain', projects: 'maintain', repairs: 'maintain', docs: 'history' };")
     && src.includes('const on = RAIL_OF[active] ?? active;'));
   ok('2 Systems reads the shared model', src.includes("import { homeSystems, type HomeSystem } from '@/lib/scope/core/home/homeSystemsModel';")
-    && src.includes('homeSystems({ specs: Array.isArray(record.specs) ? record.specs : [], findings: anomalies, inspectedAt: record.inspection_date ?? null })')
+    // RE-ANCHORED 2026-12-12 (owner): dismissed / rejected Ledrix reads are dropped before the model sees them.
+    && src.includes("homeSystems({ specs: Array.isArray(record.specs) ? record.specs.filter((x: any) => !/^(dismissed|rejected)$/i.test(String(x?.status ?? ''))) : [], findings: anomalies, inspectedAt: record.inspection_date ?? null })")
     && !/isPastServiceLife|serviceLifeFor|manual_verified_at/.test(src.slice(src.indexOf('function SystemsTab('), src.indexOf('function MaintainTab('))));
   ok('3 a System screen: year vs life, the checked manual, its upkeep, its findings',
     src.includes('{s.made && (') && src.includes('Typical life {s.life.low}–{s.life.high} years.') && src.includes('{s.manual && (')
