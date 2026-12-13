@@ -1,8 +1,8 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.12.2",
-  "revision": 286,
+  "packVersion": "2026.12.13.1",
+  "revision": 287,
   "locale": "en-US",
   "severityVocabulary": [
     "critical",
@@ -2364,8 +2364,8 @@
       ],
       "subsystems": [
         {
-          "id": "cooling__core",
-          "name": "Cooling",
+          "id": "cooling__operation",
+          "name": "Operation",
           "nodeIds": [
             "hvac_cooling",
             "hvac_cooling_age",
@@ -2375,17 +2375,29 @@
             "ac_type_minisplit",
             "ac_type_window",
             "ac_type_evap",
-            "hvac_condenser",
-            "hvac_compressor",
-            "hvac_evaporator_coil",
-            "hvac_condensate",
-            "hvac_disconnect",
             "hvac_win_operation",
             "hvac_win_mount",
             "hvac_win_outlet",
             "hvac_evap_pads",
             "hvac_evap_water",
             "hvac_evap_blower"
+          ]
+        },
+        {
+          "id": "cooling__outdoor",
+          "name": "Outdoor Unit",
+          "nodeIds": [
+            "hvac_condenser",
+            "hvac_compressor",
+            "hvac_disconnect"
+          ]
+        },
+        {
+          "id": "cooling__indoor",
+          "name": "Indoor",
+          "nodeIds": [
+            "hvac_evaporator_coil",
+            "hvac_condensate"
           ]
         }
       ],
@@ -6326,8 +6338,8 @@
       ],
       "subsystems": [
         {
-          "id": "plumbing__water_heater",
-          "name": "Water Heater",
+          "id": "water_heater__unit",
+          "name": "Unit",
           "nodeIds": [
             "plumb_wh_type",
             "plumb_wh_type_age",
@@ -6340,19 +6352,31 @@
             "wh_t_tankless_electric",
             "wh_t_heatpump",
             "wh_t_solar",
-            "plumb_wh_tpr",
-            "plumb_wh_operation",
-            "plumb_wh_water_lines",
-            "plumb_wh_expansion",
+            "plumb_wh_operation"
+          ]
+        },
+        {
+          "id": "water_heater__fuel_venting",
+          "name": "Fuel & Venting",
+          "nodeIds": [
             "plumb_wh_flue",
-            "plumb_wh_pan",
-            "plumb_wh_seismic",
             "plumb_wh_gas_shutoff",
             "plumb_wh_combustion",
             "plumb_wh_burner",
-            "plumb_wh_isolation",
             "plumb_wh_hp_condensate",
             "plumb_wh_hp_air"
+          ]
+        },
+        {
+          "id": "water_heater__water_safety",
+          "name": "Water & Safety",
+          "nodeIds": [
+            "plumb_wh_tpr",
+            "plumb_wh_water_lines",
+            "plumb_wh_expansion",
+            "plumb_wh_isolation",
+            "plumb_wh_pan",
+            "plumb_wh_seismic"
           ]
         }
       ],
@@ -13097,14 +13121,44 @@
       "icon": "stove",
       "subsystems": [
         {
-          "id": "appliances__built_in",
-          "name": "Built-In",
+          "id": "appliances__range",
+          "name": "Range / Cooktop",
           "nodeIds": [
-            "kit_range",
-            "kit_fridge",
-            "kit_oven",
-            "kit_dishwasher",
-            "kit_disposal",
+            "kit_range"
+          ]
+        },
+        {
+          "id": "appliances__fridge",
+          "name": "Refrigerator",
+          "nodeIds": [
+            "kit_fridge"
+          ]
+        },
+        {
+          "id": "appliances__oven",
+          "name": "Oven",
+          "nodeIds": [
+            "kit_oven"
+          ]
+        },
+        {
+          "id": "appliances__dishwasher",
+          "name": "Dishwasher",
+          "nodeIds": [
+            "kit_dishwasher"
+          ]
+        },
+        {
+          "id": "appliances__disposal",
+          "name": "Disposal",
+          "nodeIds": [
+            "kit_disposal"
+          ]
+        },
+        {
+          "id": "appliances__hood",
+          "name": "Range Hood",
+          "nodeIds": [
             "kit_hood"
           ]
         }

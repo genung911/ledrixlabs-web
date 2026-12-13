@@ -157,6 +157,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   const [camPick, setCamPick] = useState<{ id: string; keep: boolean } | null>(null);
   /** A group's Condition (layout rule screen 3): its rows only, and ‹ returns to the group. */
   const [condGrp, setCondGrp] = useState<string | null>(null);
+  // ONE SYSTEM PAGE (app 2026-12-13, mockup AC89xwBtezZk53SQBt5UTT): the component you're in is open, the rest fold — undefined
+  // = not chosen (the first with something left), null = all folded.
+  const [openSec, setOpenSec] = useState<{ sys: string; name: string | null } | undefined>(undefined);
   /** THE TOUR (app 2026-11-15): Guided coverage runs each system as Start here does, a next-system card between. */
   const [tour, setTour] = useState(false);
   const [picks, setPicks] = useState<Picks>({});
@@ -588,7 +591,10 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
     groups.sort((a, b) => (tq.order.indexOf(a.id) === -1 ? 1e9 : tq.order.indexOf(a.id)) - (tq.order.indexOf(b.id) === -1 ? 1e9 : tq.order.indexOf(b.id)));
     // Every system like Heating (app ScopeWorkspace, owner 2026-11-10): tiles first, one group or many — a one-group system
     // too since 2026-12-07 ("Tiles like every system"; the 2026-11-16 one-group page is retired).
-    const condOpen = openGroup === '__condition__';
+    // ONE SYSTEM PAGE (app 2026-12-13, owner: "merge these two screens", mockup AC89xwBtezZk53SQBt5UTT "Approved"): a system
+    // opens straight onto its one list — no Checklist tile, no component tiles; the components fold in the list.
+    const onePage = !openGroup && !photosOpen;
+    const condOpen = openGroup === '__condition__' || onePage;
     const active = groups.find(g => g.id === openGroup);
     const inGroup = !!active;
     const items = active ? active.items : mine;
@@ -626,13 +632,13 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div className="pv-eyebrow">{address.toUpperCase()} · MAIN STRUCTURE{inGroup ? ` · ${sysName(sys).toUpperCase()}` : ''}</div>
         <div className="pv-sysrow">
           <button type="button" className="pv-iconbtn" onClick={back} aria-label={inGroup ? `Back to ${sysName(sys)}` : 'Back to all systems'}><Glyph d={G.chevL} size={22} color="#c7d0d6" /></button>
-          <span className="pv-big1">{inGroup ? displayLabel(active!.label) : condOpen ? 'Condition' : sysName(sys)}</span>
+          <span className="pv-big1">{inGroup ? displayLabel(active!.label) : condOpen && !onePage ? 'Condition' : sysName(sys)}</span>
           {/* ⚠ LIMITATION BY EVERY PAGE'S TITLE (app 2026-11-16; labelled 2026-12-11, option A): on the phone it files or reviews this
               system's limitations. (The checklist's Ledrix suggestions and drafts, 2026-12-11, have no preview: no reads here.) */}
           <span className="pv-tlim" title="Limitations on this system (on the phone)">⚠ Limitation</span>
         </div>
         <div className="pv-bar3"><i style={{ width: `${total ? Math.round((met / total) * 100) : 0}%`, background: PV_KIT.accent }} /></div>
-        <div className="pv-syssub">{!active ? 'Tap a group to open it' : 'Tap an item to open it'}</div>
+        {active ? <div className="pv-syssub">Tap an item to open it</div> : null}
         {!mine.length ? <p className="pv-empty">Nothing in scope for this category yet.</p> : null}
         {/* THE PHOTOS TILE (app ScopeWorkspace, 2026-11-08): the system's named shots first — on the phone Ledrix reads them
             and suggests the Details answers to confirm; here it lists the shots this draft asks for. */}
@@ -655,7 +661,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             with "Mark the rest Satisfactory", its type items first; one count. An item is done when its condition and its
             type are answered (app core/taxonomy/oneList.ts). */}
         {condOpen ? (() => {
-          const rows = condRowsOf(sysId, condGrp);
+          const rows = condRowsOf(sysId, onePage ? null : condGrp);
           const grpOf = (id: string) => allSteps.find(x => tileOf(x.systemId) === sysId && x.rowIds.includes(id))?.tileLabel ?? '';
           const typeOf = (id: string) => {
             const r = index.byId[id]!.node;
@@ -669,6 +675,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           for (const id of rows) { const g = grpOf(id); const last = sections[sections.length - 1]; if (last && last.name === g) last.ids.push(id); else sections.push({ name: g, ids: [id] }); }
           for (const sec of sections) sec.ids = [...sec.ids.filter(id => !!typeOf(id)), ...sec.ids.filter(id => !typeOf(id))];
           const doneN = rows.filter(doneOf).length;
+          const fold = onePage && sections.filter(sec => sec.name).length > 1;
+          const leftOf = (sec: { ids: string[] }) => sec.ids.filter(id => !doneOf(id)).length;
+          const openName = openSec?.sys === sysId ? openSec.name : (sections.find(sec => leftOf(sec) > 0) ?? sections[0])?.name ?? null;
           return (
             <div className="pv-group">
               {/* The Ledrix look (app 2026-12-07, mockup 1v245qkUU2n5XXAUjqQMHG band 2): a big thin number over a titanium bar. */}
@@ -677,10 +686,17 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
               {!rows.length ? <p className="pv-empty">Nothing to judge yet.</p> : null}
               {sections.map((sec, si) => {
                 const rest = sec.ids.filter(id => !cond[id]);
+                const isOpen = !fold || openName === sec.name;
+                const left = leftOf(sec);
                 return (
                   <Fragment key={`sec:${si}:${sec.name}`}>
-                    {sec.name ? <div className="pv-1cap">{displayLabel(sec.name)}</div> : null}
-                    <div className="pv-1card">
+                    {fold ? (
+                      <button type="button" className={`pv-1fold${isOpen ? ' open' : ''}`} aria-expanded={isOpen}
+                        onClick={() => setOpenSec({ sys: sysId, name: isOpen ? null : sec.name })} aria-label={`${displayLabel(sec.name)}. ${left ? `${left} left` : 'Done'}. ${isOpen ? 'Fold it' : 'Open it'}`}>
+                        <b>{displayLabel(sec.name)}</b><span className={left ? '' : 'done'}>{left ? `${left} left` : 'Done ✓'}</span><i aria-hidden="true">{isOpen ? '⌄' : '›'}</i>
+                      </button>
+                    ) : sec.name ? <div className="pv-1cap">{displayLabel(sec.name)}</div> : null}
+                    {isOpen ? <div className="pv-1card">
                       {sec.ids.map(id => {
                         const r = index.byId[id]!.node;
                         const t = typeOf(id);
@@ -707,10 +723,12 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                       {rest.length ? (
                         <button type="button" className="pv-1rest" onClick={() => setCond(p => { const o = { ...p }; rest.forEach(id => { if (!o[id]) o[id] = 'ok'; }); return o; })}>Mark the rest Satisfactory</button>
                       ) : null}
-                    </div>
+                    </div> : null}
                   </Fragment>
                 );
               })}
+              {/* "+ Add component" under the list (app 2026-12-13: "they should be called components not groups"). */}
+              {onePage ? <button type="button" className="pv-1add" onClick={() => say('On the phone, + Add component adds to this system.')}>+ Add component</button> : null}
             </div>
           );
         })() : photosOpen ? null : !active ? (
@@ -1206,6 +1224,11 @@ const CSS_TEXT = `
 .ldx-pv .pv-1count b{color:var(--k-label);font-size:28px;font-weight:300;letter-spacing:-.8px;font-variant-numeric:tabular-nums;line-height:1}.ldx-pv .pv-1count span{color:var(--k-value);font-size:12px;font-weight:500}
 .ldx-pv .pv-1bar{height:3px;border-radius:2px;background:#232529;overflow:hidden;margin-bottom:12px}.ldx-pv .pv-1bar i{display:block;height:3px;background:var(--ti)}
 .ldx-pv .pv-1cap{font-size:10.5px;color:var(--k-value);margin:0 0 5px 10px}
+.ldx-pv .pv-1fold{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0 10px;margin:0 0 8px;background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;color:var(--k-label);cursor:pointer;text-align:left}
+.ldx-pv .pv-1fold.open{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}.ldx-pv .pv-1fold b{flex:1;font-size:13px;font-weight:700}
+.ldx-pv .pv-1fold span{font-size:10.5px;color:var(--k-value)}.ldx-pv .pv-1fold span.done{color:var(--k-green)}.ldx-pv .pv-1fold i{font-style:normal;color:var(--k-dim);font-size:13px}
+.ldx-pv .pv-1fold.open + .pv-1card{border-top-left-radius:0;border-top-right-radius:0;border-top:none}
+.ldx-pv .pv-1add{display:block;width:100%;min-height:40px;margin-top:2px;border:1px dashed #3a414a;border-radius:9px;background:none;color:#a7b0ba;font-size:12px;cursor:pointer}
 .ldx-pv .pv-1card{background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;overflow:hidden;margin-bottom:14px}
 .ldx-pv .pv-1row{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 9px;border-top:1px solid var(--k-sep)}.ldx-pv .pv-1row:first-child{border-top:none}
 .ldx-pv .pv-1row b{display:block;font-size:12px;font-weight:400;color:var(--k-label)}.ldx-pv .pv-1row small{display:block;font-size:10px;color:var(--k-value)}
