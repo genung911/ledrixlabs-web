@@ -1,8 +1,8 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.12.1",
-  "revision": 284,
+  "packVersion": "2026.12.12.2",
+  "revision": 286,
   "locale": "en-US",
   "severityVocabulary": [
     "critical",
@@ -54,7 +54,20 @@
                 "Radiant Heat"
               ]
             },
-            { "id": "location", "label": "Location", "freeText": true, "values": ["Garage", "Basement", "Utility Room", "Closet", "Attic", "Crawlspace", "Exterior"] }
+            {
+              "id": "location",
+              "label": "Location",
+              "freeText": true,
+              "values": [
+                "Garage",
+                "Basement",
+                "Utility Room",
+                "Closet",
+                "Attic",
+                "Crawlspace",
+                "Exterior"
+              ]
+            }
           ],
           "condition": false
         },
@@ -1754,7 +1767,19 @@
               ],
               "formerBareKey": true
             },
-            { "id": "location", "label": "Location", "freeText": true, "values": ["Side Yard", "Back Yard", "Front Yard", "Roof", "Attic", "Garage"] }
+            {
+              "id": "location",
+              "label": "Location",
+              "freeText": true,
+              "values": [
+                "Side Yard",
+                "Back Yard",
+                "Front Yard",
+                "Roof",
+                "Attic",
+                "Garage"
+              ]
+            }
           ],
           "condition": false
         },
@@ -6670,7 +6695,12 @@
                 "Panel #3"
               ],
               "optional": true,
-              "askWhen": { "attr": "role", "includes": ["Sub-Panel"] }
+              "askWhen": {
+                "attr": "role",
+                "includes": [
+                  "Sub-Panel"
+                ]
+              }
             },
             {
               "id": "location",
@@ -10324,7 +10354,20 @@
             "exterior door",
             "garage door",
             "steel door",
-            "fiberglass door"
+            "fiberglass door",
+            "metal door",
+            "steel entry door",
+            "fiberglass entry door",
+            "wood door",
+            "solid wood door",
+            "wood entry door",
+            "french door",
+            "french doors",
+            "glass door",
+            "sliding glass door",
+            "slider",
+            "patio door",
+            "sliding door"
           ],
           "kind": "spec",
           "origin": "core",
@@ -10341,171 +10384,13 @@
               ]
             }
           ],
-          "condition": false,
+          "condition": true,
           "walkZone": "exterior",
           "walkZones": [
             "exterior"
-          ]
-        },
-        {
-          "id": "door_steel",
-          "label": "Steel Doors",
-          "keywords": [
-            "steel door",
-            "metal door",
-            "steel entry door"
           ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
           "limitations": [
             "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [
-                "Steel"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "door_fiberglass",
-          "label": "Fiberglass Doors",
-          "keywords": [
-            "fiberglass door",
-            "fiberglass entry door"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [
-                "Fiberglass"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "door_wood",
-          "label": "Solid Wood Doors",
-          "keywords": [
-            "wood door",
-            "solid wood door",
-            "wood entry door"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [
-                "Solid Wood",
-                "Wood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "door_french",
-          "label": "Glass / French Doors",
-          "keywords": [
-            "french door",
-            "french doors",
-            "glass door"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [
-                "Glass / French",
-                "French"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "door_sliding",
-          "label": "Sliding Glass Doors",
-          "keywords": [
-            "sliding glass door",
-            "slider",
-            "patio door",
-            "sliding door"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [
-                "Sliding Glass"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "door_other",
-          "label": "Other Doors",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_doors",
-              "includes": [],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "unlisted": [
-                "Steel",
-                "Fiberglass",
-                "Solid Wood",
-                "Glass / French",
-                "Sliding Glass",
-                "Wood",
-                "French"
-              ],
-              "attr": "spec"
-            }
           ]
         },
         {
@@ -10726,7 +10611,21 @@
             "windows",
             "vinyl windows",
             "wood windows",
-            "aluminum windows"
+            "aluminum windows",
+            "vinyl frame",
+            "vinyl sash",
+            "wood sash",
+            "window rot",
+            "rotted sill",
+            "aluminum frame",
+            "fiberglass window",
+            "fiberglass windows",
+            "clad window",
+            "clad wood window",
+            "aluminum clad",
+            "vinyl clad",
+            "storm window",
+            "storm windows"
           ],
           "kind": "spec",
           "origin": "core",
@@ -10744,204 +10643,13 @@
               ]
             }
           ],
-          "condition": false,
+          "condition": true,
           "walkZone": "exterior",
           "walkZones": [
             "exterior"
-          ]
-        },
-        {
-          "id": "win_vinyl",
-          "label": "Vinyl Windows",
-          "keywords": [
-            "vinyl window",
-            "vinyl windows",
-            "vinyl frame",
-            "vinyl sash"
           ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
           "limitations": [
             "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Vinyl",
-                "Double-Pane Vinyl"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_wood",
-          "label": "Wood Windows",
-          "keywords": [
-            "wood window",
-            "wood windows",
-            "wood sash",
-            "window rot",
-            "rotted sill"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Wood",
-                "Double-Pane Wood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_aluminum",
-          "label": "Aluminum Windows",
-          "keywords": [
-            "aluminum window",
-            "aluminum windows",
-            "aluminum frame"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Aluminum",
-                "Double-Pane Aluminum"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_fiberglass",
-          "label": "Fiberglass Windows",
-          "keywords": [
-            "fiberglass window",
-            "fiberglass windows"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Fiberglass"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_clad",
-          "label": "Clad Wood Windows",
-          "keywords": [
-            "clad window",
-            "clad wood window",
-            "aluminum clad",
-            "vinyl clad"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Clad Wood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_storm",
-          "label": "Storm Windows",
-          "keywords": [
-            "storm window",
-            "storm windows"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [
-                "Storm Windows",
-                "Storm"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "win_other",
-          "label": "Other Windows",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Accessible"
-          ],
-          "requires": [
-            {
-              "specNodeId": "ext_windows",
-              "includes": [],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "unlisted": [
-                "Vinyl",
-                "Wood",
-                "Aluminum",
-                "Fiberglass",
-                "Clad Wood",
-                "Storm Windows",
-                "Double-Pane Vinyl",
-                "Double-Pane Wood",
-                "Double-Pane Aluminum",
-                "Storm"
-              ],
-              "attr": "spec"
-            }
           ]
         },
         {
@@ -11035,13 +10743,6 @@
           "name": "Windows",
           "nodeIds": [
             "ext_windows",
-            "win_vinyl",
-            "win_wood",
-            "win_aluminum",
-            "win_fiberglass",
-            "win_clad",
-            "win_storm",
-            "win_other",
             "win_glazing",
             "int_windows",
             "int_egress"
@@ -11052,12 +10753,6 @@
           "name": "Exterior Doors",
           "nodeIds": [
             "ext_doors",
-            "door_steel",
-            "door_fiberglass",
-            "door_wood",
-            "door_french",
-            "door_sliding",
-            "door_other",
             "ext_weatherstrip"
           ]
         },
@@ -11596,7 +11291,20 @@
             "tub surround",
             "tile wall bath",
             "grout wall",
-            "moisture wall bath"
+            "moisture wall bath",
+            "sheetrock",
+            "nail pops",
+            "drywall crack",
+            "tape joint",
+            "plaster wall",
+            "plaster crack",
+            "lath",
+            "wood paneling",
+            "wall panels",
+            "wood walls",
+            "tongue and groove",
+            "wall tile",
+            "tile surround"
           ],
           "kind": "spec",
           "origin": "core",
@@ -11616,174 +11324,9 @@
               ]
             }
           ],
-          "condition": false
-        },
-        {
-          "id": "wall_drywall",
-          "label": "Drywall",
-          "keywords": [
-            "drywall",
-            "sheetrock",
-            "nail pops",
-            "drywall crack",
-            "tape joint"
-          ],
-          "kind": "spec",
-          "origin": "core",
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [
-                "Drywall"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "wall_plaster",
-          "label": "Plaster",
-          "keywords": [
-            "plaster wall",
-            "plaster ceiling",
-            "plaster crack",
-            "lath"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [
-                "Plaster on Wood Lath",
-                "Plaster on Rock Lath",
-                "Plaster (Lath not visible)",
-                "Plaster"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "wall_paneling",
-          "label": "Paneling",
-          "keywords": [
-            "paneling",
-            "wood paneling",
-            "wall panels"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [
-                "Paneling"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "wall_wood",
-          "label": "Wood Walls",
-          "keywords": [
-            "wood walls",
-            "shiplap",
-            "tongue and groove",
-            "wood ceiling"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [
-                "Wood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "wall_tile",
-          "label": "Tile Walls",
-          "keywords": [
-            "wall tile",
-            "tile surround",
-            "shower surround",
-            "tub surround"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [
-                "Tile"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "wall_other",
-          "label": "Other Walls",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_walls",
-              "includes": [],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "unlisted": [
-                "Drywall",
-                "Plaster on Wood Lath",
-                "Plaster on Rock Lath",
-                "Plaster (Lath not visible)",
-                "Plaster",
-                "Paneling",
-                "Wood",
-                "Tile"
-              ],
-              "attr": "spec"
-            }
           ]
         },
         {
@@ -11817,7 +11360,28 @@
             "laundry ceiling",
             "ceiling crack",
             "sagging ceiling",
-            "water stain ceiling"
+            "water stain ceiling",
+            "drywall ceiling",
+            "ceiling nail pops",
+            "ceiling tape joint",
+            "plaster ceiling",
+            "plaster ceiling crack",
+            "sagging plaster ceiling",
+            "pressed metal ceiling",
+            "tin ceiling",
+            "pressed tin",
+            "popcorn ceiling",
+            "acoustic ceiling",
+            "cottage cheese ceiling",
+            "textured ceiling",
+            "wood ceiling",
+            "plank ceiling",
+            "tongue and groove ceiling",
+            "beadboard ceiling",
+            "drop ceiling",
+            "suspended ceiling",
+            "ceiling tiles",
+            "ceiling grid"
           ],
           "kind": "spec",
           "origin": "core",
@@ -11838,191 +11402,9 @@
               ]
             }
           ],
-          "condition": false
-        },
-        {
-          "id": "ceil_drywall",
-          "label": "Drywall Ceilings",
-          "keywords": [
-            "drywall ceiling",
-            "ceiling crack",
-            "ceiling nail pops",
-            "ceiling tape joint"
-          ],
-          "kind": "spec",
-          "origin": "core",
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Drywall"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_plaster",
-          "label": "Plaster Ceilings",
-          "keywords": [
-            "plaster ceiling",
-            "plaster ceiling crack",
-            "sagging plaster ceiling"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Plaster on Wood Lath",
-                "Plaster on Rock Lath",
-                "Plaster (Lath not visible)",
-                "Plaster"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_pressed_metal",
-          "label": "Pressed Metal Ceilings",
-          "keywords": [
-            "pressed metal ceiling",
-            "tin ceiling",
-            "pressed tin"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Pressed Metal (Tin)"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_acoustic",
-          "label": "Acoustic / Popcorn",
-          "keywords": [
-            "popcorn ceiling",
-            "acoustic ceiling",
-            "cottage cheese ceiling",
-            "textured ceiling"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Acoustic / Popcorn"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_wood",
-          "label": "Wood Ceilings",
-          "keywords": [
-            "wood ceiling",
-            "plank ceiling",
-            "tongue and groove ceiling",
-            "beadboard ceiling"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Wood / Plank"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_suspended",
-          "label": "Suspended Ceilings",
-          "keywords": [
-            "drop ceiling",
-            "suspended ceiling",
-            "ceiling tiles",
-            "ceiling grid"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Suspended / Drop"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ceil_other",
-          "label": "Other Ceilings",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_ceilings",
-              "includes": [
-                "Other"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
           ]
         },
         {
@@ -12053,7 +11435,30 @@
             "stone floor",
             "laundry floor",
             "laundry room floor",
-            "laundry flooring"
+            "laundry flooring",
+            "hardwood floor",
+            "hardwood flooring",
+            "wood floor",
+            "cupping",
+            "floor gaps",
+            "engineered hardwood",
+            "engineered wood floor",
+            "laminate floor",
+            "laminate flooring",
+            "swollen laminate",
+            "porcelain tile",
+            "cracked tile",
+            "grout",
+            "stained carpet",
+            "carpet seam",
+            "stained concrete",
+            "polished concrete",
+            "slate floor",
+            "travertine",
+            "marble floor",
+            "sheet vinyl",
+            "linoleum",
+            "vinyl sheet flooring"
           ],
           "kind": "spec",
           "origin": "core",
@@ -12075,281 +11480,9 @@
               ]
             }
           ],
-          "condition": false
-        },
-        {
-          "id": "flr_hardwood",
-          "label": "Hardwood",
-          "keywords": [
-            "hardwood floor",
-            "hardwood flooring",
-            "wood floor",
-            "cupping",
-            "floor gaps"
-          ],
-          "kind": "spec",
-          "origin": "core",
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Hardwood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_engineered",
-          "label": "Engineered Hardwood",
-          "keywords": [
-            "engineered hardwood",
-            "engineered wood floor"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Engineered Hardwood"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_lvp",
-          "label": "LVP / Vinyl Plank",
-          "keywords": [
-            "lvp",
-            "luxury vinyl plank",
-            "vinyl plank",
-            "lvp flooring"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "LVP / Vinyl Plank",
-                "LVP"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_laminate",
-          "label": "Laminate",
-          "keywords": [
-            "laminate floor",
-            "laminate flooring",
-            "swollen laminate"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Laminate"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_tile",
-          "label": "Ceramic / Porcelain Tile",
-          "keywords": [
-            "tile floor",
-            "ceramic tile",
-            "porcelain tile",
-            "cracked tile",
-            "grout"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Ceramic / Porcelain Tile",
-                "Tile"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_carpet",
-          "label": "Carpet",
-          "keywords": [
-            "carpet",
-            "carpet stain",
-            "stained carpet",
-            "carpet seam"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Carpet"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_concrete",
-          "label": "Concrete Floors",
-          "keywords": [
-            "concrete floor",
-            "stained concrete",
-            "polished concrete"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Concrete"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_stone",
-          "label": "Natural Stone Floors",
-          "keywords": [
-            "stone floor",
-            "slate floor",
-            "travertine",
-            "marble floor"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Natural Stone"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_sheet",
-          "label": "Sheet Vinyl",
-          "keywords": [
-            "sheet vinyl",
-            "linoleum",
-            "vinyl sheet flooring"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [
-                "Sheet Vinyl"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "flr_other",
-          "label": "Other Flooring",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Inspected"
-          ],
-          "requires": [
-            {
-              "specNodeId": "int_flooring",
-              "includes": [],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "unlisted": [
-                "Hardwood",
-                "Engineered Hardwood",
-                "LVP / Vinyl Plank",
-                "Laminate",
-                "Ceramic / Porcelain Tile",
-                "Carpet",
-                "Concrete",
-                "Natural Stone",
-                "Sheet Vinyl",
-                "LVP",
-                "Tile"
-              ],
-              "attr": "spec"
-            }
           ]
         },
         {
@@ -12435,7 +11568,19 @@
             "butcher block",
             "marble counter",
             "tile counter",
-            "solid surface"
+            "solid surface",
+            "granite countertop",
+            "granite counter",
+            "quartz countertop",
+            "quartz counter",
+            "laminate countertop",
+            "formica",
+            "wood countertop",
+            "marble countertop",
+            "tile countertop",
+            "corian",
+            "concrete countertop",
+            "concrete counter"
           ],
           "kind": "spec",
           "origin": "core",
@@ -12456,211 +11601,7 @@
               ]
             }
           ],
-          "condition": false
-        },
-        {
-          "id": "ctr_granite",
-          "label": "Granite",
-          "keywords": [
-            "granite countertop",
-            "granite counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Granite"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_quartz",
-          "label": "Quartz",
-          "keywords": [
-            "quartz countertop",
-            "quartz counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Quartz"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_laminate",
-          "label": "Laminate Countertops",
-          "keywords": [
-            "laminate countertop",
-            "formica",
-            "laminate counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Laminate"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_butcher",
-          "label": "Butcher Block",
-          "keywords": [
-            "butcher block",
-            "wood countertop"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Butcher Block"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_marble",
-          "label": "Marble",
-          "keywords": [
-            "marble countertop",
-            "marble counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Marble"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_tile",
-          "label": "Tile Countertops",
-          "keywords": [
-            "tile countertop",
-            "tile counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Tile"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_solid",
-          "label": "Solid Surface",
-          "keywords": [
-            "solid surface",
-            "corian"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Solid Surface"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_concrete",
-          "label": "Concrete Countertops",
-          "keywords": [
-            "concrete countertop",
-            "concrete counter"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [
-                "Concrete"
-              ],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "attr": "spec"
-            }
-          ]
-        },
-        {
-          "id": "ctr_other",
-          "label": "Other Countertops",
-          "keywords": [],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "kit_counter",
-              "includes": [],
-              "exact": true,
-              "whenUnanswered": "not_applicable",
-              "unlisted": [
-                "Granite",
-                "Quartz",
-                "Laminate",
-                "Butcher Block",
-                "Marble",
-                "Tile",
-                "Solid Surface",
-                "Concrete"
-              ],
-              "attr": "spec"
-            }
-          ]
+          "condition": true
         },
         {
           "id": "kit_backsplash",
@@ -12981,12 +11922,6 @@
           "name": "Walls",
           "nodeIds": [
             "int_walls",
-            "wall_drywall",
-            "wall_plaster",
-            "wall_paneling",
-            "wall_wood",
-            "wall_tile",
-            "wall_other",
             "int_era_lead_paint"
           ]
         },
@@ -12994,14 +11929,7 @@
           "id": "interior__ceilings",
           "name": "Ceilings",
           "nodeIds": [
-            "int_ceilings",
-            "ceil_drywall",
-            "ceil_plaster",
-            "ceil_pressed_metal",
-            "ceil_acoustic",
-            "ceil_wood",
-            "ceil_suspended",
-            "ceil_other"
+            "int_ceilings"
           ]
         },
         {
@@ -13009,16 +11937,6 @@
           "name": "Floors",
           "nodeIds": [
             "int_flooring",
-            "flr_hardwood",
-            "flr_engineered",
-            "flr_lvp",
-            "flr_laminate",
-            "flr_tile",
-            "flr_carpet",
-            "flr_concrete",
-            "flr_stone",
-            "flr_sheet",
-            "flr_other",
             "int_era_asbestos_tile"
           ]
         },
@@ -13041,15 +11959,6 @@
           "name": "Countertops & Cabinets",
           "nodeIds": [
             "kit_counter",
-            "ctr_granite",
-            "ctr_quartz",
-            "ctr_laminate",
-            "ctr_butcher",
-            "ctr_marble",
-            "ctr_tile",
-            "ctr_solid",
-            "ctr_concrete",
-            "ctr_other",
             "kit_backsplash",
             "kit_cabinets"
           ]

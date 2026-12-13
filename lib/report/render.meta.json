@@ -1,10 +1,10 @@
 {
   "generatedBy": "ledrix-app scripts/export-report-bundle.mjs",
-  "appCommit": "d5c6e176ceff425cadc8b143413f1e158057f4a9",
+  "appCommit": "0b667c373bce15c49e72a2b364708fcbb675b16c",
   "appSourcesDirty": false,
-  "sourcesSha256": "61ce0da0385fbc70074d4434512227b357efef131db459a8d343be6b8551511d",
+  "sourcesSha256": "cc5687247287518cc24885daa8192a859a014f63e78c35569d7900635d5c8bd2",
   "sourceFiles": 334,
-  "packVersion": "2026.12.12.1",
+  "packVersion": "2026.12.12.2",
   "frozenRecordSchema": 1,
   "esbuild": "0.24.2"
 }
