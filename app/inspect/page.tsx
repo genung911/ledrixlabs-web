@@ -3,6 +3,7 @@ import { Footer } from '@/components/marketing/Footer';
 import MarketingOrb from '@/components/MarketingOrb';
 import { Hero } from '@/components/marketing/Hero';
 import { HowItWorks } from '@/components/marketing/HowItWorks';
+import { BuiltForInspectors } from '@/components/marketing/BuiltForInspectors';
 import { BentoGrid } from '@/components/marketing/BentoGrid';
 import { LegacyVsLedrix } from '@/components/marketing/LegacyVsLedrix';
 import { SampleDeliverables } from '@/components/marketing/SampleDeliverables';
@@ -37,6 +38,7 @@ export default function InspectPage() {
       <main>
         <VisionManifesto />
         <HowItWorks />
+        <BuiltForInspectors />
         <BentoGrid />
         <LegacyVsLedrix />
         <SampleDeliverables />

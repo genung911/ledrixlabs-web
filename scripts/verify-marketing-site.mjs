@@ -60,9 +60,19 @@ function checks(S, exists = p => fs.existsSync(path.join(root, 'public', p))) {
   const legal = [S['app/privacy/page.tsx'], S['app/terms/page.tsx']];
   ok('10 Privacy and Terms carry the Ledrix Δ mark and readable body text (not the old LX logo, not #555 on near-black)',
     legal.every(l => l.includes('<LedrixDelta size={22} />') && !l.includes('/logo.png') && l.includes("fontSize: 14, color: '#B4BCC4', lineHeight: 1.8")));
+  // 11 (owner 2026-12-13, mockup QqU2RXn3jmBSycizqVJBri "Approve"): Built for how inspectors work sits right after How
+  // it works, five objections in order, and card 1 says Ledrix suggests a priority but never sets one.
+  const bf = S['components/marketing/BuiltForInspectors.tsx'] ?? '';
+  const quotes = [...bf.matchAll(/quote: '“([^”]+)”'/g)].map(m => m[1]);
+  ok('11 Built for how inspectors work: after How it works, five objections in order, priority never set by Ledrix',
+    /<HowItWorks \/>\n\s*<BuiltForInspectors \/>/.test(S['app/inspect/page.tsx'])
+    && quotes.join(' | ') === 'I don’t want AI inspecting for me. | I already know how to inspect. | I don’t want to take more pictures. | AI gets things wrong. | I don’t want to miss something.'
+    && bf.includes('Ledrix suggests a priority but never sets one'));
   return out;
 }
 const MUT = [
+  ['app/inspect/page.tsx', '        <BuiltForInspectors />\n', '', 'Built for how inspectors work drops off /inspect'],
+  ['components/marketing/BuiltForInspectors.tsx', 'Ledrix suggests a priority but never sets one', 'Ledrix sets the priority', 'card 1 says Ledrix sets the priority'],
   ['app/terms/page.tsx', "fontSize: 14, color: '#B4BCC4', lineHeight: 1.8", "fontSize: 14, color: '#555', lineHeight: 1.8", 'the Terms body goes back to dark grey'],
   ['app/privacy/page.tsx', '<LedrixDelta size={22} />', '<Image src="/logo.png" alt="Ledrix" width={80} height={40} />', 'Privacy shows the old LX logo again'],
   ['components/marketing/ForHomeowners.tsx', "const SAMPLE_PORTAL_ID = '3278d9ad528e73043203892cdfee2fb2';", "const SAMPLE_PORTAL_ID = 'eval-house-seed-v1';", 'the homeowners link drifts to another sample'],
