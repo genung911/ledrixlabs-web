@@ -694,6 +694,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                       <button type="button" className={`pv-1fold${isOpen ? ' open' : ''}`} aria-expanded={isOpen}
                         onClick={() => setOpenSec({ sys: sysId, name: isOpen ? null : sec.name })} aria-label={`${displayLabel(sec.name)}. ${left ? `${left} left` : 'Done'}. ${isOpen ? 'Fold it' : 'Open it'}`}>
                         <b>{displayLabel(sec.name)}</b><span className={left ? '' : 'done'}>{left ? `${left} left` : 'Done ✓'}</span><i aria-hidden="true">{isOpen ? '⌄' : '›'}</i>
+                        {/* ⋯ the component's menu (app 2026-12-13, mockup H8ak5wirSSrop8YvESSyQ5): limit the area, reorder, rename — on the phone. */}
+                        <em className="pv-1dots" role="button" tabIndex={0} aria-label={`${displayLabel(sec.name)} menu. Mobile only`}
+                          onClick={e => { e.stopPropagation(); say('On the phone, ⋯ limits the area, reorders the components, renames, adds another or removes.'); }}>⋯</em>
                       </button>
                     ) : sec.name ? <div className="pv-1cap">{displayLabel(sec.name)}</div> : null}
                     {isOpen ? <div className="pv-1card">
@@ -1229,6 +1232,7 @@ const CSS_TEXT = `
 .ldx-pv .pv-1fold{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0 10px;margin:0 0 8px;background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;color:var(--k-label);cursor:pointer;text-align:left}
 .ldx-pv .pv-1fold.open{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}.ldx-pv .pv-1fold b{flex:1;font-size:13px;font-weight:700}
 .ldx-pv .pv-1fold span{font-size:10.5px;color:var(--k-value)}.ldx-pv .pv-1fold span.done{color:var(--k-green)}.ldx-pv .pv-1fold i{font-style:normal;color:var(--k-dim);font-size:13px}
+.ldx-pv .pv-1dots{font-style:normal;color:var(--k-value);font-size:15px;padding:0 2px 0 6px;cursor:pointer}
 .ldx-pv .pv-1fold.open + .pv-1card{border-top-left-radius:0;border-top-right-radius:0;border-top:none}
 .ldx-pv .pv-1add{display:block;width:100%;min-height:40px;margin-top:2px;border:1px dashed #3a414a;border-radius:9px;background:none;color:#a7b0ba;font-size:12px;cursor:pointer}
 .ldx-pv .pv-1card{background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;overflow:hidden;margin-bottom:14px}
