@@ -728,7 +728,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                 );
               })}
               {/* "+ Add component" under the list (app 2026-12-13: "they should be called components not groups"). */}
-              {onePage ? <button type="button" className="pv-1add" onClick={() => say('On the phone, + Add component adds to this system.')}>+ Add component</button> : null}
+              {onePage ? (roomIds.has(sysId)
+                ? <button type="button" className="pv-1add" onClick={() => say('On the phone, + Add item adds an item to this room.')}>+ Add item</button>
+                : <button type="button" className="pv-1add" onClick={() => say('On the phone, + Add component adds to this system.')}>+ Add component</button>) : null}
             </div>
           );
         })() : photosOpen ? null : !active ? (

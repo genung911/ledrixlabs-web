@@ -3,7 +3,7 @@
  "files": {
   "src/components/inspect/CoverageGrid.tsx": "d8735ba2ba127a2a22881cde680065c02bef7d072fd83af12b1a50c31857fe14",
   "src/components/inspect/InspectTabBar.tsx": "14e2fbd2c28bb155b79cb709e9fede9909abede806e21981224e3fe08245f799",
-  "src/components/systems/ScopeWorkspace.tsx": "38a0c3b20138d749afd1265c1fe0dd796ef40ef19b48801960091136956dc898",
+  "src/components/systems/ScopeWorkspace.tsx": "7828915e42859911690cf18cd3046a2b83ddf461918308f39b3a59cb821e3b65",
   "src/components/systems/GuidedStep.tsx": "44c8bd24510cc4ad5cd895907f5e345cc95ec65a7a8731e42027493f09f846d2",
   "src/components/systems/ScopeRowList.tsx": "bcb1e7cffcde6c5f15413feb3611c99494b12119c4b3bc72f2dc690dbfdd2f27",
   "src/core/taxonomy/guidedRows.ts": "67e2f3ed9c5243325010b2f74756e58f56eb912f06cd65492f87ed044a0714dc"
