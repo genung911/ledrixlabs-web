@@ -3,9 +3,9 @@
  "files": {
   "src/components/inspect/CoverageGrid.tsx": "d8735ba2ba127a2a22881cde680065c02bef7d072fd83af12b1a50c31857fe14",
   "src/components/inspect/InspectTabBar.tsx": "14e2fbd2c28bb155b79cb709e9fede9909abede806e21981224e3fe08245f799",
-  "src/components/systems/ScopeWorkspace.tsx": "254eadc7533c14e1b7d36858810f410d25fa28fe72fb72164c32037fb0b012e1",
+  "src/components/systems/ScopeWorkspace.tsx": "9de3b6ee814457b61e07ac6c8398070db0df3457bdef03e8b9a90d36085c7a04",
   "src/components/systems/GuidedStep.tsx": "44c8bd24510cc4ad5cd895907f5e345cc95ec65a7a8731e42027493f09f846d2",
-  "src/components/systems/ScopeRowList.tsx": "e4f575e886957607444b9741b1a19902a6d1514555d28034e841841d375bdc6b",
+  "src/components/systems/ScopeRowList.tsx": "7157eb92b2b6981319ba0b92834befdd66bb9df84a5fcdfcf2ec1ae9a84ec969",
   "src/core/taxonomy/guidedRows.ts": "67e2f3ed9c5243325010b2f74756e58f56eb912f06cd65492f87ed044a0714dc"
  }
 }
