@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
 
-// Branded social-share card (1200×630) auto-wired by Next as og:image for the whole site.
-export const alt = 'Ledrix — The AI Backup for Home Inspectors';
+// Branded social-share card (1200×630) auto-wired by Next as og:image for the whole site. The logo only — no tagline
+// (owner 2026-12-12: "Logo only, no line"), since every link uses it, a client's invoice and report included.
+export const alt = 'Ledrix';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -28,12 +29,6 @@ export default function OpengraphImage() {
             <path d="M50 15.36 L90 84.64 L10 84.64 Z M47.40 28.86 L20.39 75.64 L74.41 75.64 Z" fill="#FFFFFF" fillRule="evenodd" mask="url(#g)" />
           </svg>
           <div style={{ fontSize: 124, fontWeight: 800, color: '#e7f0f2', letterSpacing: -4 }}>Ledrix</div>
-        </div>
-        <div style={{ fontSize: 46, fontWeight: 600, color: '#9fb2b7', marginTop: 34 }}>
-          The AI Backup for Home Inspectors
-        </div>
-        <div style={{ fontSize: 22, color: '#5f7378', marginTop: 30, letterSpacing: 8 }}>
-          POWERED BY LEDRIX INTELLIGENCE
         </div>
       </div>
     ),

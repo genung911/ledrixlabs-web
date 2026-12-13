@@ -46,7 +46,6 @@ export default function InspectPage() {
         <Pricing />
       </main>
       <Footer
-        tagline="— the AI backup for home inspectors."
         links={[
           { href: '/inspect#how', label: 'How it works' },
           { href: '/inspect#features', label: 'Why Ledrix' },
