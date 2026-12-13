@@ -10339,6 +10339,41 @@
           ]
         },
         {
+          "id": "space_bathroom__counters",
+          "label": "Counters & Cabinets",
+          "kind": "subsystem",
+          "trimmed": [],
+          "children": [
+            {
+              "id": "space_bathroom__link_kit_counter",
+              "label": "Countertops",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "kit_counter"
+              }
+            },
+            {
+              "id": "space_bathroom__link_kit_backsplash",
+              "label": "Backsplash",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "kit_backsplash"
+              }
+            },
+            {
+              "id": "space_bathroom__link_kit_cabinets",
+              "label": "Cabinets",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "kit_cabinets"
+              }
+            }
+          ]
+        },
+        {
           "id": "space_bathroom__vent_electrical",
           "label": "Ventilation & Electrical",
           "kind": "subsystem",
@@ -10389,5 +10424,5 @@
     }
   ],
   "trimmedSystems": [],
-  "revision": 1
+  "revision": 2
 }
