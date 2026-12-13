@@ -119,10 +119,11 @@ async function checks(src) {
     && /onClick=\{\(\) => \(g\.utility \? onOpenUtilities\(\) : sys && onOpenSystem\(sys\)\)\}/.test(gp)
     && /onOpenSystem=\{openSystemLimits\} onOpenUtilities=\{\(\) => setTab\('utilities'\)\}/.test(ws)
     && !/Limitation reasons/.test(ep);
+  // RE-ANCHORED 2026-12-12: Optional facts (ec99391) joined Utilities and Expected life as a tree page (`&& !optionalOn`).
   out['Utilities: one row at the top of the systems list opens one screen for Water, Gas and Power, with all their items'] =
     /const utilities = useMemo\(\(\) => utilityCount\(tree\), \[tree\]\);/.test(tr) && /<button onClick=\{onOpenUtilities\} aria-current=\{utilitiesOn/.test(tr)
     // 2026-11-12: Expected life sits beside Utilities; neither leaves a system highlighted.
-    && /const on = sel\.systemId === s\.id && !utilitiesOn && !expectedLifeOn;/.test(tr)
+    && /const on = sel\.systemId === s\.id && !utilitiesOn && !expectedLifeOn && !optionalOn;/.test(tr)
     && /utilitiesOn=\{ctab === 'utilities'\} onOpenUtilities=\{\(\) => \{ setMode\('edit'\); setCtab\('utilities'\); \}\}/.test(pg)
     && /if \(tab === 'utilities'\) return \(\s*<Shell[^\n]*>\s*<UtilitiesPanel tree=\{tree\}/.test(ws)
     && /const utils = G\.gates\.filter\(g => g\.utility\);/.test(gp) && /utils\.map\(g => <GateCard key=\{g\.id\} G=\{G\} gate=\{g\}/.test(gp);
@@ -174,7 +175,7 @@ const MUT = [
   ['the TPR switch leaves', rep('ws', 'policy={<EveryTypeOperates', 'x={<EveryTypeOperates')],
   ['what limits it automatically opens nothing', rep('gp', 'onClick={() => (g.utility ? onOpenUtilities() : sys && onOpenSystem(sys))}', 'onClick={() => {}}')],
   ['no Utilities row', rep('tree', '<button onClick={onOpenUtilities}', '<button onClick={() => {}}')],
-  ['a system stays highlighted on Utilities', rep('tree', 'const on = sel.systemId === s.id && !utilitiesOn && !expectedLifeOn;', 'const on = sel.systemId === s.id && !expectedLifeOn;')],
+  ['a system stays highlighted on Utilities', rep('tree', 'const on = sel.systemId === s.id && !utilitiesOn && !expectedLifeOn && !optionalOn;', 'const on = sel.systemId === s.id && !expectedLifeOn && !optionalOn;')],
   ['the page never opens Utilities', rep('page', "setMode('edit'); setCtab('utilities'); }}", "setMode('edit'); }}")],
   ['no Utilities screen', rep('ws', "if (tab === 'utilities') return (", "if (tab === 'nope2') return (")],
   ['a system shows other parts\' cards empty', rep('gp', 'mine.map(g => <GateCard key={g.id} G={G} gate={g} inPart={inPart}', 'mine.map(g => <GateCard key={g.id} G={G} gate={g} inPart={() => true}')],
