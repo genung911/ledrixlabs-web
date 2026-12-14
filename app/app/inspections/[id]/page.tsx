@@ -11,6 +11,7 @@ import { useParams } from 'next/navigation';
 import { useWorkspace } from '@/components/workspace/WorkspaceShell';
 import { ConflictsCard } from '@/components/workspace/ConflictsCard';
 import { CheckRequestsCard } from '@/components/workspace/CheckRequestsCard';
+import { UnitChangeCard } from '@/components/workspace/UnitChangeCard';
 import { draftOf, missingForConfirm } from '@/lib/findings/rules';
 import { FindingEditor, phoneHolderOf, useEditLock } from '@/components/workspace/FindingEditor';
 import dynamic from 'next/dynamic';
@@ -239,6 +240,7 @@ export default function InspectionPage() {
       )}
       {/* When two devices disagree (2026-11-03): only when something does; the job's team settles it. */}
       {/* Repairs the homeowner fixed and asked you to check (approval pack item 3): only when there are some. */}
+      <UnitChangeCard inspectionId={id} onSettled={load} />
       <CheckRequestsCard inspectionId={id} />
       <ConflictsCard inspectionId={id} lock={lock} canEdit={!!team && team.people.some(p => p.user_id === team.me)} onSettled={load} />
       <p className="-mt-3 mb-6 text-xs text-muted">Notes and the rest of the intake details are kept on the phone and aren’t shown here yet. Before you start, Scope and photos are. Findings are confirmed, adjusted or rejected here or in the Ledrix app.</p>

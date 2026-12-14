@@ -61,6 +61,8 @@ export type JobRead = {
   rows: Assemble.ServerJobRows;
   uid: string;
   conflicts: number | null;
+  /** #183: a multi-unit job's units booked / found / approved (unit_change); null for any other job. */
+  unitChange: { booked: number | null; found: number | null; approved: number | null } | null;
   lastVersion: number;
   reports: PhoneReport[];
   team: TeamPerson[];
@@ -112,12 +114,17 @@ export async function readJob(inspectionId: string, deps: Pick<SealCheckDeps, 's
     const prof = (await get(`inspector_profiles?id=eq.${encodeURIComponent(uid)}&select=full_name,company_name,license_number&limit=1`))?.[0] ?? {};
 
     // 2 · conflicts, versions, phone reports, team
-    const [conf, versions, reports, team] = await Promise.all([
+    const multiUnit = inspection.home_type === 'Multi-Unit';
+    const [conf, versions, reports, team, unitChange] = await Promise.all([
       get(`inspection_conflicts?inspection_id=eq.${q}&status=eq.open&report_relevance=in.(${BLOCKING_RELEVANCE.join(',')})&select=id`),
       get(`report_versions?inspection_id=eq.${q}&select=version&order=version.desc&limit=1`),
       rpc('job_phone_only', { p_inspection: inspectionId }),
       rpc('job_team', { p_inspection: inspectionId }),
+      // #183 (2026-12-14): a multi-unit job's units found vs booked and the office's answer — the 'unit_count' gate.
+      multiUnit ? rpc('unit_change', { p_inspection: inspectionId }) : Promise.resolve(null),
     ]);
+    // A multi-unit job whose count could not be read is not sealed on a guess (the phone holds the same way).
+    if (multiUnit && !unitChange) return refuse(502, 'unavailable', 'The units found on site could not be checked. Try again.');
     const rows: Assemble.ServerJobRows = {
       inspection, anomalies, technicalSpecs: specs, values: values as any, template: templates[0] ?? null, measurements, photos, documents,
       sealer: { id: uid, email: (user as any)?.email ?? null, full_name: prof.full_name ?? null, company_name: prof.company_name ?? null, license_number: prof.license_number ?? null },
@@ -125,6 +132,7 @@ export async function readJob(inspectionId: string, deps: Pick<SealCheckDeps, 's
     return {
       ok: true, rows, uid,
       conflicts: conf ? conf.length : null,
+      unitChange: unitChange ? { booked: (unitChange as any).booked ?? null, found: (unitChange as any).found ?? null, approved: (unitChange as any).approved ?? null } : null,
       lastVersion: Number(versions?.[0]?.version ?? 0),
       reports: Array.isArray(reports) ? (reports as PhoneReport[]) : [],
       team: Array.isArray((team as any)?.people) ? (team as any).people : [],
@@ -147,7 +155,7 @@ export async function loadSealCheck(inspectionId: string, deps: SealCheckDeps): 
     const A = await (deps.loadAssemble ?? (async () => (await import('../report/assemble.mjs')) as any))();
     let rec: Awaited<ReturnType<Assemble.Assembler['assembleServerRecord']>> | null = null;
     try {
-      rec = await serial(() => A.createAssembler().assembleServerRecord({ rows, timeZone: deps.timeZone ?? null, gates: { isFinalized, openConflicts: conflicts } }));
+      rec = await serial(() => A.createAssembler().assembleServerRecord({ rows, timeZone: deps.timeZone ?? null, gates: { isFinalized, openConflicts: conflicts, unitChange: job.unitChange } }));
     } catch { rec = null; }
 
     // 4 · the preview (not sealed)

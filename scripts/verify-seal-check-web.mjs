@@ -147,7 +147,13 @@ function suiteStatic() {
   const panel = read('components/workspace/SealPanel.tsx');
   const page = read('app/app/inspections/[id]/page.tsx');
   ok('§3 the route takes the user\'s bearer token and holds no service key', /Bearer\\s\+\(\\S\+\)/.test(route) && !/SERVICE_ROLE|service_role/i.test(route + lib));
-  ok('§3 the check writes nothing (no insert/update/upsert/delete, no write RPC)', !/\.(insert|update|upsert|delete)\(|method: '(PATCH|DELETE|PUT)'/.test(lib) && [...lib.matchAll(/rpc\('(\w+)'/g)].every(m => ['job_phone_only', 'job_team'].includes(m[1])));
+  ok('§3 the check writes nothing (no insert/update/upsert/delete, no write RPC)', !/\.(insert|update|upsert|delete)\(|method: '(PATCH|DELETE|PUT)'/.test(lib) && [...lib.matchAll(/rpc\('(\w+)'/g)].every(m => ['job_phone_only', 'job_team', 'unit_change'].includes(m[1])));   // + unit_change, read-only (#183, 2026-12-14)
+  // #183 (owner 2026-12-14, A4 board 17): a multi-unit job's units found ≠ booked holds the seal until the office approves.
+  ok('§3 multi-unit: the check asks the server\'s unit_change, refuses when it cannot be read, and passes it to the gates (check and seal)',
+    lib.includes("multiUnit ? rpc('unit_change', { p_inspection: inspectionId }) : Promise.resolve(null),")
+    && lib.includes("if (multiUnit && !unitChange) return refuse(502, 'unavailable', 'The units found on site could not be checked. Try again.');")
+    && lib.includes('gates: { isFinalized, openConflicts: conflicts, unitChange: job.unitChange }')
+    && read('lib/seal/seal.ts').includes('gates: { isFinalized, openConflicts: job.conflicts, unitChange: job.unitChange },'));
   ok('§3 the preview frame runs no script (sandbox="")', /<iframe[^>]*sandbox=""/.test(panel) && !/allow-scripts/.test(panel));
   const seal = read('lib/seal/seal.ts'); const sroute = read('app/api/inspections/[id]/seal/route.ts');
   ok('§3 the panel seals only through the route, after the attestation is ticked (never pre-ticked)', /disabled=\{!confirm\.attest \|\| confirm\.busy\}/.test(panel) && /attest: false/.test(panel) && !/record_report_version|report_seals|\.rpc\(/.test(panel));
@@ -267,7 +273,7 @@ const MUT = [
   { f: 'lib/seal/decide.ts', why: 'a soft gate locks', from: '      if (g.hard) { const items', to: '      if (true) { const items', suite: suiteDecide, expect: /^§1 nothing hard/ },
   { f: 'lib/seal/decide.ts', why: 'the items are dropped (owner 2026-11-04)', from: "...(items ? { items } : {}) });", to: "});", suite: suiteDecide, expect: /^§1 a gate's items reach/ },
   { f: 'lib/seal/decide.ts', why: 'an item loses the Scope item it opens', from: "...(typeof nodeId === 'string' && nodeId ? { nodeId } : {})", to: "", suite: suiteDecide, expect: /^§1 a gate's items reach/ },
-  { f: 'lib/seal/check.ts', why: 'conflicts not passed to the gates', from: 'gates: { isFinalized, openConflicts: conflicts }', to: 'gates: { isFinalized, openConflicts: 0 }', suite: suiteCheck, expect: /^§2 (two blocking|conflicts that could not)/ },
+  { f: 'lib/seal/check.ts', why: 'conflicts not passed to the gates', from: 'gates: { isFinalized, openConflicts: conflicts, unitChange: job.unitChange }', to: 'gates: { isFinalized, openConflicts: 0, unitChange: job.unitChange }', suite: suiteCheck, expect: /^§2 (two blocking|conflicts that could not)/ },
   { f: 'lib/seal/check.ts', why: 'a failed read of the documents is taken as none', from: '|| !photos || !documents) return', to: '|| !photos) return', suite: suiteCheck, expect: /^§2 #104/ },
   { f: 'lib/seal/check.ts', why: 'a sealed job not treated as a re-seal', from: 'const isFinalized = lastVersion > 0;', to: 'const isFinalized = false;', suite: suiteCheck, expect: /^§2 a job sealed before/ },
 ];

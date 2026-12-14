@@ -82,7 +82,7 @@ export async function sealFromWebsite(inspectionId: string, req: SealRequest, de
   try {
     rec = await serial(() => A.createAssembler().assembleServerRecord({
       rows: job.rows, timeZone: deps.timeZone ?? null, readPhoto,
-      gates: { isFinalized, openConflicts: job.conflicts },
+      gates: { isFinalized, openConflicts: job.conflicts, unitChange: job.unitChange },
       publish: { inspectorId: job.uid, photoUrl: (u: string) => { const p = findingPath(u); return p ? pubUrl(p) : undefined; } },
     }));
   } catch { return refuse(502, 'unavailable', 'The report record could not be assembled. Nothing was sealed — try again.'); }

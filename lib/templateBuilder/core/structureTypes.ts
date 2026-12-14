@@ -138,6 +138,15 @@ export type SnapshotBuilding = {
   id: string; name: string; kind: string; icon: string; createdAt: string;
   typeId: string | null;    // the snapshot building type it was added from; null = a custom name or an older add
   systems: string[];        // the building's own system list (its copy — never re-derived from the type)
+  /** A multi-unit job's state for this structure (templates/multiUnit.ts, whose MuState is this type): removed, no
+   *  access, setup answers. Absent on every other building. Written out here so this file stays self-contained (the
+   *  website keeps a byte-identical copy without multiUnit.ts). */
+  mu?: {
+    removed?: true;
+    noAccess?: { reason: string; at: string };
+    parts?: Record<string, string>;
+    covers?: string;
+  };
 };
 
 export type StructureTypeIssue ={ code: string; severity: 'error' | 'warning'; message: string; structureTypeId?: string };

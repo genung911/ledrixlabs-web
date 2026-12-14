@@ -41,7 +41,7 @@ type Person = { mode: 'pick' | 'new'; id: string; name: string; email: string; p
 const NO_PERSON: Person = { mode: 'pick', id: '', name: '', email: '', phone: '' };
 
 // WHAT THE TEMPLATE OFFERS AT INTAKE (owner 2026-11-14, mockup B6BhhbaEivmUiE9GtETeqi): the app's intakeOffer.ts, copied.
-import { HOME_TYPE_LABEL, MAX_UNIT_BUILDINGS, PROPERTY_FEATURES, buildingsNamed, intakeAddOns, intakeExtras, intakeHomeTypesAcross, intakeLayouts, templateForHomeType, unitBuildingNames, type UnitLayout } from '@/lib/templateBuilder/core/intakeOffer';
+import { HOME_TYPE_LABEL, PROPERTY_FEATURES, buildingsNamed, intakeAddOns, intakeExtras, intakeHomeTypesAcross, intakeLayouts, templateForHomeType } from '@/lib/templateBuilder/core/intakeOffer';
 
 export default function NewInspectionPage() {
   const { access } = useWorkspace();
@@ -76,7 +76,6 @@ export default function NewInspectionPage() {
     if (g('client') || g('email')) setClient({ mode: 'new', id: '', name: g('client'), email: g('email'), phone: '' });
   }, []);
   const [templateId, setTemplateId] = useState('');
-  const [unitLayout, setUnitLayout] = useState<UnitLayout>('one');
   const [booked, setBooked] = useState<string[]>([]);            // the template's add-on services booked
   const [leadId, setLeadId] = useState<string>(access.userId);
   const [client, setClient] = useState<Person>(NO_PERSON);
@@ -143,7 +142,6 @@ export default function NewInspectionPage() {
   const templateChoices = [...templates.map(t => ({ id: t.id, name: t.name })), ...BASELINES];
   const offerTpl = templates.find(t => t.id === templateId)?.tree ?? null;
   const layouts = intakeLayouts(offerTpl);
-  const layout: UnitLayout = layouts.includes(unitLayout) ? unitLayout : layouts[0];
   const offeredAddOns = intakeAddOns(offerTpl);
   const base = services.find(s => s.id === baseService) ?? null;
   const addonList = services.filter(s => addons.has(s.id));
@@ -164,7 +162,7 @@ export default function NewInspectionPage() {
     const record = {
       address: f.address.trim(), city: f.city.trim(), state: f.state.trim(), zip: f.zip.trim(), sqft: f.sqft.trim(), yearBuilt: f.yearBuilt.trim(),
       bedrooms: f.bedrooms.trim(), bathrooms: f.bathrooms.trim(), homeType: f.homeType, unitCount: f.homeType === 'Multi-Unit' ? f.unitCount.trim() : '',
-      buildingCount: f.homeType === 'Multi-Unit' && layout === 'many' ? f.buildingCount.trim() : '',
+      buildingCount: f.homeType === 'Multi-Unit' && layouts.includes('many') && (parseInt(f.buildingCount, 10) || 1) > 1 ? f.buildingCount.trim() : '',
       waterSource: f.waterSource, sewerType: f.sewerType, gasSupply: f.gasSupply,
       deltas: f.deltasNone ? 'None' : f.deltas.join(', '), inspectionType: f.inspectionType, date: f.date, scheduledTime: timeWords(f.time),
       clientName: c.name, clientEmail: c.email, clientPhone: c.phone, agentName: a.name, agentEmail: a.email, agentPhone: a.phone,
@@ -289,20 +287,17 @@ export default function NewInspectionPage() {
               </div>
               <div><span className={LABEL}>Home type *</span>
                 <div className="flex flex-wrap gap-1.5">{intakeHomeTypesAcross([offerTpl, ...templates.map(t => t.tree)]).map(h => <button key={h} type="button" className={CHIP(f.homeType === h)} onClick={() => pickHome(h)}>{HOME_TYPE_LABEL[h]}</button>)}</div></div>
-              {f.homeType === 'Multi-Unit' && (() => {
-                const made = unitBuildingNames({ homeType: 'Multi-Unit', unitCount: f.unitCount, buildingCount: layout === 'many' ? f.buildingCount : '1' });
-                return (
-                  <div className="space-y-2">
-                    {layouts.length > 1 && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Layout">{layouts.map(l => (
-                      <button key={l} type="button" role="radio" aria-checked={layout === l} className={CHIP(layout === l)} onClick={() => setUnitLayout(l)}>{l === 'one' ? 'One building' : 'Several buildings'}</button>))}</div>}
-                    <div className="flex flex-wrap gap-3">
-                      {layout === 'many' && <div className="max-w-[160px]"><label className={LABEL} htmlFor="ni-bldgs">Buildings</label><input id="ni-bldgs" className={FIELD} inputMode="numeric" value={f.buildingCount} onChange={e => set('buildingCount', e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} /></div>}
-                      <div className="max-w-[160px]"><label className={LABEL} htmlFor="ni-units">{layout === 'many' ? 'Units in each' : 'Units'}</label><input id="ni-units" className={FIELD} inputMode="numeric" value={f.unitCount} onChange={e => set('unitCount', e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} /></div>
-                    </div>
-                    <p className="text-xs text-muted">Starts with {made.length + 1} {made.length ? 'buildings' : 'building'}: the main one{made.length ? `, ${made.slice(0, 3).join(', ')}${made.length > 3 ? '…' : ''}` : ''} (at most {MAX_UNIT_BUILDINGS}). Rename or remove any on site.</p>
+              {f.homeType === 'Multi-Unit' && (
+                // WHAT THE CLIENT BOOKED (owner 2026-12-14, A4 board 5 — the phone's Add inspection, the same two fields): the
+                // units (the price) and, if the caller knows, the buildings. The inspector sets up the buildings on site.
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-3">
+                    <div className="max-w-[160px]"><label className={LABEL} htmlFor="ni-units">Units booked</label><input id="ni-units" className={FIELD} inputMode="numeric" value={f.unitCount} onChange={e => set('unitCount', e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} /></div>
+                    {layouts.includes('many') && <div className="max-w-[200px]"><label className={LABEL} htmlFor="ni-bldgs">Buildings, if known</label><input id="ni-bldgs" className={FIELD} inputMode="numeric" placeholder="Not sure" value={f.buildingCount} onChange={e => set('buildingCount', e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} /></div>}
                   </div>
-                );
-              })()}
+                  <p className="text-xs text-muted">The price uses the units booked. That’s all the office needs: the inspector sets up the buildings on site, and can change anything entered here.</p>
+                </div>
+              )}
               {offeredAddOns.length > 0 && (
                 <div><span className={LABEL}>Add-on services</span>
                   <div className="flex flex-wrap gap-1.5">{offeredAddOns.map(a => { const on = booked.includes(a); return (

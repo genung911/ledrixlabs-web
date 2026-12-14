@@ -9,7 +9,7 @@ export type ServerJobRows = {
   sealer: { id: string; email?: string | null; full_name?: string | null; company_name?: string | null; license_number?: string | null };
 };
 /** 10c: decide the release gates on the same assembly (the phone's releaseGates; phone-only probes left out). */
-export type GateOptions = { isFinalized: boolean; openConflicts: number | null; significantSeverities?: string[] };
+export type GateOptions = { isFinalized: boolean; openConflicts: number | null; significantSeverities?: string[]; unitChange?: { booked: number | null; found: number | null; approved: number | null } | null };
 export type ReleaseGate = { key: string; hard: boolean; title: string; detail?: string; fix?: { label: string; route: { pathname: string; params?: Record<string, string> } } };
 export type AssembleArgs = { rows: ServerJobRows; timeZone: string | null; companyLogo?: string | null; systemsOverview?: string; readPhoto?: (uri: string) => Promise<string | null>; gates?: GateOptions;
   /** 10d: also compose what a seal writes (the seal payload, the Home App record); photo URLs the caller's. */

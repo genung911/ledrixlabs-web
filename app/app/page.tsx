@@ -7,6 +7,7 @@ import { useWorkspace } from '@/components/workspace/WorkspaceShell';
 import { NewInspectionButton } from '@/components/office/NewInspectionButton';
 import { Card, Empty, ErrorBox, Group, Loading, Page, PageHeader, Row, SyncLine, formatDate, formatWhen, titleCase, useReloadOnFocus } from '@/components/workspace/ui';
 import { loadFindingCounts, loadInspections, loadOrders, loadReports } from '@/lib/workspace/data';
+import { loadWaitingUnitChanges, type WaitingUnitChange } from '@/lib/units/unitChange';
 import { addDays, buildDashboard, latestUpdate, localDate, type Dashboard, type OrderRow } from '@/lib/workspace/model';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; d: Dashboard; lastSync: string | null };
@@ -14,6 +15,8 @@ type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 
 export default function DashboardPage() {
   const { access, companyName } = useWorkspace();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  // #183 (2026-12-14): multi-unit jobs waiting for "Approve unit changes" (empty without the permission).
+  const [unitWaits, setUnitWaits] = useState<Array<WaitingUnitChange & { address: string | null }>>([]);
   const findingsVisible = access.role !== 'office';     // anomalies RLS is can_write_inspection
 
   const load = useCallback(async () => {
@@ -22,6 +25,7 @@ export default function DashboardPage() {
       const today = localDate(new Date());
       const [inspections, orders] = await Promise.all([loadInspections(), loadOrders(today, addDays(today, 14))]);
       const ids = inspections.map(i => i.id);
+      loadWaitingUnitChanges().then(w => setUnitWaits(w.map(u => ({ ...u, address: inspections.find(i => i.id === u.inspectionId)?.address ?? null }))), () => setUnitWaits([]));
       const [findings, reports] = await Promise.all([findingsVisible ? loadFindingCounts(ids) : Promise.resolve({}), loadReports(ids)]);
       setState({ kind: 'ready', d: buildDashboard({ inspections, findings, orders, reports, today }), lastSync: latestUpdate(inspections) });
     } catch (e) {
@@ -69,6 +73,14 @@ export default function DashboardPage() {
             </Group>
           </div>
           <div className="flex flex-col gap-6">
+            {unitWaits.length ? (
+              <Group heading={`Units to approve · ${unitWaits.length}`} footnote="Multi-unit jobs where the units found on site differ from the units booked. The report waits for your answer.">
+                {unitWaits.map(u => (
+                  <Row key={u.inspectionId} href={`/app/inspections/${encodeURIComponent(u.inspectionId)}`} label={u.address || 'Multi-unit job'}
+                    sub={`${u.found} found · ${u.booked ?? '—'} booked`} valueTone="need" value="•" />
+                ))}
+              </Group>
+            ) : null}
             <Group heading={`Needs attention · ${state.d.attention.length}`}
               footnote={!findingsVisible ? 'Proposed findings aren’t visible to the Office role, so review items don’t appear here.' : null}>
               {state.d.attention.length ? state.d.attention.map(a => (

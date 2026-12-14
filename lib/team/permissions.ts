@@ -16,7 +16,7 @@ import { workspace } from '@/lib/workspace/client';
 
 export type Capability =
   | 'add_inspections' | 'see_all_inspections' | 'assign_work' | 'edit_findings'
-  | 'crm' | 'invoices' | 'team' | 'company_settings' | 'approve_locations';
+  | 'crm' | 'invoices' | 'team' | 'company_settings' | 'approve_locations' | 'approve_booking_changes';
 
 export type MemberPermission = { capability: Capability; preset: boolean; allowed: boolean; changed: boolean };
 export type MemberPermissions = { role: string | null; can_change: boolean; permissions: MemberPermission[] };
@@ -32,6 +32,7 @@ export const PERMISSION_LABEL: Record<Capability, string> = {
   team: 'Team — invite, change people',
   company_settings: 'Company settings',
   approve_locations: 'Approve locations',
+  approve_booking_changes: 'Approve unit changes',   // #183 (2026-12-14): a multi-unit job's units found ≠ booked
 };
 
 export class PermissionError extends Error {
