@@ -51,7 +51,7 @@ import { displayLabel } from './systemLabel';
 import { shotsFor } from '@/lib/scope/core/taxonomy/systemShots';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
-import { sharedIndex, sharedLine } from '@/lib/scope/core/taxonomy/sharedItems';
+import { sharedIndex, sharedLine, answeredOnlyInRooms, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
@@ -918,7 +918,16 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           </div>
         ) : null}
         {ax.condition ? <div className="pv-sec">{conditionRow(n)}</div> : null}
-        {gridAttrs.map((a, i) => (
+        {/* IN EACH ROOM (app ScopeRowList inEachRoom, 2026-12-15): an item each room answers for itself shows, on its own page,
+            every room's answer instead of a grid of the item's old shared value. A template has no answers: each room is Choose. */}
+        {answeredOnlyInRooms(shared, n.id) && !roomLinkOn(shared, sysId, n.id) ? (
+          <div className={`pv-sec${ax.condition ? ' div' : ''}`}>
+            <div className="pv-cap">IN EACH ROOM</div>
+            {roomsOfItem(shared, n.id).map(r => (
+              <div key={r.linkId} className="pv-roomrow"><span>{r.room}</span><b>Choose</b></div>
+            ))}
+          </div>
+        ) : gridAttrs.map((a, i) => (
           <div key={a.id} className={`pv-sec${ax.condition || i > 0 ? ' div' : ''}`}>
             {optionGrid(n, pickKey(n.id, a.id), named ? a.label.toUpperCase() : 'MATERIAL / TYPE', previewOffered(n, a.id, a.values, picks), !!a.multi, named ? `Add ${a.label.toLowerCase()}` : 'Add a material')}
           </div>
@@ -1249,6 +1258,9 @@ const CSS_TEXT = `
 .ldx-pv .pv-typerow{display:flex;align-items:center;gap:6px;width:100%;background:var(--k-group);border:1px solid var(--k-edge);border-radius:10px;padding:9px 10px;margin:8px 0 4px}
 .ldx-pv .pv-typerow b{display:block;color:#f2f2f7;font-size:12.5px;font-weight:400}.ldx-pv .pv-typerow small{display:block;color:#8e8e93;font-size:10px;margin-top:2px}
 .ldx-pv .pv-shared{color:#6aa8ff;font-size:10.5px;margin:2px 0 4px 0}
+.ldx-pv .pv-roomrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #1f262d;font-size:12px;color:#e6ebf0}
+.ldx-pv .pv-roomrow:first-of-type{border-top:0}
+.ldx-pv .pv-roomrow b{color:#ff9f0a;font-weight:700}
 .ldx-pv .pv-typerow em{font-style:normal;color:#8e8e93;font-size:11.5px;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ldx-pv .pv-typerow em.need{color:#ff9f0a;font-weight:600}
 .ldx-pv .pv-cell .pv-gneed{color:#f5c46a;font-size:9.5px;font-weight:600;margin-top:-3px}.ldx-pv .pv-cell .pv-ghave{color:#8e8e93;font-size:9.5px;font-weight:400;margin-top:-3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* TYPE LIST (app w16b, ScopeRowList conditionList + typeHead). */

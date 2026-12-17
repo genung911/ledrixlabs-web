@@ -36,6 +36,12 @@ export type Shot = {
   label: string;
   /** Where to find it / how to frame it, in plain words. */
   hint: string;
+  /** HOW MANY (owner 2026-12-14, floor-plan pins): this wide shot is also read for how many of this thing it shows — the
+   *  noun, singular ("water heater"). Only the item's own wide shot counts; a room shot never does. */
+  counts?: string;
+  /** A ROOM'S WIDE VIEW (owner 2026-12-14): also read for the equipment standing IN the room (ROOM_EQUIPMENT) — never
+   *  what is seen through a doorway. It places a pin; it never counts. */
+  roomView?: true;
   /** Also read the printed label as a DATA PLATE (DataPlateService.ingestDataPlate — make, model, serial, year). */
   plate?: string;
   /** The shot shows an instrument's display: the reading slot (measurementPoints.json) it may propose. */
@@ -70,26 +76,29 @@ export type Shot = {
 /** Systems by template base id. A system with no entry has no Photos tile. */
 export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
   heating: [
-    { id: 'furnace_wide', label: 'Furnace wide', hint: 'The whole unit, with the pipes leaving it and the ductwork attached.', answers: ['hvac_heating|fuel_source', 'hvac_flue|spec', 'hvac_combustion_air|spec', 'hvac_ducts|type', 'hvac_ducts|insulation', 'hvac_distribution|spec', 'hvac_furnace_pvc_vent|spec', 'hvac_furnace_draft_hood|spec', 'hvac_heating|location'] },
+    { id: 'furnace_wide', counts: 'furnace', label: 'Furnace wide', hint: 'The whole unit, with the pipes leaving it and the ductwork attached.', answers: ['hvac_heating|fuel_source', 'hvac_flue|spec', 'hvac_combustion_air|spec', 'hvac_ducts|type', 'hvac_ducts|insulation', 'hvac_distribution|spec', 'hvac_furnace_pvc_vent|spec', 'hvac_furnace_draft_hood|spec', 'hvac_heating|location'] },
     // THE INSPECTOR'S SEQUENCE (owner 2026-11-15: "Furnace, wide shot, inside doors, burner, ID tag, filter, temp") — the
     // Shoot strip follows this order. Inside and burner document the items the reader can notice problems on.
     { id: 'inside', label: 'Inside, doors off', hint: 'Both doors off: the cabinet, blower, wiring, and any staining, rust or water.', documents: ['hvac_cabinet', 'hvac_evap_blower', 'hvac_heat_exchanger', 'hvac_furnace_condensate'] },
     { id: 'burner', label: 'Burner / flame', hint: 'The burners while firing: flame color and shape, and the area around them.', documents: ['hvac_burner', 'hvac_heat_exchanger'], gas: true, answers: ['hvac_burner|spec'] },
     { id: 'plate', label: 'Data plate', hint: 'The rating label, close enough to read every line.', plate: 'Furnace / heating unit', answers: ['hvac_heating_age|system_age', 'hvac_furnace_eff|efficiency', 'hvac_dataplate|spec'], documents: ['hvac_heating'] },
-    { id: 'filter', label: 'Filter edge', hint: 'Slide the filter out: the printed rim (size, MERV) and where it goes.', smallPrint: true, answers: ['hvac_filter|type', 'hvac_filter|size', 'hvac_filter|location'] },
+    { id: 'filter', label: 'Filter edge', hint: 'Slide the filter out: the printed rim (size, MERV) and where it goes.', smallPrint: true, answers: ['hvac_filter|type', 'hvac_filter|size', 'hvac_filter|location', 'hvac_filter_location|location'] },
+    // FILTER LOCATION IS ITS OWN ITEM (owner 2026-12-16: "location for an hvac filter can be in the wrong location"): a job
+    // started on today's template asks `hvac_filter_location|location`; one started before keeps `hvac_filter|location`.
+    // The plan asks only the keys the job's own checklist has, so each job asks one of the two.
     { id: 'temp', label: 'Temp reading', hint: 'The thermometer\'s display at a supply register, with the heat running.', reading: { system: 'heating', point: 'supply_register' }, documents: ['hvac_temp_rise'] },
     { id: 'condensate', label: 'Condensate drain', hint: 'Where the condensate line leaves the coil or furnace: the pipe, a pump if there is one, and where it runs.', answers: ['hvac_condensate|spec', 'hvac_furnace_condensate|spec'] },
     { id: 'thermostat', label: 'Thermostat', hint: 'The thermostat on the wall, face on.', answers: ['hvac_thermostat|spec'] },
   ],
   cooling: [
-    { id: 'condenser_wide', label: 'Outdoor unit', hint: 'The whole condenser or heat pump, with its disconnect if it is in view.', answers: ['hvac_cooling|spec'] },
+    { id: 'condenser_wide', counts: 'outdoor AC or heat pump unit', label: 'Outdoor unit', hint: 'The whole condenser or heat pump, with its disconnect if it is in view.', answers: ['hvac_cooling|spec'] },
     { id: 'plate', label: 'Data plate', hint: 'The outdoor unit\'s rating label, close enough to read.', plate: 'AC condenser / heat pump', answers: ['hvac_cooling_age|age', 'hvac_condenser|refrigerant', 'hvac_condenser|size', 'hvac_condenser|max_breaker'], documents: ['hvac_cooling'] },
     { id: 'disconnect', label: 'Disconnect, cover open', hint: 'The disconnect at the outdoor unit with its cover open: the switch, any fuses or breaker, and its label.', answers: ['hvac_disconnect|spec', 'hvac_disconnect|type'] },
     { id: 'return_air', label: 'Return air reading', hint: 'The thermometer\'s display at the return grille — or the thermostat\'s indoor temperature — with the system running in cooling.', reading: { system: 'cooling', point: 'return_air', accepts: 'a thermometer at the return grille, or the thermostat\'s indoor temperature display' }, documents: ['hvac_cooling'] },
     { id: 'supply_air', label: 'Supply register reading', hint: 'The thermometer\'s display at a supply register, with the system running in cooling.', reading: { system: 'cooling', point: 'supply_register' }, documents: ['hvac_cooling'] },
   ],
   water_heater: [
-    { id: 'wh_wide', label: 'Water heater wide', hint: 'Top to floor, with what surrounds it: pan, expansion tank, straps.', answers: ['plumb_wh_type|type', 'plumb_wh_type|enclosure', 'plumb_wh_type|location', 'plumb_wh_tpr|spec', 'plumb_wh_expansion|spec', 'plumb_wh_seismic|spec', 'plumb_wh_gas_shutoff|spec', 'plumb_wh_isolation|spec', 'plumb_gas_connectors|spec'] },
+    { id: 'wh_wide', counts: 'water heater', label: 'Water heater wide', hint: 'Top to floor, with what surrounds it: pan, expansion tank, straps.', answers: ['plumb_wh_type|type', 'plumb_wh_type|enclosure', 'plumb_wh_type|location', 'plumb_wh_tpr|spec', 'plumb_wh_expansion|spec', 'plumb_wh_seismic|spec', 'plumb_wh_gas_shutoff|spec', 'plumb_wh_isolation|spec', 'plumb_gas_connectors|spec'] },
     { id: 'plate', label: 'Data plate', hint: 'The rating label: fuel, gallons, BTU and the date.', plate: 'Water heater', answers: ['plumb_wh_type|capacity', 'plumb_wh_type_age|age_est'], documents: ['plumb_wh_type'] },
     // 2026-11-16: the top shot shows the water connections too (Water Lines & Fittings).
     { id: 'vent_top', label: 'Vent and connections at the top', hint: 'Close on the top: the vent where it leaves the unit (the stamp on the pipe if there is one) and the water lines.', answers: ['plumb_wh_flue|spec', 'plumb_wh_flue|material', 'plumb_wh_water_lines|connector'] },
@@ -134,7 +143,7 @@ export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
     { id: 'fan_duct', label: 'Bath fan duct', hint: 'A bath or kitchen fan duct, and where it ends: the roof, the soffit, or loose in the attic.', documents: ['primary_bathroom_exhaust_fan', 'attic_exhaust'] },
   ],
   interior: [
-    { id: 'room_view', label: 'Room view', hint: 'Wide, from a doorway: the floor, walls, ceiling and windows.', repeat: { base: 'Room', next: 'Next room' }, answers: ['int_flooring|spec', 'int_walls|spec', 'ext_windows|spec', 'int_ceilings|spec'], documents: ['int_flooring'] },
+    { id: 'room_view', roomView: true, label: 'Room view', hint: 'Wide, from a doorway: the floor, walls, ceiling and windows.', repeat: { base: 'Room', next: 'Next room' }, answers: ['int_flooring|spec', 'int_walls|spec', 'ext_windows|spec', 'int_ceilings|spec'], documents: ['int_flooring'] },
     { id: 'stairs', label: 'Stairs & railings', hint: 'The stair from the bottom: treads, the handrail, and the guard or balusters.', documents: ['int_stairs'], answers: ['int_stairs|spec', 'int_handrails|spec'] },
   ],
   // 2026-11-23 (ap3, owner "Approve the split"): Windows & Doors is its own tile — the window close-up moved here from Interior.
@@ -146,7 +155,7 @@ export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
     { id: 'wiring', label: 'Exposed wiring', hint: 'Wiring in the basement, crawlspace or attic: the cable and its jacket, close enough to read.', answers: ['elec_wiring|type', 'elec_wiring|method'] },
   ],
   fireplace: [
-    { id: 'fp_wide', label: 'Fireplace view', hint: 'The whole fireplace and its surround, with the hearth in front.', answers: ['fp_type|spec', 'fp_gas_logs|spec'], documents: ['fp_type'] },
+    { id: 'fp_wide', counts: 'fireplace', label: 'Fireplace view', hint: 'The whole fireplace and its surround, with the hearth in front.', answers: ['fp_type|spec', 'fp_gas_logs|spec'], documents: ['fp_type'] },
     { id: 'firebox', label: 'Firebox / glass front', hint: 'Close on the firebox: through the glass on a sealed unit, doors open on an open one.', answers: ['fp_type|spec', 'fp_liner|spec', 'fp_firebox|spec'] },
     { id: 'controls', label: 'Controls, lower cover off', hint: 'With the lower louver off: the gas valve, the controls and the rating label behind it.', answers: ['fp_gas_logs|spec', 'fp_gas_shutoff|spec'], documents: ['fp_type'], gas: true },
     { id: 'chimney', label: 'Chimney or vent on the roof', hint: 'The chimney or vent cap where it leaves the roof or wall.', answers: ['fp_chimney|spec', 'fp_gas_vent|spec', 'fp_cap|spec'] },
@@ -165,12 +174,12 @@ const SPACE_TAG: Shot = { id: 'tag', label: 'Appliance tag', hint: 'The rating l
   documents: ['kit_range', 'kit_oven', 'kit_fridge', 'kit_dishwasher', 'kit_hood', 'kit_microwave', 'kit_disposal', 'laundry_washer', 'laundry_dryer'] };
 Object.assign(SYSTEM_SHOTS, {
   space_garage: [
-    { id: 'garage_view', label: 'Garage view', hint: 'Wide, from the house door: the floor, the walls and ceiling, and the vehicle door.', answers: ['ext_garage_door|spec', 'gar_door|spec', 'gar_drain|spec'], documents: ['gar_floor', 'gar_firewall', 'ext_garage_door'] },
+    { id: 'garage_view', roomView: true, label: 'Garage view', hint: 'Wide, from the house door: the floor, the walls and ceiling, and the vehicle door.', answers: ['ext_garage_door|spec', 'gar_door|spec', 'gar_drain|spec'], documents: ['gar_floor', 'gar_firewall', 'ext_garage_door'] },
     { id: 'opener', label: 'Opener & photo-eyes', hint: 'The opener on the ceiling, and a photo-eye at the bottom of the door track.', documents: ['gar_opener'], answers: ['gar_opener|spec'] },
     { id: 'house_door', label: 'Door to the house', hint: 'The door into the house, closed: the door, its hinges and a self-closer if it has one.', documents: ['gar_firedoor'] },
   ],
   space_kitchen: [
-    { id: 'kitchen_view', label: 'Kitchen view', hint: 'Wide: the counters, cabinets, range and hood, and the sink.', answers: ['kit_counter|spec', 'kit_range|spec', 'kit_hood|spec', 'kit_fridge|fridge_type', 'kit_fridge|water_ice', 'kit_backsplash|spec', 'kit_cabinets|spec'], documents: ['kit_cabinets', 'kit_counter'] },
+    { id: 'kitchen_view', roomView: true, label: 'Kitchen view', hint: 'Wide: the counters, cabinets, range and hood, and the sink.', answers: ['kit_counter|spec', 'kit_range|spec', 'kit_hood|spec', 'kit_fridge|fridge_type', 'kit_fridge|water_ice', 'kit_backsplash|spec', 'kit_cabinets|spec'], documents: ['kit_cabinets', 'kit_counter'] },
     // A CLOSE LOOK AT THE COUNTER (owner 2026-11-14, "Yes add the photo recommendation"): a wide view left the countertop
     // material unread; up close, the edge and the surface tell quartz from solid surface, granite from laminate.
     { id: 'countertop', label: 'Countertop close-up', hint: 'Close on the counter: the surface and its front edge, with the sink and faucet.', answers: ['kit_counter|spec', 'plumb_sinks|sink_material', 'plumb_sinks|faucet'], documents: ['kit_counter', 'plumb_sinks'] },
@@ -183,7 +192,7 @@ Object.assign(SYSTEM_SHOTS, {
     { ...SPACE_TAG, label: 'Washer / dryer tag' },
   ],
   space_bathroom: [
-    { id: 'bath_view', label: 'Bathroom view', hint: 'Wide: the tub or shower, the toilet, the counter and the floor.', answers: ['plumb_tubshower|spec', 'plumb_toilets|spec'], documents: ['plumb_tubshower', 'plumb_toilets', 'plumb_sinks'] },
+    { id: 'bath_view', roomView: true, label: 'Bathroom view', hint: 'Wide: the tub or shower, the toilet, the counter and the floor.', answers: ['plumb_tubshower|spec', 'plumb_toilets|spec'], documents: ['plumb_tubshower', 'plumb_toilets', 'plumb_sinks'] },
     { id: 'vanity', label: 'Counter & sink close-up', hint: 'Close on the vanity top and the sink: the surface, the edge and the faucet.', answers: ['plumb_sinks|sink_material', 'plumb_sinks|faucet'], documents: ['plumb_sinks'] },
     { id: 'under_sink', label: 'Under the sink', hint: 'The vanity open: the supply valves, the drain and trap.', answers: ['primary_bathroom_drain_traps|drain'], documents: ['primary_bathroom_drain_traps', 'plumb_sinks'] },
     { id: 'fan', label: 'Exhaust fan', hint: 'The fan in the ceiling, with its grille.', optional: true, answers: ['primary_bathroom_exhaust_fan|spec'], documents: ['primary_bathroom_exhaust_fan'] },
@@ -297,7 +306,10 @@ export type ShotCondition = { key: string; includes?: readonly string[]; unliste
  *  then age calculated by Ledrix and compared to the age limits"): a plate-bearing unit's Age is asked as the YEAR it was
  *  made, read off a printed date — never as one of the field's old ranges ("Under 5 years old" came back for a condenser
  *  whose label read "DATE OF MANUFACTURE JAN 2023"). Its answer is the 4-digit year. */
-export type ShotQuestion = { key: string; system: string; label: string; choices: readonly string[]; dimensions?: boolean; year?: boolean; when?: readonly ShotCondition[]; collects?: { have: readonly string[] } };
+export type ShotQuestion = { key: string; system: string; label: string; choices: readonly string[]; dimensions?: boolean; year?: boolean; when?: readonly ShotCondition[]; collects?: { have: readonly string[] }
+  /** A SECOND LOOK (owner 2026-12-15, "Launch fix"): the field holds Ledrix's own answer, asked again. `was` is that answer —
+   *  never written into the prompt (no anchoring); only the read's caller compares against it. */
+  recheck?: { was: string } };
 /** A year a unit can have been made in, as the read's answer (a printed date: "JAN 2023", "2023", "01/2023"). */
 export function madeYearOf(value: unknown, nowYear: number = new Date().getFullYear()): string | null {
   const m = /\b((?:19|20)\d{2})\b/.exec(String(value ?? ''));
@@ -316,7 +328,27 @@ export const COLLECTING_FIELDS: ReadonlySet<string> = new Set([
 export type ShotItem = { nodeId: string; label: string; intents: readonly { id: string; label: string }[];
   /** Another trade's item (CROSS_TRADE): the system it files under. */
   systemId?: string; systemLabel?: string };
+/** The equipment a room's wide view is read for (pin keys of houseSketch PIN_ITEMS; verify:house-sketch holds them equal). */
+export const ROOM_EQUIPMENT: readonly { key: string; label: string }[] = [
+  { key: 'furnace', label: 'Furnace (a forced-air heating unit)' },
+  { key: 'water_heater', label: 'Water heater (tank or tankless)' },
+  { key: 'panel', label: 'Electrical panel (the breaker or fuse box)' },
+  { key: 'water_main', label: 'Main water shut-off valve' },
+  { key: 'fireplace', label: 'Fireplace or stove' },
+  { key: 'attic', label: 'Attic hatch or pull-down stair' },
+];
+/** THE ROOMS A PHOTO CAN NAME (owner 2026-12-15, "Can 3 be used when it can and not forced? So no photo instructions for
+ *  the inspector"; Labs): an inside photo's read also says which room it was taken in and the rooms seen through a doorway
+ *  — only when the picture plainly shows it. One of these names or nothing: never free text. */
+export const ROOM_NAMES = ['Kitchen', 'Bathroom', 'Bedroom', 'Living room', 'Dining room', 'Family room', 'Laundry', 'Garage', 'Hallway',
+  'Entry', 'Office', 'Closet', 'Pantry', 'Mudroom', 'Utility room', 'Stairway', 'Loft', 'Bonus room', 'Attic', 'Basement', 'Crawlspace'] as const;
 export type ShotContext = {
+  /** The room this photo was taken in and the rooms seen through openings, when the picture plainly shows them (Labs). */
+  placeRoom?: boolean;
+  /** The noun this shot counts (Shot.counts): "units_in_view". */
+  countUnits?: string;
+  /** A room's wide view: the equipment to name when it stands IN the room ("in_room"). */
+  roomEquipment?: readonly { key: string; label: string }[];
   /** ADDRESS CHECK (owner 2026-12-09, artboard-Arrive "Approved"): an outside photo also reads the street number on the
    *  house — never shown when it matches; a mismatch alerts, and the inspector confirms the address at the review. */
   houseNumber?: boolean;
@@ -391,7 +423,15 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     'plainly — printed text (a data plate, a pipe stamp, a label; read it in any orientation, sideways or upside down) or an ' +
     'unmistakable look. Otherwise leave it out, or put it ' +
     'in cant_tell with the photo that WOULD settle it (under 60 characters).\n' +
+    // CAN'T CONFIRM (owner 2026-12-15, "Add the follow up now"): whether the thing is in the frame at all — so a photo that does
+    // not show it never questions an answer, and one that shows where it is but cannot tell does. Asked of every cant_tell,
+    // never only of a second look: the prompt still says nothing about which fields already hold an answer.
+    '1b. A cant_tell entry says "in_view": true when the photo shows WHERE the thing is (its part of the house is in the ' +
+    'frame) but its answer cannot be told — covered, hidden, too dark or too far; false when the photo does not show it.\n' +
     '2. Never answer an age from how something looks. Only from a printed date.\n' +
+    // THE FLUE IS NOT THE DRAIN (owner 2026-12-15: "Ledrix suggested pvc and used the same pipe for the drain and the
+    // flue"): asked only when a flue or vent question is on the form.
+    (ctx.questions.some(x => FLUE_QUESTION.test(x.key)) ? FLUE_RULE_READ : '') +
     // PHOTOS FILL IN, THEY DO NOT FIND (owner 2026-11-19): with no quick findings listed, the read is not asked to notice.
     (finds
       ? '3. "noticed": at most ' + MAX_NOTICED + ' problems that are CLEARLY visible, each one of the listed quick findings for ' +
@@ -404,6 +444,14 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     '4. "reading": only if a reading slot is listed and an instrument\'s display is legible: the number and unit shown.\n' +
     '5b. "seen": only if equipment to look for is listed — each listed item the photo PLAINLY shows (it is unmistakably ' +
     'there), with a short note of what you see and where. Never one you only suspect. Most photos show none.\n' +
+    (ctx.countUnits ? `5d. "units_in_view": how many separate ${ctx.countUnits}s this photo shows — whole units, each plainly ` +
+      `visible. Ducts, coils, plenums, an expansion tank, pipes, vents and other equipment are not ${ctx.countUnits}s. Null when ` +
+      'you cannot tell.\n' : '') +
+    (ctx.roomEquipment?.length ? '5e. "in_room": the keys of the listed room equipment that stands or is mounted IN the space this ' +
+      'photo shows. Never one seen through a doorway, window or opening into another space. Most rooms have none.\n' : '') +
+    (ctx.placeRoom ? '5f. "room": ONLY when the photo plainly shows which room or space it was taken in, one of the listed room ' +
+      'names; else null — most close-ups cannot tell, and null is the normal answer. "through": the listed rooms plainly seen ' +
+      'THROUGH a doorway or opening from here (at most 3); else []. Never guess either.\n' : '') +
     (ctx.houseNumber ? '5c. "house_number": the street number mounted on the house (or its mailbox), digits only, ONLY when the ' +
       'digits are plainly legible in the photo; else null. Never guess one.\n' : '') +
     '5. "shot": only if helpful shots are listed — the one this photo plainly IS (a legible data plate is the "plate"), ' +
@@ -411,9 +459,10 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     (g.guards
       ? '6. EVERY answer needs "seen": the exact text you read, or what you see and WHERE in the photo (e.g. "20X20X1 printed ' +
         'on the filter frame, top edge"). No "seen", no answer. The order of the choices means nothing.\n' +
-        'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…"}],'
-      : 'Return JSON: {"answers":[{"key":"…","value":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…"}],') +
-    (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (ctx.houseNumber ? ',"house_number":"…"|null' : '') + '}';
+        'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…","in_view":true|false}],'
+      : 'Return JSON: {"answers":[{"key":"…","value":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…","in_view":true|false}],') +
+    (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (ctx.houseNumber ? ',"house_number":"…"|null' : '')
+    + (ctx.countUnits ? ',"units_in_view":0|null' : '') + (ctx.roomEquipment?.length ? ',"in_room":["…"]' : '') + (ctx.placeRoom ? ',"room":"…"|null,"through":["…"]' : '') + '}';
   const user =
     `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n\n` +
     `Questions for ${ctx.systemLabel}:\n${own.length ? own.map(q).join('\n') : '(none open)'}\n` +
@@ -422,6 +471,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
     (ctx.otherItems?.length ? `\nOther trades' items this space can show (for "noticed" too, only if plainly visible):\n${ctx.otherItems.map(i => `- ${i.nodeId} — ${i.systemLabel ?? ''} › ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
     (ctx.sightable?.length ? `\nEquipment to look for (for "seen" — the company's if-installed items):\n${ctx.sightable.map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n` : '') +
     (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
+    (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
+    (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '');
   return { system, user };
 }
@@ -432,15 +483,32 @@ export type ShotRead = {
   /** `seen` — with the guards, what in the photo shows it and where. */
   answers: { key: string; value: string; seen?: string; box?: number[] }[];
   cantTell: { key: string; need: string }[];
+  /** CAN'T CONFIRM (owner 2026-12-15): second-look fields (ShotQuestion.recheck) this photo shows WHERE they are but cannot
+   *  tell — never a "can't tell" ask (the field has its answer); systemPhotos records it as the photo's second-look verdict. */
+  unconfirmed?: string[];
   noticed: { nodeId: string; intentId: string; intentLabel: string; note: string; systemId?: string }[];
   /** Equipment the photo plainly shows (ctx.sightable only) — a proposal the inspector confirms. */
   seen?: { nodeId: string; label: string; note: string }[];
   reading: { point: string; value: number; unit: string } | null;
   /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
   houseNumber?: string | null;
+  /** How many of its own item the shot shows (ctx.countUnits only): 1–9. */
+  unitsInView?: number | null;
+  /** Room equipment standing in the room (ctx.roomEquipment only): its keys. */
+  inRoom?: string[];
+  /** The room the photo was taken in, and the rooms seen through openings (ctx.placeRoom only): ROOM_NAMES. */
+  room?: string | null;
+  through?: string[];
 };
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** A CHOICE NO PHOTO CAN ANSWER (owner 2026-12-14, the 123 Demo Ave report: "Not determined" on the electrode and "Not
+ *  visible" on the heat exchanger and wall framing came from photos, were confirmed with a tap, and printed — two of them as
+ *  Limitations). "I couldn't see it" is the inspector's statement, never something a photo shows: such a choice is never
+ *  offered to the read, and an answer that is one is dropped. "None" and "Not present" stay: those are things seen. */
+export const NOT_SEEN_RE = /\b(?:not (?:visible|determined|determinable|accessible|inspected|evaluated|observed|operated|tested|readable|legible|known|verified)|unknown|undetermined|indeterminate|inaccessible|no access|concealed|obscured|unable|could ?n'?t|cannot)\b/i;
+export const isNotSeenChoice = (v: unknown): boolean => NOT_SEEN_RE.test(String(v ?? ''));
 
 /** Keep only what the template allows. The model's answer is a proposal; this decides whether it may even be one. */
 /** Evidence that says something: a few words, and not just the answer again. */
@@ -457,6 +525,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
     const q = byKey.get(String(a?.key ?? ''));
     if (!q) continue;
     const size = q.dimensions ? parseSizeEntry(String(a?.value ?? '')) : null;
+    if (isNotSeenChoice(a?.value)) continue;   // a photo never says what it could not see
     const hit = q.year ? madeYearOf(a?.value) : size ? formatSizeEntry(size) : q.choices.find(c => norm(c) === norm(a?.value));
     if (!hit) continue;   // never a value the template does not offer (a size field takes any real size)
     if (g.guards && !seenSays(a?.seen, hit)) continue;   // the guards: no evidence, no answer
@@ -478,9 +547,14 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   for (let i = answers.length - 1; i >= 0; i--) if (!stands(byKey.get(answers[i].key))) answers.splice(i, 1);
   const answeredKeys = new Set(answers.map(a => a.key));
   const cantTell: ShotRead['cantTell'] = [];
+  const unconfirmed: string[] = [];
   for (const c of Array.isArray(raw?.cant_tell) ? raw.cant_tell : []) {
     const q = byKey.get(String(c?.key ?? ''));
-    if (!q || q.system !== ctx.systemId || answeredKeys.has(q.key) || q.collects?.have.length || !stands(q) || cantTell.some(x => x.key === q.key)) continue;
+    // CAN'T CONFIRM (owner 2026-12-15, "Add the follow up now"): a second look this photo shows in view but cannot tell is
+    // kept apart — only `in_view: true` exactly; a photo that does not show the thing questions nothing.
+    if (q?.recheck && q.system === ctx.systemId && c?.in_view === true && !answeredKeys.has(q.key) && stands(q) && !unconfirmed.includes(q.key)) unconfirmed.push(q.key);
+    // A second look that cannot tell asks nothing: the field already has its answer.
+    if (!q || q.system !== ctx.systemId || answeredKeys.has(q.key) || q.collects?.have.length || q.recheck || !stands(q) || cantTell.some(x => x.key === q.key)) continue;
     const need = String(c?.need ?? '').trim().slice(0, 80);
     cantTell.push({ key: q.key, need });
   }
@@ -512,7 +586,15 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const shot = ctx.placeable?.some(p => p.id === placed) ? placed : null;
   const hn = String(raw?.house_number ?? '').trim().toUpperCase();
   const houseNumber = ctx.houseNumber && /^\d{1,6}[A-Z]?$/.test(hn) ? hn : null;
-  return { answers, cantTell, noticed, ...(sightings.length ? { seen: sightings } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}) };
+  const uv = Number(raw?.units_in_view);
+  const unitsInView = ctx.countUnits && Number.isInteger(uv) && uv >= 1 && uv <= 9 ? uv : null;
+  const keys = new Set((ctx.roomEquipment ?? []).map(e => e.key));
+  const inRoom = [...new Set((Array.isArray(raw?.in_room) ? raw.in_room : []).map((k: any) => String(k ?? '').trim()).filter((k: string) => keys.has(k)))] as string[];
+  const roomName = (v: unknown) => ROOM_NAMES.find(r => norm(r) === norm(v)) ?? null;
+  const room = ctx.placeRoom ? roomName(raw?.room) : null;
+  const through = ctx.placeRoom ? [...new Set((Array.isArray(raw?.through) ? raw.through : []).map(roomName).filter((r: string | null): r is string => !!r && r !== room))].slice(0, 3) as string[] : [];
+  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+    ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 
 // ── ANSWERS THAT CANNOT BOTH BE TRUE (owner's run on build 759: "it says I have a metal b vent on the furnace even though
@@ -521,7 +603,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
 // the inspector decides. Closed and short: physics, not opinion.
 export const CONFLICTS: readonly { a: { key: string; values: readonly string[] }; b: { key: string; values: readonly string[] } }[] = [
   { a: { key: 'hvac_furnace_eff|efficiency', values: ['90%+ (High Efficiency)'] }, b: { key: 'hvac_flue|spec', values: ['Metal B-Vent', 'Masonry Chimney', 'Single-Wall Metal'] } },
-  { a: { key: 'hvac_furnace_eff|efficiency', values: ['80% (Standard)'] }, b: { key: 'hvac_flue|spec', values: ['PVC (High-Eff)'] } },
+  { a: { key: 'hvac_furnace_eff|efficiency', values: ['80% (Standard)'] }, b: { key: 'hvac_flue|spec', values: ['PVC (High-Eff)', 'Direct Vent (Sealed)'] } },
 ];
 const clashes = (k1: string, v1: string, k2: string, v2: string) => CONFLICTS.some(c =>
   (c.a.key === k1 && c.a.values.includes(v1) && c.b.key === k2 && c.b.values.includes(v2))
@@ -537,6 +619,14 @@ export function dropConflicts<A extends { key: string; value: string }>(answers:
 
 // ── THE CHECK PASS (the guards) ── a second look at the same photo with what the read proposed: is each one PLAINLY
 // visible? Only a "yes" survives — an answer, a notice or a reading the check does not confirm is dropped.
+/** A flue or vent question (a furnace's, a water heater's) — the ones a condensate drain gets mistaken for. */
+export const FLUE_QUESTION = /^(hvac_flue|plumb_wh_flue|hvac_furnace_pvc_vent)\|/;
+export const FLUE_RULE_READ = '2b. A flue or vent is the pipe that leaves the draft fan (inducer) or the top of the appliance and runs ' +
+  'toward the roof or an outside wall. A small pipe with a trap loop, or one running to a floor drain or a pump, is the ' +
+  'condensate drain: it says nothing about the flue. Never name a flue or vent from a drain.\n';
+export const FLUE_RULE_CHECK = 'A flue or vent line is true only when the pipe it names plainly leaves the draft fan (inducer) or the ' +
+  'top of the appliance toward the roof or an outside wall; a condensate drain (a small pipe with a trap loop) never counts.\n';
+
 export function buildCheckPrompt(read: ShotRead, ctx: ShotContext): { system: string; user: string } | null {
   const lines = [
     ...read.answers.map((a, i) => `a${i} — ${ctx.questions.find(q => q.key === a.key)?.label ?? a.key}: "${a.value}"${a.seen ? ` (seen: ${a.seen})` : ''}`),
@@ -550,6 +640,7 @@ export function buildCheckPrompt(read: ShotRead, ctx: ShotContext): { system: st
   return {
     system: 'You check a form someone filled in from ONE photo. For each line, answer true only if the photo PLAINLY shows ' +
       'it — the printed text is legible, or the thing is unmistakably there. A guess, an assumption or "probably" is false.\n' +
+      (read.answers.some(a => FLUE_QUESTION.test(a.key)) ? FLUE_RULE_CHECK : '') +
       'Return JSON: {"<id>": true|false, …} for every id.',
     user: `Photo: ${ctx.shot.label} (${ctx.systemLabel}).\nLines:\n${lines.join('\n')}`,
   };

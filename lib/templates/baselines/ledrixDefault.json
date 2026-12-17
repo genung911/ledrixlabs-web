@@ -538,17 +538,6 @@
               "trimmed": [],
               "attributes": [
                 {
-                  "id": "type",
-                  "label": "Type",
-                  "values": [
-                    "Standard 1\"",
-                    "Media Filter (4–5\")",
-                    "HEPA",
-                    "Electronic Air Cleaner",
-                    "UV Filter"
-                  ]
-                },
-                {
                   "id": "size",
                   "label": "Size",
                   "values": [
@@ -563,14 +552,40 @@
                   "input": "dimensions"
                 },
                 {
+                  "id": "type",
+                  "label": "Type",
+                  "values": [
+                    "Standard 1\"",
+                    "Media Filter (4–5\")",
+                    "HEPA",
+                    "Electronic Air Cleaner",
+                    "UV Filter"
+                  ]
+                }
+              ],
+              "condition": true
+            },
+            {
+              "id": "hvac_filter_location",
+              "label": "Filter location",
+              "kind": "component",
+              "keywords": [
+                "filter location",
+                "filter slot",
+                "filter rack",
+                "return grille filter",
+                "filter access"
+              ],
+              "trimmed": [],
+              "attributes": [
+                {
                   "id": "location",
                   "label": "Location",
                   "values": [
                     "At Unit / Air Handler",
                     "Ceiling Return",
                     "Wall Return",
-                    "Floor Return",
-                    "Multiple Returns"
+                    "Floor Return"
                   ]
                 }
               ],
@@ -6534,8 +6549,10 @@
                   "label": "Soffit",
                   "values": [
                     "Vented vinyl",
+                    "Solid vinyl",
                     "Aluminum",
                     "Wood",
+                    "Fiber cement",
                     "Closed"
                   ],
                   "optional": true
@@ -7489,7 +7506,8 @@
                 "No Access"
               ],
               "method": [
-                "Fully Entered"
+                "Fully Entered",
+                "Partial Entry"
               ]
             },
             {

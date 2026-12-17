@@ -1,8 +1,8 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.13.1",
-  "revision": 287,
+  "packVersion": "2026.12.16.2",
+  "revision": 288,
   "locale": "en-US",
   "severityVocabulary": [
     "critical",
@@ -467,17 +467,6 @@
           "origin": "core",
           "attributes": [
             {
-              "id": "type",
-              "label": "Type",
-              "values": [
-                "Standard 1\"",
-                "Media Filter (4–5\")",
-                "HEPA",
-                "Electronic Air Cleaner",
-                "UV Filter"
-              ]
-            },
-            {
               "id": "size",
               "label": "Size",
               "values": [
@@ -492,14 +481,61 @@
               "input": "dimensions"
             },
             {
+              "id": "type",
+              "label": "Type",
+              "values": [
+                "Standard 1\"",
+                "Media Filter (4–5\")",
+                "HEPA",
+                "Electronic Air Cleaner",
+                "UV Filter"
+              ]
+            }
+          ],
+          "condition": true,
+          "requires": [
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ]
+        },
+        {
+          "id": "hvac_filter_location",
+          "label": "Filter location",
+          "keywords": [
+            "filter location",
+            "filter slot",
+            "filter rack",
+            "return grille filter",
+            "filter access"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "attributes": [
+            {
               "id": "location",
               "label": "Location",
               "values": [
                 "At Unit / Air Handler",
                 "Ceiling Return",
                 "Wall Return",
-                "Floor Return",
-                "Multiple Returns"
+                "Floor Return"
               ]
             }
           ],
@@ -1685,6 +1721,7 @@
             "hvac_distribution",
             "hvac_ducts",
             "hvac_filter",
+            "hvac_filter_location",
             "attic_older_asbestos_ductwrap"
           ]
         },
@@ -9746,8 +9783,10 @@
               "label": "Soffit",
               "values": [
                 "Vented vinyl",
+                "Solid vinyl",
                 "Aluminum",
                 "Wood",
+                "Fiber cement",
                 "Closed"
               ],
               "optional": true
@@ -10836,7 +10875,8 @@
             "No Access"
           ],
           "method": [
-            "Fully Entered"
+            "Fully Entered",
+            "Partial Entry"
           ]
         },
         {

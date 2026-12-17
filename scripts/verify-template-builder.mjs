@@ -41,7 +41,7 @@ const walk = dir => {
 };
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
-const CORE = ['houseRuleFields', 'eraItems', 'templateOps', 'templateValidate', 'templateChangeSets', 'templateDraft', 'templateAuthoring', 'templateOpSummary', 'templateRules', 'structureTypes', 'requirementsContract', 'equipmentCatalog', 'propertyTypes', 'specialHomes', 'addOnServices', 'operate', 'operateLibrary'];   // + operate, operateLibrary (2026-12-10, Operated)
+const CORE = ['houseRuleFields', 'eraItems', 'templateOps', 'templateValidate', 'templateChangeSets', 'templateDraft', 'templateAuthoring', 'templateOpSummary', 'templateRules', 'structureTypes', 'requirementsContract', 'equipmentCatalog', 'propertyTypes', 'specialHomes', 'addOnServices'];   // + operate, operateLibrary (2026-12-10, Operated)
 // 2026-10-21 (one rule model): the resolver the phone runs, copied from the app's TAXONOMY folder (not templates).
 // 'guidedOrder' since 2026-10-24: the phone preview's item list and Guided Coverage walk run the app's own module.
 const TAXONOMY_CORE = ['applicability', 'guidedOrder'];
@@ -1331,7 +1331,7 @@ const RULES = {
   'details: on the preview a Details field is one line, not a grid (Change opens it); a described item leaves the walk and its group page (2026-11-15: it belongs to Photos & details)': all => {
     const p = strip(all['components/templates/PhonePreview.tsx'] ?? '');
     return /const moved = ax\.attributes\.filter\(a => detailsKeys\.has\(/.test(p) && /const gridAttrs = ax\.attributes\.filter\(a => \(specOpen \|\| !moved\.includes\(a\)\) && previewAsked\(n, a, picks\)\);/.test(p)   /* 2026-12-08: + askWhen (app `asked`) */
-      && /\{gridAttrs\.map\(\(a, i\) => \(/.test(p) && /const steps = useMemo\(\(\) => allSteps\.filter\(st => !describedStep\(st\) \|\| unansweredType\(st\)\)/.test(p)   /* 2026-12-08 (app w16): an unanswered type question is still walked */ && !/onSpot/.test(p)   /* 2026-11-16: every item a walk stop */
+      && /: gridAttrs\.map\(\(a, i\) => \(/.test(p) /* RE-ANCHORED 2026-12-16: the grid is the else of IN EACH ROOM (2026-12-15) */ && /const steps = useMemo\(\(\) => allSteps\.filter\(st => !describedStep\(st\) \|\| unansweredType\(st\)\)/.test(p)   /* 2026-12-08 (app w16): an unanswered type question is still walked */ && !/onSpot/.test(p)   /* 2026-11-16: every item a walk stop */
       && /const mine = pageSteps\.filter\(st => tileOf\(st\.systemId\) === sysId\);/.test(p)   /* 2026-11-14: + what folded into a unit tile (app ofSys); 2026-12-08: the PAGE's steps (w16) */ && /\{active\.items\.filter\(st => !isDescribed\(st\)\)\.map\(st => \{/.test(p)   /* 2026-11-15 (app build 872): a described item is no tile — Photos & details' */
       && !/DESCRIBED IN DETAILS · /.test(p) && !/ALREADY KNOWN/.test(p) ? [] : ['components/templates/PhonePreview.tsx'];
   },
@@ -1417,10 +1417,8 @@ const RULES = {
   },
   'writes: only lib/templates/api.ts writes to the database': all => Object.entries(all).filter(([f, s]) => f !== API && f !== ROUTE && WRITE.test(strip(s))).map(([f]) => f),
   'writes: only the three template tables, the company template context and the publish RPC': all => {
-    // 2026-12-10 (#178): + Ledrix's published Operated library — READ only (no insert/update/delete on it here).
-    const raw = strip(all[API] ?? '');
-    if (/from\(\s*'operate_library_versions'\s*\)\s*\.(insert|update|upsert|delete)\(/.test(raw)) return [API];
-    const s = raw.replace(/from\(\s*'operate_library_versions'\s*\)\s*\.select\(/g, 'READ(');
+    // (#178's Operated library read was removed 2026-12-16 with Operated — owner: moved to Ledrix Home.)
+    const s = strip(all[API] ?? '');
     const tables = [...s.matchAll(/from\(\s*'([\w]+)'\s*\)/g)].map(m => m[1]);
     const rpcs = [...s.matchAll(/\.rpc\(\s*'([\w]+)'/g)].map(m => m[1]);
     return tables.every(t => ['company_templates', 'company_template_drafts', 'company_inspection_types', 'company_template_context'].includes(t)) && rpcs.every(x => x === 'publish_company_template_draft') && rpcs.length === 1 ? [] : [API];
@@ -1857,7 +1855,7 @@ const add = (f, x) => s => ({ ...s, [f]: (s[f] ?? '') + x });
 const rep = (f, a, b) => s => ({ ...s, [f]: (s[f] ?? '').replace(a, () => b) });
 const MUT = {
   'details: the preview runs the app’s whatsHere.ts on the rules a new inspection captures, and the pack’s askIn / type rows': rep('components/templates/phonePreviewModel.ts', "...(ASK_IN.has(id) ? { askIn: 'inspect' } : {})", ''),
-  'details: on the preview a Details field is one line, not a grid (Change opens it); a described item leaves the walk and its group page (2026-11-15: it belongs to Photos & details)': rep('components/templates/PhonePreview.tsx', '{gridAttrs.map((a, i) => (', '{ax.attributes.map((a, i) => ('),
+  'details: on the preview a Details field is one line, not a grid (Change opens it); a described item leaves the walk and its group page (2026-11-15: it belongs to Photos & details)': rep('components/templates/PhonePreview.tsx', ': gridAttrs.map((a, i) => (', ': ax.attributes.map((a, i) => ('),
   'details: every item row says where it is asked — Details (a spec Pre-Inspect asks) and/or Condition (judged in Inspect)': rep('components/templates/ItemRow.tsx', 'const inInspect = !node.pointsTo && assessesCondition(node);', 'const inInspect = false;'),
   'preview: each item row is titled as Scope titles it (previewRowTitle — the Furnace by its picked type)': rep('components/templates/PhonePreview.tsx', '<span className="pv-ct">{previewRowTitle(n, picks)}', '<span className="pv-ct">{n.label}'),
   'preview: the app\'s tiles — four across, Before you start and Photos & details pinned, color icons, the unit fold, Guided names the tile': rep('components/templates/PhonePreview.tsx', 'const allSteps = useMemo(() => [...previewSteps(walkSystems, applies), ...previewSteps(spaces, applies)], [walkSystems, spaces, applies]);', 'const allSteps = useMemo(() => [...previewSteps(systems, applies), ...previewSteps(spaces, applies)], [systems, spaces, applies]);'),
