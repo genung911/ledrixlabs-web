@@ -69,6 +69,8 @@ export type TemplateNode = {
   /** "We don't operate it" (owner 2026-11-06, Fireplace): per type answer, the item starts as this limitation and the
    *  report prints the company's sentence. Mirrors the app's InspectionTemplate.ts. */
   startsLimited?: Array<{ field: string; value: string; reason: string; sentence: string }>;
+  /** WHY IT WAS LIMITED (owner 2026-12-16): Attic / Crawlspace Access's own "Why?" list. Mirrors the app's InspectionTemplate.ts. */
+  whyReasons?: string[];
   freeFormValue?: boolean;
   pointsTo?: { systemId: string; nodeId: string };
   /** A ROOM'S OWN COPY of a system's item (app 2026-11-12): in an inspection a space's link becomes the room's own record;

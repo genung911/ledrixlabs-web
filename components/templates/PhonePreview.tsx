@@ -922,7 +922,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             every room's answer instead of a grid of the item's old shared value. A template has no answers: each room is Choose. */}
         {answeredOnlyInRooms(shared, n.id) && !roomLinkOn(shared, sysId, n.id) ? (
           <div className={`pv-sec${ax.condition ? ' div' : ''}`}>
-            <div className="pv-cap">IN EACH ROOM</div>
+            <div className="pv-cap">In each room</div>
             {roomsOfItem(shared, n.id).map(r => (
               <div key={r.linkId} className="pv-roomrow"><span>{r.room}</span><b>Choose</b></div>
             ))}
