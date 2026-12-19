@@ -47,9 +47,17 @@ async function run(src) {
   const m = await loadModel(src.model);
   const NOW = Date.parse('2026-12-01T12:00:00Z');
   // §1 prices
-  ok('launch starts on the $79 price', m.startPriceKey('launch') === 'ledrix_inspect_monthly_79');
-  ok('early stays on $79', m.startPriceKey('early') === 'ledrix_inspect_monthly_79' && !m.stepsUp('early'));
-  ok('standard is $119', m.startPriceKey('standard') === 'ledrix_inspect_monthly_119');
+  // RE-PRICED 2026-12-19 (owner: $149 with 40 inspections per inspector, intro $99 with 30, $5 each past — shared)
+  ok('launch starts on the $99 price', m.startPriceKey('launch') === 'ledrix_inspect_monthly_99');
+  ok('early stays on $99', m.startPriceKey('early') === 'ledrix_inspect_monthly_99' && !m.stepsUp('early'));
+  ok('standard is $149', m.startPriceKey('standard') === 'ledrix_inspect_monthly_149');
+  ok('included: 30 each on the intro price, 40 on the full, none for comp; before checkout by kind',
+    m.includedPerSeat('launch', 'ledrix_inspect_monthly_99') === 30 && m.includedPerSeat('launch', 'ledrix_inspect_monthly_149') === 40
+    && m.includedPerSeat('comp', null) === null && m.includedPerSeat('early', null) === 30 && m.includedPerSeat('standard', null) === 40);
+  ok('extra inspections: only past the shared total, never negative', m.overageCount(97, 90) === 7 && m.overageCount(64, 90) === 0 && m.overageCount(5, null) === 0);
+  const uw = m.usageWords({ from: '', to: '', used: 97, included: 90, per_seat: 30, by_inspector: [] }), uu = m.usageWords({ from: '', to: '', used: 64, included: 90, per_seat: 30, by_inspector: [] });
+  ok('the meter: "64 of 90", 26 left; past it, amber and "$5 each = $35"', uu?.head === '64 of 90 inspections' && /26 left/.test(uu.sub) && !uu.over
+    && uw?.over && /7 past your allowance · \$5 each = \$35/.test(uw.sub) && uw.pct === 100);
   ok('comp never checks out', m.startPriceKey('comp') === null);
   ok('only launch steps up', m.stepsUp('launch') && !m.stepsUp('standard') && !m.stepsUp('comp'));
   const start = Date.parse('2026-12-15T00:00:00Z') / 1000;
@@ -60,8 +68,8 @@ async function run(src) {
   ok('Stripe past_due/unpaid → past_due', m.planStatusFromStripe('past_due') === 'past_due' && m.planStatusFromStripe('unpaid') === 'past_due');
   ok('Stripe canceled → canceled', m.planStatusFromStripe('canceled') === 'canceled' && m.planStatusFromStripe('incomplete_expired') === 'canceled');
   ok('incomplete leaves the status alone', m.planStatusFromStripe('incomplete') === null);
-  ok('price line: launch says $79 for 6 months, then $119', /\$79.*6 months.*\$119/.test(m.priceLine('launch')));
-  ok('price line: early says $79 for as long as you stay', /\$79.*as long as you stay/.test(m.priceLine('early')));
+  ok('price line: launch says $99 with 30 for 6 months, then $149 with 40, $5 past', /\$99.*30 inspections.*6 months.*\$149 with 40.*\$5/.test(m.priceLine('launch')));
+  ok('price line: early says $99 with 30 for as long as you stay', /\$99.*30 inspections.*as long as you stay/.test(m.priceLine('early')));
   // §1 banner
   const ro = m.planBand({ state: 'read_only', is_owner: true }, NOW), roI = m.planBand({ state: 'read_only', is_owner: false }, NOW);
   ok('read-only: red band, owner gets Restart my plan', ro?.tone === 'red' && ro.action?.label === 'Restart my plan');
@@ -96,7 +104,16 @@ async function run(src) {
   ok('Plan & billing tab is owner-only', /href: '\/app\/company\/plan', label: 'Plan & billing', show: !!access\.companyId && access\.role === 'owner'/.test(src.tabs));
   ok('the band shows on workspace pages', /\{access\.companyId && <PlanBand \/>\}/.test(src.shell));
   ok('/app/start is outside the sign-in gate', /pathname === '\/app\/start'/.test(src.shell));
-  ok('Pricing shows $79, then $119, and starts the trial', /\$79/.test(src.pricing) && /Then \$119/.test(src.pricing) && /href="\/app\/start"/.test(src.pricing));
+  ok('Pricing shows $99 with 30, then $149 with 40, $5 each after, never "Unlimited"', />\$99</.test(src.pricing) && /Then \$149 with 40 inspections each/.test(src.pricing)
+    && /30 inspections per inspector a month, shared by your team/.test(src.pricing) && !/Unlimited inspections/.test(src.pricing) && /href="\/app\/start"/.test(src.pricing));
+  ok('extra inspections are billed once, on a renewal draft, for the month that ended, past the shared total',
+    /case 'invoice\.created': \{[\s\S]{0,500}await billExtraInspections\(s, inv, subId\);/.test(wh)
+    && /if \(inv\.status !== 'draft' \|\| inv\.billing_reason !== 'subscription_cycle'\) return 0;/.test(src.server)
+    && /db\.rpc\('company_usage_between', \{ p_company: p\.company_id, p_from: from, p_to: to \}\)/.test(src.server)
+    && /const extra = overageCount\(Number\(used\) \|\| 0, per \* seats\);/.test(src.server)
+    && /if \(lines\.data\.some\(l => l\.metadata\?\.ledrix === 'extra_inspections'\)\) return 0;/.test(src.server)
+    && /seat_price_key: item\?\.price\?\.lookup_key \?\? null,/.test(src.server));
+  ok('Plan & billing shows the company meter and who did how many', /const u = plan\.usage, w = usageWords\(u\);/.test(src.plan) && /u\.by_inspector\.map/.test(src.plan));
   ok('sign-up makes the company with create_my_company', /rpc\('create_my_company'/.test(src.signup) && /createCompany\(/.test(src.start));
   ok('a new account confirms with the email’s 6-digit code (never a session from the link)', /auth\.verifyOtp\(\{ email: email\.trim\(\), token, type: 'signup' \}\)/.test(src.signup)
     && !/setSession|exchangeCodeForSession|access_token/.test(src.signup + src.start) && /verifySignupCode\(addr, otp\)/.test(src.start));
@@ -106,7 +123,7 @@ async function run(src) {
   ok('the website creates accounts in ONE place (lib/billing/signup.ts)', /auth\.signUp\(/.test(src.signup) && others.every(f => !/\.signUp\s*\(/.test(read(f))) && !/\.signUp\s*\(/.test(src.start));
   // §3 Ledrix Home Intelligence
   const H = src.home;
-  ok('home: every webhook branch routes a home subscription first', (wh.match(/if \(isHomeSubscription\(sub\)/g) || []).length === 3
+  ok('home: every webhook branch routes a home subscription first', (wh.match(/if \(isHomeSubscription\(sub\)/g) || []).length === 4
     && wh.indexOf('applyHomeSubscription(sub); break; }') < wh.indexOf('applySubscription(sub, cs.client_reference_id)'));
   ok('home: a company plan is never kind home', /export const HOME_KIND = 'home'/.test(H) && !/export type PlanKind = [^;]*'home'/.test(src.model));
   ok('home: rows keyed by the Stripe subscription id, service role only', /from\('home_subscriptions'\)\.upsert\([\s\S]*?onConflict: 'stripe_subscription_id'/.test(H) && /from '\.\/server'/.test(H));
@@ -156,6 +173,12 @@ async function run(src) {
 }
 
 const MUTANTS = [
+  ['model', 'every inspector gets 40 on the intro price', s => s.replace("return seatPriceKey === PRICE_KEY.intro ? PER_SEAT.intro : PER_SEAT.full;", "return PER_SEAT.full;")],
+  ['model', 'overage counted from zero', s => s.replace("included == null ? 0 : Math.max(0, Math.floor(used) - Math.floor(included));", "included == null ? 0 : Math.floor(used);")],
+  ['server', 'extra inspections billed on every invoice', s => s.replace("if (inv.status !== 'draft' || inv.billing_reason !== 'subscription_cycle') return 0;", "if (inv.status !== 'draft') return 0;")],
+  ['server', 'extra inspections added twice', s => s.replace("if (lines.data.some(l => l.metadata?.ledrix === 'extra_inspections')) return 0;", "")],
+  ['server', 'the seat price is not recorded', s => s.replace("    seat_price_key: item?.price?.lookup_key ?? null,\n", "")],
+  ['webhook', 'renewals never get extra inspections', s => s.replace("await billExtraInspections(s, inv, subId);", "")],
   ['model', 'launch starts at $119', s => s.replace(`  return PRICE_KEY.intro;                       // launch`, `  return PRICE_KEY.full;                       // launch`)],
   ['model', 'early steps up too', s => s.replace(`export const stepsUp = (kind: PlanKind | null | undefined) => kind === 'launch';`, `export const stepsUp = (kind: PlanKind | null | undefined) => kind === 'launch' || kind === 'early';`)],
   ['model', 'a 3-month intro', s => s.replace(`export const LAUNCH_INTRO_MONTHS = 6;`, `export const LAUNCH_INTRO_MONTHS = 3;`)],

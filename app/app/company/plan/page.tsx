@@ -2,14 +2,16 @@
 
 // Company › Plan & billing (b7; plan mockup 13QNuHGzRGv2t2GdyextR4 screens 3 and 5, "Approved"). Everyone in the company
 // sees where the plan stands; only the OWNER adds a payment method, opens Stripe's portal or enters an invite code.
-// Seats are counted by the server (#158: members who aren't Office). The price and the $79 → $119 step live in Stripe.
+// Seats are counted by the server (#158: members who aren't Office). The price and the $99 → $149 step live in Stripe.
+// THIS MONTH'S INSPECTIONS (2026-12-19, billing mockup QR3h3Wtr1diTQK6pnqezrg screens 2–3, "Approved"): one meter for the
+// company (#201), who did how many (information, never billed by person), amber — never red — past the allowance.
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CompanyTabs } from '@/components/workspace/CompanyTabs';
 import { useWorkspace } from '@/components/workspace/WorkspaceShell';
 import { ErrorBox, Group, Loading, Page, Row } from '@/components/workspace/ui';
 import { loadBillingStatus, loadPlanState, openPortal, redeemInviteCode, startCheckout, type BillingStatus } from '@/lib/billing/api';
-import { FULL_CENTS, INTRO_CENTS, cleanInviteCode, money, priceLine, shortPrice, statusPill, type PlanState } from '@/lib/billing/model';
+import { FULL_CENTS, INTRO_CENTS, OVERAGE_CENTS, PER_SEAT, cleanInviteCode, money, priceLine, shortPrice, statusPill, usageWords, type PlanState } from '@/lib/billing/model';
 
 const FIELD = 'h-10 w-full rounded-lg border border-hairline bg-surface px-3 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
 const PILL: Record<string, string> = { blue: 'bg-accent/10 text-accent-ink', ok: 'bg-[#17834B]/10 text-[#17834B]', warn: 'bg-[#D98C00]/15 text-[#A86A00]', bad: 'bg-[#C0392B]/10 text-[#C0392B]' };
@@ -73,6 +75,24 @@ function PlanBody() {
           <Row label="Office staff" value="Free" />
         </Group>
 
+        {(() => {
+          const u = plan.usage, w = usageWords(u);
+          if (!u || !w) return null;
+          const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          return (
+            <Group heading={`This month · ${fmt(u.from)} – ${fmt(new Date(Date.parse(u.to) - 864e5).toISOString())}`}
+              footnote={`${u.per_seat} inspections per inspector, shared by your team. An inspection counts once, when it’s first worked. Past the allowance each one is ${money(OVERAGE_CENTS)}, and work never stops.${plan.state === 'trial' ? ' During your trial nothing is billed.' : ''}`}>
+              <div className="px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3"><span className="text-sm text-muted">Inspections</span><span className="text-2xl font-bold tracking-tight text-ink">{w.head}</span></div>
+                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-ink/10"><div className={`h-full rounded-full ${w.over ? 'bg-[#D98C00]' : 'bg-ink'}`} style={{ width: `${w.pct}%` }} /></div>
+                <p className={`mt-1.5 text-sm ${w.over ? 'font-semibold text-[#A86A00]' : 'text-muted'}`}>{w.sub}</p>
+              </div>
+              {u.by_inspector.length > 0 && <Row label="By inspector" value={u.by_inspector.map(b => `${b.name} ${b.n}`).join(' · ')} />}
+              {w.over && <Row label="Would another inspector help?" value={`Adds ${u.per_seat} inspections for ${money(u.per_seat === PER_SEAT.intro ? INTRO_CENTS : FULL_CENTS)}`} />}
+            </Group>
+          );
+        })()}
+
         {owner && plan.state !== 'comp' && (
           <div className="flex flex-col gap-2">
             {(!subscribed || plan.state === 'read_only') && (
@@ -87,7 +107,7 @@ function PlanBody() {
         {!owner && plan.state !== 'comp' && <p className="px-1 text-sm text-muted">Only the company owner manages billing.</p>}
 
         {mayCode && (
-          <Group heading="Early-adopter invite code" footnote="A code from Ledrix makes your trial 60 days, then $79 per inspector for as long as you stay. Each code works once.">
+          <Group heading="Early-adopter invite code" footnote="A code from Ledrix makes your trial 60 days, then $99 per inspector with 30 inspections each, for as long as you stay. Each code works once.">
             <form className="flex items-center gap-2 px-4 py-2" onSubmit={e => { e.preventDefault(); const c = cleanInviteCode(code); if (!c) { setErr('An invite code is 6–32 letters, numbers or dashes.'); return; } void act(async () => { setPlan(await redeemInviteCode(c)); setCode(''); setMsg('Invite code applied.'); setBusy(false); }); }}>
               <input aria-label="Invite code" className={FIELD} placeholder="Invite code" value={code} onChange={e => setCode(e.target.value)} />
               <button disabled={busy || !code.trim()} className="shrink-0 rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50">Apply</button>

@@ -124,7 +124,7 @@ function Start() {
               </>}
               <label className={ROW}><span className={LABEL}>Invite code</span><input className={INPUT} value={code} onChange={e => setCode(e.target.value)} placeholder="Optional" /></label>
             </div>
-            {cleanInviteCode(code) && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink"><b>Early-adopter code.</b> Free for 60 days, then $79 per inspector for as long as you stay.</p>}
+            {cleanInviteCode(code) && <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink"><b>Early-adopter code.</b> Free for 60 days, then $99 per inspector with 30 inspections each, for as long as you stay.</p>}
             {err && <p role="alert" className="mt-4 rounded-lg bg-safety/10 px-3 py-2 text-sm text-ink">{planError(err)}</p>}
             <button type="submit" disabled={!company.trim() || (!signedIn && (!email.trim() || !password))}
               className="mt-6 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:bg-hairline disabled:text-muted">

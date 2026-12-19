@@ -6,7 +6,7 @@
 import Stripe from 'stripe';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { PRICE_KEY, planStatusFromStripe, startPriceKey, stepDate, stepsUp, type PlanKind } from './model';
+import { OVERAGE_CENTS, PRICE_KEY, includedPerSeat, overageCount, planStatusFromStripe, startPriceKey, stepDate, stepsUp, type PlanKind } from './model';
 
 const KEY = process.env.LEDRIX_STRIPE_SECRET_KEY ?? '';
 export const WEBHOOK_SECRET = process.env.LEDRIX_STRIPE_WEBHOOK_SECRET ?? '';
@@ -22,6 +22,8 @@ export const fail = (error: string, status: number) => NextResponse.json({ error
 export type PlanRow = {
   company_id: string; kind: PlanKind; status: string; trial_ends_at: string | null; past_due_since: string | null;
   stripe_customer_id: string | null; stripe_subscription_id: string | null; seats_billed: number | null;
+  /** The Stripe price the seats are on (#201): the intro price → 30 inspections each, the full price → 40. */
+  seat_price_key?: string | null;
 };
 
 /** The signed-in caller (their workspace JWT), their company, and whether they own it. */
@@ -75,6 +77,7 @@ export async function applySubscription(sub: Stripe.Subscription, companyIdHint?
     stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id,
     stripe_subscription_id: sub.id,
     seats_billed: item?.quantity ?? null,
+    seat_price_key: item?.price?.lookup_key ?? null,
     current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
   };
@@ -87,7 +90,7 @@ export async function applySubscription(sub: Stripe.Subscription, companyIdHint?
   return companyId;
 }
 
-/** Launch window: $79 now, $119 six months after billing starts — set once, as a Stripe schedule on the subscription. */
+/** Launch window: $99 now, $149 six months after billing starts — set once, as a Stripe schedule on the subscription. */
 export async function scheduleLaunchStep(s: Stripe, sub: Stripe.Subscription, kind: PlanKind): Promise<void> {
   if (!stepsUp(kind) || sub.schedule) return;
   const qty = sub.items.data[0]?.quantity ?? 1;
@@ -125,6 +128,35 @@ export async function syncSeats(s: Stripe, plan: PlanRow, seats: number): Promis
   }
   await admin().from('company_plans').update({ seats_billed: seats, updated_at: new Date().toISOString() }).eq('company_id', plan.company_id);
   return true;
+}
+
+/** EXTRA INSPECTIONS (owner 2026-12-19: "$5 each inspection after that"; #201). Stripe drafts a subscription's renewal
+ *  invoice about an hour before charging it (invoice.created, billing_reason subscription_cycle). The month that just
+ *  ended is that invoice's period: its inspections (counted once, when first worked) past the company's included total
+ *  (per inspector × seats) are added as one line at $5 each. Once per invoice — a resent event finds its own line. */
+export async function billExtraInspections(s: Stripe, inv: Stripe.Invoice, subId: string): Promise<number> {
+  if (inv.status !== 'draft' || inv.billing_reason !== 'subscription_cycle') return 0;
+  const db = admin();
+  const { data: plan } = await db.from('company_plans').select('*').eq('stripe_subscription_id', subId).maybeSingle();
+  const p = plan as PlanRow | null;
+  if (!p) return 0;
+  const per = includedPerSeat(p.kind, p.seat_price_key);
+  if (per == null) return 0;                                                       // comp: never billed
+  const from = new Date(inv.period_start * 1000).toISOString(), to = new Date(inv.period_end * 1000).toISOString();
+  const { data: used, error } = await db.rpc('company_usage_between', { p_company: p.company_id, p_from: from, p_to: to });
+  if (error) throw new Error(error.message);
+  const seats = Math.max(1, p.seats_billed ?? 1);
+  const extra = overageCount(Number(used) || 0, per * seats);
+  if (!extra) return 0;
+  const lines = await s.invoiceItems.list({ invoice: inv.id, limit: 100 });
+  if (lines.data.some(l => l.metadata?.ledrix === 'extra_inspections')) return 0;  // already added
+  const month = new Date(inv.period_start * 1000).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await s.invoiceItems.create({
+    customer: typeof inv.customer === 'string' ? inv.customer : inv.customer!.id, invoice: inv.id, currency: 'usd',
+    amount: extra * OVERAGE_CENTS, description: `${extra} inspection${extra === 1 ? '' : 's'} past your allowance in ${month} (${per * seats} included) × $5`,
+    metadata: { ledrix: 'extra_inspections', company_id: p.company_id, used: String(used), included: String(per * seats) },
+  });
+  return extra;
 }
 
 export { startPriceKey };

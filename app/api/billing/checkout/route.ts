@@ -1,6 +1,6 @@
 // /api/billing/checkout — the company OWNER adds a payment method (mockup screen 4): a Stripe-hosted Checkout for a
 // per-inspector monthly subscription. Quantity = seats (members who aren't Office, #158). The trial carries over (Stripe
-// bills at its end). The launch $79 → $119 step is set by the webhook once the subscription exists.
+// bills at its end). The launch $99 → $149 step (re-priced 2026-12-19) is set by the webhook once the subscription exists.
 import { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { SITE, admin, caller, configured, fail, planRow, priceId, seatCount, startPriceKey, stripe } from '@/lib/billing/server';

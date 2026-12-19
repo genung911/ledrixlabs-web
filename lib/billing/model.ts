@@ -2,20 +2,30 @@
 // 13QNuHGzRGv2t2GdyextR4 "Approved"; SQL #158 company_plans). No I/O: the API routes, the Plan & billing page and the
 // workspace banner all read these, and scripts/verify-billing.mjs runs them directly.
 //
-//   $119 per inspector per month. Launch window: $79 for 6 months, then $119 (a Stripe schedule steps it).
-//   Early adopters (an invite code): 60 days free, then $79 for as long as they stay. 'comp' = Ledrix's own, free.
+//   RE-PRICED 2026-12-19 (owner; DECISIONS "Inspect price"; billing mockup QR3h3Wtr1diTQK6pnqezrg "Approved"):
+//   $149 per inspector per month with 40 inspections each. Launch window: $99 with 30 each for 6 months, then $149 with 40
+//   (a Stripe schedule steps it). Early adopters (an invite code): 60 days free, then $99 with 30 for as long as they stay.
+//   The inspections are SHARED across the company (40 × inspectors); each one past that is $5, added to the next invoice
+//   (SQL #201 counts them). Photos and findings are never counted. 'comp' = Ledrix's own, free.
 //   Seats = members whose role isn't Office. Unpaid: 7 days of grace, then read-only (the server enforces it, #158).
 
 export type PlanKind = 'launch' | 'standard' | 'early' | 'comp';
 export type PlanStateName = 'trial' | 'active' | 'grace' | 'read_only' | 'comp' | 'none';
+/** This billing month's inspections (#201): counted once, when first worked; shared across the company. */
+export type PlanUsage = { from: string; to: string; used: number; per_seat: number | null; included: number | null;
+  by_inspector: { name: string; n: number }[] };
 export type PlanState = {
   state: PlanStateName; kind?: PlanKind | null; trial_ends_at?: string | null; grace_ends_at?: string | null;
-  subscribed?: boolean; seats?: number; is_owner?: boolean;
+  subscribed?: boolean; seats?: number; is_owner?: boolean; usage?: PlanUsage | null;
 };
 
-export const PRICE_KEY = { full: 'ledrix_inspect_monthly_119', intro: 'ledrix_inspect_monthly_79' } as const;
-export const FULL_CENTS = 11900;
-export const INTRO_CENTS = 7900;
+export const PRICE_KEY = { full: 'ledrix_inspect_monthly_149', intro: 'ledrix_inspect_monthly_99' } as const;
+export const FULL_CENTS = 14900;
+export const INTRO_CENTS = 9900;
+/** Inspections included per inspector each month (shared across the company). */
+export const PER_SEAT = { full: 40, intro: 30 } as const;
+/** Each inspection past the company's included total. */
+export const OVERAGE_CENTS = 500;
 export const LAUNCH_INTRO_MONTHS = 6;
 
 /** Which Stripe price a company starts on. Comp never checks out. */
@@ -25,7 +35,7 @@ export function startPriceKey(kind: PlanKind | null | undefined): string | null 
   return PRICE_KEY.intro;                       // launch (steps to full after 6 months) and early (stays)
 }
 
-/** Does this kind step from $79 to $119? Only the launch window. */
+/** Does this kind step from $99 to $149? Only the launch window. */
 export const stepsUp = (kind: PlanKind | null | undefined) => kind === 'launch';
 
 /** The date the launch price steps up: 6 months after billing starts (the trial's end, else now). */
@@ -64,16 +74,40 @@ export function daysLeft(iso: string | null | undefined, nowMs: number): number 
 /** The price line on Plan & billing. */
 export function priceLine(kind: PlanKind | null | undefined): string {
   if (kind === 'comp') return 'Free (Ledrix)';
-  if (kind === 'early') return `${money(INTRO_CENTS)} per inspector / month, for as long as you stay`;
-  if (kind === 'standard') return `${money(FULL_CENTS)} per inspector / month`;
-  return `${money(INTRO_CENTS)} per inspector / month for ${LAUNCH_INTRO_MONTHS} months, then ${money(FULL_CENTS)}`;
+  const over = `; past that, ${money(OVERAGE_CENTS)} an inspection`;
+  if (kind === 'early') return `${money(INTRO_CENTS)} per inspector / month with ${PER_SEAT.intro} inspections each, for as long as you stay${over}`;
+  if (kind === 'standard') return `${money(FULL_CENTS)} per inspector / month with ${PER_SEAT.full} inspections each${over}`;
+  return `${money(INTRO_CENTS)} per inspector / month with ${PER_SEAT.intro} inspections each for ${LAUNCH_INTRO_MONTHS} months, then ${money(FULL_CENTS)} with ${PER_SEAT.full}${over}`;
+}
+
+/** Included per inspector (#201 plan_included_per_seat): the seats' price says it; before checkout, the kind. Null = comp. */
+export function includedPerSeat(kind: PlanKind | null | undefined, seatPriceKey?: string | null): number | null {
+  if (kind === 'comp') return null;
+  if (seatPriceKey) return seatPriceKey === PRICE_KEY.intro ? PER_SEAT.intro : PER_SEAT.full;
+  return kind === 'launch' || kind === 'early' ? PER_SEAT.intro : PER_SEAT.full;
+}
+
+/** Inspections past the company's included total (never negative). */
+export const overageCount = (used: number, included: number | null | undefined) =>
+  included == null ? 0 : Math.max(0, Math.floor(used) - Math.floor(included));
+
+/** The meter's words: "64 of 90 inspections" + "26 left" or "7 past your allowance · $35 on your next bill". */
+export function usageWords(u: PlanUsage | null | undefined): { head: string; sub: string; over: boolean; pct: number } | null {
+  if (!u || u.included == null) return null;
+  const over = overageCount(u.used, u.included);
+  return {
+    head: `${u.used} of ${u.included} inspections`,
+    sub: over ? `${over} past your allowance · ${money(OVERAGE_CENTS)} each = ${money(over * OVERAGE_CENTS)} on your next bill`
+      : `${u.included - u.used} left · shared by your team`,
+    over: over > 0, pct: u.included > 0 ? Math.min(100, Math.round((u.used / u.included) * 100)) : 100,
+  };
 }
 
 /** The short value on the Price row (fits a phone); priceLine says it in full under the group. */
 export function shortPrice(kind: PlanKind | null | undefined): string {
   if (kind === 'comp') return 'Free';
-  if (kind === 'early') return `${money(INTRO_CENTS)} / mo`;
-  if (kind === 'standard') return `${money(FULL_CENTS)} / mo`;
+  if (kind === 'early') return `${money(INTRO_CENTS)} / mo · ${PER_SEAT.intro} each`;
+  if (kind === 'standard') return `${money(FULL_CENTS)} / mo · ${PER_SEAT.full} each`;
   return `${money(INTRO_CENTS)}, then ${money(FULL_CENTS)}`;
 }
 
