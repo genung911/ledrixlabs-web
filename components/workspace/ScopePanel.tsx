@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, Empty, Loading, formatWhen } from './ui';
 import type { EditLock } from './FindingEditor';
-import { gateOfRow, gateRowAction, gateStoreKey } from '@/lib/scope/core/taxonomy/gates';
+import { conditionAfterRemoval, gateOfRow, gateRowAction, gateStoreKey } from '@/lib/scope/core/taxonomy/gates';
 import { buildScope, gatesOfTemplate, locateItem, otherBuildingsOf, type OtherBuilding, holderOf, sectionAccess, valueId, valueMapOf, type Utilities, type AreaLimitView, type ScopeRow, type ServerValue, type SpecField, type TeamLike, type ValueMap } from '@/lib/scope/model';
 import { loadHouseFacts, loadTemplate, loadUtilities, loadValues, putValue } from '@/lib/scope/api';
 import { CONDITION_OK, joinSpecPicks, limitationReasonOf, nextConditionValues } from '@/lib/scope/core/taxonomy/scopeRules';
@@ -129,6 +129,12 @@ export function ScopePanel({ inspectionId, team, names, lock, counts, onOpenFind
     if (!act) return;
     const r = await putValue(inspectionId, { key, kind: 'limitation', section: row.section,
       value: act.act === 'set' ? { cause: act.cause, at: new Date().toISOString(), kind: 'not_inspected' } : null, baseSeq: cur?.seq ?? null });
+    // A removal replaces a partial view recorded on the same row ("No attic" over a seeded "Viewed from Hatch") — the phone's rule.
+    if (r.kind === 'saved' && act.act === 'set' && row.condition) {
+      const keep = conditionAfterRemoval(gate, row.condition.values);
+      if (keep) await putValue(inspectionId, { key: row.condition.key, kind: 'condition', section: row.section,
+        value: { label: row.node.label, values: keep }, baseSeq: row.condition.seq });
+    }
     if (r.kind === 'saved') await load();
   };
   const tapSpec = (row: ScopeRow, f: SpecField, option: string) => {

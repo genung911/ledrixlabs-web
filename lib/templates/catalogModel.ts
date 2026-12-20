@@ -91,14 +91,24 @@ function fieldOptions(tree: InspectionTemplate, field: string): string[] | null 
   return found;
 }
 
-/** The equipment type's rule as this template can carry it: only answers the template offers; null if none. */
-export function ruleFor(tree: InspectionTemplate, type: CatalogEquipmentType): { field: string; anyOf: string[] } | null {
+/** The equipment type's rule as this template can carry it: only answers the template offers; null if none. A rule with a
+ *  second answer (`and` — Heating's Fuel, 2026-12-17) keeps it only when the template offers that field too; a template
+ *  without the Fuel field carries no rule rather than half of one (it would claim every fuel's parts). */
+export function ruleFor(tree: InspectionTemplate, type: CatalogEquipmentType): { field: string; anyOf: string[]; and?: { field: string; anyOf: string[] } } | null {
   if (!type.equipmentRule) return null;
   const opts = fieldOptions(tree, type.equipmentRule.field);
   if (!opts) return null;
   const anyOf = type.equipmentRule.anyOf.filter(v => opts.includes(v));
-  return anyOf.length ? { field: type.equipmentRule.field, anyOf } : null;
+  if (!anyOf.length) return null;
+  const and = type.equipmentRule.and;
+  if (!and) return { field: type.equipmentRule.field, anyOf };
+  const andOpts = fieldOptions(tree, and.field);
+  const andAnyOf = (andOpts ?? []).length ? and.anyOf.filter(v => andOpts!.includes(v)) : [];
+  return andAnyOf.length ? { field: type.equipmentRule.field, anyOf, and: { field: and.field, anyOf: andAnyOf } } : null;
 }
+/** The rule in the template grammar (templateOps.Predicate): one answer, or `all` of the two. */
+const appliesWhenOf = (r: { field: string; anyOf: string[]; and?: { field: string; anyOf: string[] } }) =>
+  r.and ? { all: [{ field: r.field, anyOf: r.anyOf }, { field: r.and.field, anyOf: r.and.anyOf }] } : { field: r.field, anyOf: r.anyOf };
 
 /** Where picks land: the equipment type's group (made if missing) when the system has groups or no items yet;
  *  the system itself when it has items but no groups. */
@@ -138,7 +148,7 @@ export function catalogOps(tree: InspectionTemplate, system: TemplateNode, typeI
       condition: p.condition,                          // explicit both ways — a missing value means ON in the app
       catalogRef: catalogRefOf(type.id, c.id),
       ...(p.details && c.details?.length ? { attributes: [{ id: 'details', label: detailsLabelOf(c), values: [...c.details], multi: false }] } : {}),
-      ...(rule ? { appliesWhen: rule } as unknown as Partial<TemplateNode> : {}),
+      ...(rule ? { appliesWhen: appliesWhenOf(rule) } as unknown as Partial<TemplateNode> : {}),
     };
     out.push({ op: 'addNode', parentId, node });
   }

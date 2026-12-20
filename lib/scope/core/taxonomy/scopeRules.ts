@@ -154,13 +154,22 @@ export function scopeRowsOf(sub: TemplateNode, pairMap: Map<string, TemplateNode
 // ── What a component answers (from materialGap) ─────────────────────────────────────────────────────────────────
 /** Reserved attribute id for the METHOD axis. */
 export const METHOD_ATTR_ID = '__method';
-export const factFieldsOf = (n: TemplateNode | null | undefined): { key: string; label: string; legacyKey?: string }[] => {
+/** Is a field with `askWhen` asked now? Its own item's other answer, read through `read`, holds one of the listed values
+ *  (whole entries). No `read` (a caller that cannot read answers): asked, as before. */
+const askedNow = (n: TemplateNode, a: { askWhen?: { attr: string; includes: readonly string[] } }, read?: (key: string) => string | undefined): boolean => {
+  const aw = a.askWhen;
+  if (!aw || !read) return true;
+  const want = aw.includes.map(x => String(x).trim().toLowerCase());
+  return String(read(specStoreKey(n, aw.attr)) ?? '').split(',').map(x => x.trim().toLowerCase()).some(e => !!e && want.includes(e));
+};
+export const factFieldsOf = (n: TemplateNode | null | undefined, read?: (key: string) => string | undefined): { key: string; label: string; legacyKey?: string }[] => {
   if (!n) return [];
   const axes = componentAxes(n);
   const withLegacy = (attrId: string) => { const l = specLegacyKey(n, attrId); return l ? { legacyKey: l } : {}; };
   // An OPTIONAL attribute (`optional: true`, 2026-11-03 — a mini-split head's Location: "Unknown" never blocks) is
-  // asked for, never owed.
-  const fields: { key: string; label: string; legacyKey?: string }[] = axes.attributes.filter(a => (a as any).optional !== true).map(a => ({ key: specStoreKey(n, a.id), label: a.label, ...withLegacy(a.id) }));
+  // asked for, never owed. A field ASKED ONLY WHEN another answer holds (`askWhen` — the water heater's Fuel, not asked for
+  // a heat pump, 2026-12-17) is owed only while it is asked; until that other answer is given, that one is what's owed.
+  const fields: { key: string; label: string; legacyKey?: string }[] = axes.attributes.filter(a => (a as any).optional !== true && askedNow(n, a as any, read)).map(a => ({ key: specStoreKey(n, a.id), label: a.label, ...withLegacy(a.id) }));
   if (axes.method.length) fields.push({ key: specStoreKey(n, METHOD_ATTR_ID), label: 'Method', ...withLegacy(METHOD_ATTR_ID) });
   return fields;
 };
@@ -175,11 +184,25 @@ export const fieldAnswered = (read: (key: string) => string | undefined, f: { ke
  *  Such a component is described once ANY of its fields is answered (2026-11-22). */
 export const describedBy = (n: TemplateNode | null | undefined, read: (key: string) => string | undefined): boolean => {
   if (!n) return false;
-  const owed = factFieldsOf(n);
+  const owed = factFieldsOf(n, read);
   if (owed.length) return owed.every(f => fieldAnswered(read, f));
   const optional = componentAxes(n).attributes.filter(a => (a as any).optional === true)
     .map(a => { const l = specLegacyKey(n, a.id); return { key: specStoreKey(n, a.id), ...(l ? { legacyKey: l } : {}) }; });
   return optional.some(f => fieldAnswered(read, f));
+};
+/** NONE SETTLES THE ITEM (owner 2026-12-18, Blue Hill Ln, Expansion Tank: "If I choose none on something, it should remove the
+ *  need for a function/operation status and put none on the report"; mockup LhyE4g3wWQWHjrFck7oYQm "Approve"): every field
+ *  the item owes is answered, and every pick is None — there is nothing there to judge, so no Satisfactory is owed. The
+ *  report prints the answer as it is ("None"). */
+export const settledByNone = (n: TemplateNode | null | undefined, read: (key: string) => string | undefined): boolean => {
+  if (!n) return false;
+  const owed = factFieldsOf(n, read);
+  if (!owed.length) return false;
+  return owed.every(f => {
+    const v = read(f.key) ?? (f.legacyKey ? read(f.legacyKey) : undefined);
+    const picks = String(v ?? '').split(SPEC_DELIM).map(x => x.trim()).filter(Boolean);
+    return picks.length > 0 && picks.every(x => x === 'None');
+  });
 };
 /** Which node carries this component's MATERIAL axis: itself, or its legacy paired sibling. */
 export function materialNodeFor(node: TemplateNode, paired: TemplateNode | undefined): TemplateNode | null {

@@ -119,7 +119,9 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
     const attrs = n.attributes ?? [];
     if (n.kind === 'component' && attrs.length) {
       const want = fields.get(base);
-      const picked = [...(want ?? [])].map(a => (a === null ? attrs[0]?.id : a)).filter((a, i, all): a is string => !!a && all.indexOf(a) === i && attrs.some((x: { id: string }) => x.id === a));
+      const picked = [...(want ?? [])].map(a => (a === null ? attrs[0]?.id : a)).filter((a, i, all): a is string => !!a && all.indexOf(a) === i && attrs.some((x: { id: string }) => x.id === a))
+        // In the item's own field order, never the order the rules happen to read them (Fuel before Type, 2026-12-17).
+        .sort((x, y) => attrs.findIndex((f: { id: string }) => f.id === x) - attrs.findIndex((f: { id: string }) => f.id === y));
       const q = (attrId: string, shapes: boolean): WhatsHereQuestion => ({ section: sys.label, systemId: sys.id, systemLabel: sys.label, node: n, attrId, shapes });
       const preds = gated.has(base) ? specPredsOf(base) : null;
       for (const attrId of picked) {
@@ -150,6 +152,9 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
     if (parents.some(i => i < 0)) continue;
     const at = Math.max(...parents);
     let i = at + 1;
+    // After the parent's own item's other questions (Heating's Fuel right after its Type, 2026-12-17), then after the
+    // follow-ups already placed.
+    while (i < out.length && !out[i].followUp && out[i].node.id === out[at].node.id) i++;
     while (i < out.length && out[i].followUp) i++;
     out.splice(i, 0, { ...f, section: out[at].section, followUp: { ...f.followUp!, parent: questionKey(out[at]) } });
   }
@@ -194,7 +199,10 @@ export function askWhenHolds(a: { id: string; askWhen?: { attr: string; includes
 function isParent(o: WhatsHereQuestion, f: WhatsHereQuestion, p: SpecPredicate): boolean {
   const [host, a] = p.specNodeId.split('::');
   const attr = a ?? (typeof p.attr === 'string' && p.attr ? p.attr : undefined);
-  return !o.followUp && baseIdOf(o.node.id) === host && instanceOrdinal(o.node.id) === instanceOrdinal(f.node.id)
+  // A FOLLOW-UP MAY HOLD ANOTHER'S ANSWER (owner 2026-12-18, Blue Hill Ln: Send's review stopped on Filter, which owed its
+  // Size, and nothing asked it — Filter waits on Distribution, which itself waits on the heating Type, and only a plain
+  // question could be a parent). A chained follow-up is asked once its parent is answered; its parent, once its own is.
+  return !(o.node.id === f.node.id && o.attrId === f.attrId) && baseIdOf(o.node.id) === host && instanceOrdinal(o.node.id) === instanceOrdinal(f.node.id)
     && o.attrId === (attr ?? o.node.attributes?.[0]?.id);
 }
 

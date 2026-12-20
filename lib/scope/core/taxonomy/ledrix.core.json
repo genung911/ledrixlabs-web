@@ -1,7 +1,7 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.16.2",
+  "packVersion": "2026.12.18.3",
   "revision": 288,
   "locale": "en-US",
   "severityVocabulary": [
@@ -39,20 +39,36 @@
           "attributes": [
             {
               "id": "fuel_source",
-              "label": "Heating System Type",
+              "label": "Type",
               "values": [
-                "Gas Furnace",
-                "Electric Furnace",
-                "Electric Baseboard",
-                "Electric Wall Heater",
+                "Furnace",
                 "Heat Pump",
                 "Ductless Mini-Split",
-                "Propane",
-                "Oil Furnace",
                 "Hot Water Boiler",
                 "Steam Boiler",
-                "Radiant Heat"
+                "Radiant Heat",
+                "Electric Baseboard",
+                "Electric Wall Heater"
               ]
+            },
+            {
+              "id": "fuel",
+              "label": "Fuel",
+              "values": [
+                "Natural Gas",
+                "Propane",
+                "Oil",
+                "Electric"
+              ],
+              "askWhen": {
+                "attr": "fuel_source",
+                "includes": [
+                  "Furnace",
+                  "Hot Water Boiler",
+                  "Steam Boiler",
+                  "Radiant Heat"
+                ]
+              }
             },
             {
               "id": "location",
@@ -206,9 +222,17 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "Gas Furnace",
+                "Furnace"
+              ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Natural Gas",
                 "Propane",
-                "Oil Furnace"
+                "Oil"
               ],
               "exact": true,
               "typeFirst": true
@@ -289,10 +313,7 @@
                 {
                   "specNodeId": "hvac_heating::fuel_source",
                   "includesAny": [
-                    "Gas Furnace",
-                    "Electric Furnace",
-                    "Propane",
-                    "Oil Furnace",
+                    "Furnace",
                     "Heat Pump"
                   ],
                   "values": [
@@ -344,7 +365,21 @@
               ],
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "distribution",
+            "words": {
+              "Forced Air (Ducts)": "Forced-air",
+              "Baseboard Electric": "Electric baseboard",
+              "Radiators (Hot Water)": "Hot-water radiator",
+              "Radiators (Steam)": "Steam radiator",
+              "Hydronic Baseboard (Fin-Tube)": "Hydronic baseboard",
+              "Ductless": "Ductless",
+              "Radiant Floor": "Radiant floor",
+              "Fan Coil Units": "Fan-coil"
+            }
+          }
         },
         {
           "id": "hvac_ducts",
@@ -408,7 +443,16 @@
           "walkZones": [
             "attic",
             "interior"
-          ]
+          ],
+          "nameFrom": {
+            "field": "type",
+            "noun": "ductwork",
+            "words": {
+              "Flexible": "Flex",
+              "Sheet Metal": "Sheet-metal",
+              "Duct Board": "Duct-board"
+            }
+          }
         },
         {
           "id": "hvac_thermostat",
@@ -444,7 +488,15 @@
               ],
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "thermostat",
+            "words": {
+              "Smart (Nest / Ecobee)": "Smart",
+              "Multi-Zone": "Multi-zone"
+            }
+          }
         },
         {
           "id": "hvac_filter",
@@ -492,7 +544,7 @@
               ]
             }
           ],
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "hvac_distribution",
@@ -513,7 +565,11 @@
               "exact": true,
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "size",
+            "noun": "filter"
+          }
         },
         {
           "id": "hvac_filter_location",
@@ -539,7 +595,438 @@
               ]
             }
           ],
+          "condition": false,
+          "requires": [
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ]
+        },
+        {
+          "id": "hvac_filter_16x25x1",
+          "label": "16x25x1 filter",
+          "keywords": [
+            "16x25x1 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
           "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "16x25x1"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "16x25x1"
+          }
+        },
+        {
+          "id": "hvac_filter_20x25x1",
+          "label": "20x25x1 filter",
+          "keywords": [
+            "20x25x1 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "20x25x1"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "20x25x1"
+          }
+        },
+        {
+          "id": "hvac_filter_16x20x1",
+          "label": "16x20x1 filter",
+          "keywords": [
+            "16x20x1 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "16x20x1"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "16x20x1"
+          }
+        },
+        {
+          "id": "hvac_filter_20x20x1",
+          "label": "20x20x1 filter",
+          "keywords": [
+            "20x20x1 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "20x20x1"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "20x20x1"
+          }
+        },
+        {
+          "id": "hvac_filter_14x25x1",
+          "label": "14x25x1 filter",
+          "keywords": [
+            "14x25x1 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "14x25x1"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "14x25x1"
+          }
+        },
+        {
+          "id": "hvac_filter_16x25x4",
+          "label": "16x25x4 filter",
+          "keywords": [
+            "16x25x4 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "16x25x4"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "16x25x4"
+          }
+        },
+        {
+          "id": "hvac_filter_20x25x4",
+          "label": "20x25x4 filter",
+          "keywords": [
+            "20x25x4 filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [
+                "20x25x4"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size",
+            "value": "20x25x4"
+          }
+        },
+        {
+          "id": "hvac_filter_other",
+          "label": "Other filter",
+          "keywords": [
+            "other filter"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "hvac_filter",
+              "includes": [],
+              "unlisted": [
+                "16x25x1",
+                "20x25x1",
+                "16x20x1",
+                "20x20x1",
+                "14x25x1",
+                "16x25x4",
+                "20x25x4"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "size"
+            },
+            {
+              "specNodeId": "hvac_distribution",
+              "includes": [
+                "forced air",
+                "fan coil",
+                "ductless"
+              ]
+            },
+            {
+              "specNodeId": "hvac_heating::fuel_source",
+              "includes": [],
+              "unlisted": [
+                "Electric Baseboard",
+                "Electric Wall Heater",
+                "Ductless Mini-Split"
+              ],
+              "exact": true,
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "hvac_filter",
+            "attr": "size"
+          }
+        },
+        {
+          "id": "hvac_return_air",
+          "label": "Return Air Intake",
+          "keywords": [
+            "return air",
+            "return grille",
+            "return intake",
+            "filter grille",
+            "filter location",
+            "return air filter",
+            "blocked return",
+            "cold air return"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
           "requires": [
             {
               "specNodeId": "hvac_distribution",
@@ -614,14 +1101,34 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "gas",
-                "propane",
-                "oil furnace",
-                "boiler"
+                "Furnace",
+                "Hot Water Boiler",
+                "Steam Boiler"
               ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "flue / venting",
+            "words": {
+              "Metal B-Vent": "B-vent",
+              "PVC (High-Eff)": "PVC",
+              "Direct Vent (Sealed)": "Direct-vent",
+              "Single-Wall Metal": "Single-wall metal"
+            }
+          }
         },
         {
           "id": "hvac_furnace_condensate",
@@ -742,7 +1249,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "vent connector",
+            "words": {
+              "Double-wall (B-vent)": "B-vent"
+            }
+          }
         },
         {
           "id": "hvac_dataplate",
@@ -806,11 +1320,21 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "gas",
-                "propane",
-                "oil furnace",
-                "boiler"
+                "Furnace",
+                "Hot Water Boiler",
+                "Steam Boiler"
               ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
           ],
@@ -825,7 +1349,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "hvac_heating::fuel",
+            "noun": "burners",
+            "words": {
+              "Natural Gas": "Gas"
+            }
+          }
         },
         {
           "id": "hvac_heat_exchanger",
@@ -838,29 +1369,28 @@
           ],
           "kind": "spec",
           "origin": "core",
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Heat Exchanger",
-              "values": [
-                "Visible",
-                "Partially visible",
-                "Not visible"
-              ]
-            }
-          ],
           "condition": true,
           "limitations": [
-            "Not Visible"
+            "Not Visible",
+            "Partially Visible"
           ],
           "requires": [
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "gas",
-                "propane",
-                "oil furnace"
+                "Furnace"
               ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
           ]
@@ -911,11 +1441,21 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "gas",
-                "propane",
-                "oil furnace",
-                "boiler"
+                "Furnace",
+                "Hot Water Boiler",
+                "Steam Boiler"
               ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
           ]
@@ -938,24 +1478,18 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "Gas Furnace",
-                "Electric Furnace",
-                "Heat Pump",
-                "Propane",
-                "Oil Furnace"
+                "Furnace",
+                "Heat Pump"
               ],
               "unlisted": [
-                "Gas Furnace",
-                "Electric Furnace",
-                "Electric Baseboard",
-                "Electric Wall Heater",
+                "Furnace",
                 "Heat Pump",
                 "Ductless Mini-Split",
-                "Propane",
-                "Oil Furnace",
                 "Hot Water Boiler",
                 "Steam Boiler",
                 "Radiant Heat",
+                "Electric Baseboard",
+                "Electric Wall Heater",
                 "Boiler"
               ],
               "exact": true,
@@ -1022,24 +1556,18 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "Gas Furnace",
-                "Electric Furnace",
-                "Heat Pump",
-                "Propane",
-                "Oil Furnace"
+                "Furnace",
+                "Heat Pump"
               ],
               "unlisted": [
-                "Gas Furnace",
-                "Electric Furnace",
-                "Electric Baseboard",
-                "Electric Wall Heater",
+                "Furnace",
                 "Heat Pump",
                 "Ductless Mini-Split",
-                "Propane",
-                "Oil Furnace",
                 "Hot Water Boiler",
                 "Steam Boiler",
                 "Radiant Heat",
+                "Electric Baseboard",
+                "Electric Wall Heater",
                 "Boiler"
               ],
               "exact": true,
@@ -1048,14 +1576,23 @@
           ],
           "typeTitle": {
             "field": "hvac_heating::fuel_source",
-            "map": {
-              "Propane": "Propane Furnace"
+            "fuel": {
+              "field": "hvac_heating::fuel",
+              "onlyFor": [
+                "Furnace"
+              ],
+              "map": {
+                "Natural Gas": "Gas",
+                "Propane": "Propane",
+                "Oil": "Oil",
+                "Electric": "Electric"
+              }
             },
             "prefix": {
               "field": "hvac_furnace_eff",
               "onlyFor": [
                 "Gas Furnace",
-                "Propane",
+                "Propane Furnace",
                 "Oil Furnace"
               ],
               "map": {
@@ -1140,8 +1677,17 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "Oil Furnace"
+                "Furnace"
               ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
           ]
@@ -1260,7 +1806,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "expansion tank"
+          }
         },
         {
           "id": "hvac_boiler_relief",
@@ -1547,7 +2097,15 @@
             {
               "specNodeId": "hvac_heating::fuel_source",
               "includes": [
-                "Electric Furnace"
+                "Furnace"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "hvac_heating::fuel",
+              "includes": [
+                "Electric"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -1722,6 +2280,15 @@
             "hvac_ducts",
             "hvac_filter",
             "hvac_filter_location",
+            "hvac_filter_16x25x1",
+            "hvac_filter_20x25x1",
+            "hvac_filter_16x20x1",
+            "hvac_filter_20x20x1",
+            "hvac_filter_14x25x1",
+            "hvac_filter_16x25x4",
+            "hvac_filter_20x25x4",
+            "hvac_filter_other",
+            "hvac_return_air",
             "attic_older_asbestos_ductwrap"
           ]
         },
@@ -2084,7 +2651,11 @@
               "typeFirst": true
             }
           ],
-          "countLabel": "cooling systems"
+          "countLabel": "cooling systems",
+          "nameFrom": {
+            "field": "refrigerant",
+            "noun": "condenser"
+          }
         },
         {
           "id": "hvac_compressor",
@@ -2231,7 +2802,11 @@
               "exact": true,
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "type",
+            "noun": "service disconnect"
+          }
         },
         {
           "id": "hvac_win_operation",
@@ -2527,7 +3102,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "refrigerant",
+            "noun": "outdoor unit"
+          }
         },
         {
           "id": "hvac_ms_unit_age",
@@ -2657,7 +3236,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "disconnect"
+          }
         },
         {
           "id": "hvac_ms_condensate",
@@ -3912,7 +4495,7 @@
       "nodes": [
         {
           "id": "plumb_supply",
-          "label": "Supply Material",
+          "label": "Visible Supply Piping — Material",
           "keywords": [
             "supply line",
             "copper pipe",
@@ -3928,7 +4511,7 @@
           "attributes": [
             {
               "id": "spec",
-              "label": "Supply Material",
+              "label": "Visible Supply Piping — Material",
               "values": [
                 "Copper",
                 "PEX",
@@ -4172,7 +4755,16 @@
           "condition": true,
           "limitations": [
             "Not Located"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "main shutoff",
+            "words": {
+              "Ball Valve": "Ball-valve",
+              "Gate Valve": "Gate-valve",
+              "Curb Stop Only": "Curb-stop"
+            }
+          }
         },
         {
           "id": "plumb_flow",
@@ -4235,7 +4827,7 @@
         },
         {
           "id": "plumb_drain",
-          "label": "Drain Material",
+          "label": "Visible Drain Piping — Material",
           "keywords": [
             "drain",
             "abs pipe",
@@ -4248,7 +4840,7 @@
           "attributes": [
             {
               "id": "spec",
-              "label": "Drain Material",
+              "label": "Visible Drain Piping — Material",
               "values": [
                 "PVC",
                 "ABS",
@@ -4601,7 +5193,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "sink_material",
+            "noun": "sinks",
+            "words": {
+              "Composite / Granite": "Composite",
+              "Porcelain / Cast Iron": "Cast-iron"
+            }
+          }
         },
         {
           "id": "plumb_toilets",
@@ -4637,7 +5237,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "toilets",
+            "words": {
+              "Tank": "Two-piece"
+            }
+          }
         },
         {
           "id": "plumb_tubshower",
@@ -4722,11 +5329,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "hose bibs"
+          }
         },
         {
           "id": "plumb_gas",
-          "label": "Gas Piping",
+          "label": "Visible Gas Piping — Material",
           "keywords": [
             "gas supply",
             "gas line",
@@ -4742,7 +5353,7 @@
           "attributes": [
             {
               "id": "spec",
-              "label": "Gas Piping",
+              "label": "Visible Gas Piping — Material",
               "values": [
                 "Black Iron",
                 "Galvanized Steel",
@@ -4752,7 +5363,7 @@
               "multi": true
             }
           ],
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "house::gas",
@@ -4762,7 +5373,201 @@
               ],
               "exact": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "gas piping"
+          }
+        },
+        {
+          "id": "plumb_gas_black_iron",
+          "label": "Black iron gas piping",
+          "keywords": [
+            "black iron gas piping",
+            "black iron"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas",
+              "includes": [
+                "Black Iron"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas",
+            "attr": "spec",
+            "value": "Black Iron"
+          }
+        },
+        {
+          "id": "plumb_gas_galvanized",
+          "label": "Galvanized gas piping",
+          "keywords": [
+            "galvanized gas piping"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas",
+              "includes": [
+                "Galvanized Steel"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas",
+            "attr": "spec",
+            "value": "Galvanized Steel"
+          }
+        },
+        {
+          "id": "plumb_gas_csst",
+          "label": "CSST gas piping",
+          "keywords": [
+            "csst gas piping",
+            "csst"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas",
+              "includes": [
+                "CSST"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas",
+            "attr": "spec",
+            "value": "CSST"
+          }
+        },
+        {
+          "id": "plumb_gas_copper",
+          "label": "Copper gas piping",
+          "keywords": [
+            "copper gas piping"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas",
+              "includes": [
+                "Copper"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas",
+            "attr": "spec",
+            "value": "Copper"
+          }
+        },
+        {
+          "id": "plumb_gas_other",
+          "label": "Other gas piping",
+          "keywords": [
+            "other gas piping"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas",
+              "includes": [],
+              "unlisted": [
+                "Black Iron",
+                "Galvanized Steel",
+                "CSST",
+                "Copper"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas",
+            "attr": "spec"
+          }
         },
         {
           "id": "plumb_gas_csst_bond",
@@ -4833,7 +5638,7 @@
               "optional": true
             }
           ],
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "house::gas",
@@ -4844,7 +5649,164 @@
               "exact": true
             }
           ],
-          "layout": "row"
+          "layout": "row",
+          "nameFrom": {
+            "field": "spec",
+            "noun": "appliance connectors",
+            "words": {
+              "Hard-Piped": "Hard-piped"
+            }
+          }
+        },
+        {
+          "id": "plumb_gas_connectors_flex_stainless",
+          "label": "Flexible stainless connectors",
+          "keywords": [
+            "flexible stainless connectors"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas_connectors",
+              "includes": [
+                "Flexible Stainless"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas_connectors",
+            "attr": "spec",
+            "value": "Flexible Stainless"
+          }
+        },
+        {
+          "id": "plumb_gas_connectors_uncoated_brass",
+          "label": "Uncoated brass connectors",
+          "keywords": [
+            "uncoated brass connectors"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas_connectors",
+              "includes": [
+                "Uncoated Brass"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas_connectors",
+            "attr": "spec",
+            "value": "Uncoated Brass"
+          }
+        },
+        {
+          "id": "plumb_gas_connectors_hard_piped",
+          "label": "Hard-piped connections",
+          "keywords": [
+            "hard-piped connections"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas_connectors",
+              "includes": [
+                "Hard-Piped"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas_connectors",
+            "attr": "spec",
+            "value": "Hard-Piped"
+          }
+        },
+        {
+          "id": "plumb_gas_connectors_other",
+          "label": "Other appliance connectors",
+          "keywords": [
+            "other appliance connectors"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_gas_connectors",
+              "includes": [],
+              "unlisted": [
+                "Flexible Stainless",
+                "Uncoated Brass",
+                "Hard-Piped"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "spec"
+            },
+            {
+              "specNodeId": "house::gas",
+              "includes": [
+                "Natural gas",
+                "Propane"
+              ],
+              "exact": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_gas_connectors",
+            "attr": "spec"
+          }
         },
         {
           "id": "plumb_gas_shutoff",
@@ -4965,9 +5927,18 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Oil",
-                "Oil-Fired"
-              ]
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Oil"
+              ],
+              "exact": true
             }
           ]
         },
@@ -5097,7 +6068,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "drain",
+            "noun": "drain traps",
+            "words": {
+              "Chrome / Metal": "Chrome"
+            }
+          }
         },
         {
           "id": "laundry_washer",
@@ -5318,7 +6296,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "propane tank",
+            "words": {
+              "Above ground": "Above-ground",
+              "Cylinders": "Cylinder"
+            }
+          }
         },
         {
           "id": "plumb_well",
@@ -5359,7 +6345,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "well pump"
+          }
         },
         {
           "id": "plumb_pressure_tank",
@@ -5399,7 +6389,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "pressure tank"
+          }
         },
         {
           "id": "plumb_era_asbestos_pipe_wrap",
@@ -5464,7 +6458,7 @@
       "subsystems": [
         {
           "id": "plumbing__supply",
-          "name": "Supply",
+          "name": "Visible Supply Piping",
           "nodeIds": [
             "plumb_supply",
             "plumb_sup_copper",
@@ -5487,7 +6481,7 @@
         },
         {
           "id": "plumbing__drain_waste_vent",
-          "name": "Drain · Waste · Vent",
+          "name": "Visible Drain · Waste · Vent",
           "nodeIds": [
             "plumb_drain",
             "plumb_dwv_pvc",
@@ -5522,11 +6516,20 @@
         },
         {
           "id": "plumbing__fuel_gas",
-          "name": "Fuel · Gas",
+          "name": "Visible Gas Piping",
           "nodeIds": [
             "plumb_gas",
+            "plumb_gas_black_iron",
+            "plumb_gas_galvanized",
+            "plumb_gas_csst",
+            "plumb_gas_copper",
+            "plumb_gas_other",
             "plumb_gas_csst_bond",
             "plumb_gas_connectors",
+            "plumb_gas_connectors_flex_stainless",
+            "plumb_gas_connectors_uncoated_brass",
+            "plumb_gas_connectors_hard_piped",
+            "plumb_gas_connectors_other",
             "plumb_gas_shutoff",
             "plumb_dryer_gas_shutoff",
             "plumb_gas_meter",
@@ -5588,17 +6591,50 @@
           "attributes": [
             {
               "id": "type",
-              "label": "Type & Fuel",
+              "label": "Type",
               "values": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Electric",
-                "Tank — Oil",
-                "Tankless — Natural Gas",
-                "Tankless — Propane",
-                "Tankless — Electric",
+                "Tank",
+                "Tankless",
                 "Heat Pump (Hybrid)",
                 "Solar Assisted"
+              ]
+            },
+            {
+              "id": "fuel",
+              "label": "Fuel",
+              "values": [
+                "Natural Gas",
+                "Propane",
+                "Electric",
+                "Oil"
+              ],
+              "askWhen": {
+                "attr": "type",
+                "includes": [
+                  "Tank",
+                  "Tankless",
+                  "Solar Assisted"
+                ]
+              },
+              "offeredWhen": [
+                {
+                  "specNodeId": "plumb_wh_type::type",
+                  "equals": "Tankless",
+                  "values": [
+                    "Natural Gas",
+                    "Propane",
+                    "Electric"
+                  ]
+                },
+                {
+                  "specNodeId": "plumb_wh_type::type",
+                  "equals": "Solar Assisted",
+                  "values": [
+                    "Electric",
+                    "Natural Gas",
+                    "Propane"
+                  ]
+                }
               ]
             },
             {
@@ -5612,7 +6648,14 @@
                 "75 Gallon",
                 "80 Gallon"
               ],
-              "optional": true
+              "askWhen": {
+                "attr": "type",
+                "includes": [
+                  "Tank",
+                  "Heat Pump (Hybrid)",
+                  "Solar Assisted"
+                ]
+              }
             },
             {
               "id": "enclosure",
@@ -5695,7 +6738,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas"
+                "Tank"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5718,7 +6769,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Propane"
+                "Tank"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Propane"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5741,7 +6800,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Electric"
+                "Tank"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Electric"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5764,7 +6831,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Oil"
+                "Tank"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Oil"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5787,7 +6862,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tankless — Natural Gas"
+                "Tankless"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5810,7 +6893,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tankless — Propane"
+                "Tankless"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Propane"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5833,7 +6924,15 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tankless — Electric"
+                "Tankless"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Electric"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -5979,7 +7078,7 @@
           ],
           "kind": "spec",
           "origin": "core",
-          "condition": true,
+          "condition": false,
           "requires": [
             {
               "specNodeId": "plumb_wh_type::type",
@@ -6006,6 +7105,256 @@
           ]
         },
         {
+          "id": "plumb_wh_water_lines_copper",
+          "label": "Copper water lines",
+          "keywords": [
+            "copper water lines"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "Hard Pipe — Copper"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "Hard Pipe — Copper"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_braided_stainless",
+          "label": "Braided stainless connectors",
+          "keywords": [
+            "braided stainless connectors"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "Flex — Braided Stainless"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "Flex — Braided Stainless"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_corrugated_copper",
+          "label": "Corrugated copper connectors",
+          "keywords": [
+            "corrugated copper connectors"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "Flex — Corrugated Copper"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "Flex — Corrugated Copper"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_pex",
+          "label": "PEX water lines",
+          "keywords": [
+            "pex water lines"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "PEX"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "PEX"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_cpvc",
+          "label": "CPVC water lines",
+          "keywords": [
+            "cpvc water lines"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "CPVC"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "CPVC"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_galvanized",
+          "label": "Galvanized water lines",
+          "keywords": [
+            "galvanized water lines"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [
+                "Galvanized"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector",
+            "value": "Galvanized"
+          }
+        },
+        {
+          "id": "plumb_wh_water_lines_other",
+          "label": "Other water lines",
+          "keywords": [
+            "other water lines"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "plumb_wh_water_lines",
+              "includes": [],
+              "unlisted": [
+                "Hard Pipe — Copper",
+                "Flex — Braided Stainless",
+                "Flex — Corrugated Copper",
+                "PEX",
+                "CPVC",
+                "Galvanized"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "connector"
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "answerOf": {
+            "node": "plumb_wh_water_lines",
+            "attr": "connector"
+          }
+        },
+        {
           "id": "plumb_wh_expansion",
           "label": "Expansion Tank",
           "keywords": [
@@ -6020,10 +7369,7 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Electric",
-                "Tank — Oil",
+                "Tank",
                 "Heat Pump (Hybrid)",
                 "Solar Assisted"
               ],
@@ -6054,14 +7400,6 @@
             "spillage",
             "venting"
           ],
-          "dependsOnSpec": {
-            "nodeId": "plumb_wh_type::type",
-            "includes": [
-              "gas",
-              "propane",
-              "oil"
-            ]
-          },
           "kind": "spec",
           "origin": "core",
           "attributes": [
@@ -6093,11 +7431,36 @@
           "requires": [
             {
               "specNodeId": "plumb_wh_type::type",
-              "includes": [],
-              "unlisted": [],
+              "includes": [
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true,
+              "typeFirst": true
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
+              ],
+              "exact": true,
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "flue / venting",
+            "words": {
+              "Atmospheric (Draft Hood)": "Atmospheric",
+              "Power Vent": "Power-vent",
+              "Direct Vent (Sealed)": "Direct-vent",
+              "Power Direct Vent": "Power direct-vent",
+              "Common Vent (Shared with Furnace)": "Common"
+            }
+          }
         },
         {
           "id": "plumb_wh_pan",
@@ -6115,10 +7478,7 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Electric",
-                "Tank — Oil",
+                "Tank",
                 "Heat Pump (Hybrid)",
                 "Solar Assisted"
               ],
@@ -6149,10 +7509,7 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Electric",
-                "Tank — Oil",
+                "Tank",
                 "Heat Pump (Hybrid)",
                 "Solar Assisted"
               ],
@@ -6209,10 +7566,18 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tankless — Natural Gas",
-                "Tankless — Propane"
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -6247,11 +7612,19 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Oil",
-                "Tankless — Natural Gas",
-                "Tankless — Propane"
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -6279,11 +7652,19 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tank — Natural Gas",
-                "Tank — Propane",
-                "Tank — Oil",
-                "Tankless — Natural Gas",
-                "Tankless — Propane"
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable"
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Natural Gas",
+                "Propane",
+                "Oil"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -6306,9 +7687,7 @@
             {
               "specNodeId": "plumb_wh_type::type",
               "includes": [
-                "Tankless — Natural Gas",
-                "Tankless — Propane",
-                "Tankless — Electric"
+                "Tankless"
               ],
               "exact": true,
               "whenUnanswered": "not_applicable"
@@ -6410,6 +7789,13 @@
           "nodeIds": [
             "plumb_wh_tpr",
             "plumb_wh_water_lines",
+            "plumb_wh_water_lines_copper",
+            "plumb_wh_water_lines_braided_stainless",
+            "plumb_wh_water_lines_corrugated_copper",
+            "plumb_wh_water_lines_pex",
+            "plumb_wh_water_lines_cpvc",
+            "plumb_wh_water_lines_galvanized",
+            "plumb_wh_water_lines_other",
             "plumb_wh_expansion",
             "plumb_wh_isolation",
             "plumb_wh_pan",
@@ -6457,7 +7843,7 @@
               ]
             }
           ],
-          "condition": true,
+          "condition": false,
           "limitations": [
             "Not Determined"
           ],
@@ -6509,7 +7895,11 @@
           "walkZones": [
             "exterior",
             "mechanical"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "service entrance"
+          }
         },
         {
           "id": "elec_svc_drop",
@@ -6725,7 +8115,8 @@
                 "Challenger",
                 "Pushmatic / Bulldog",
                 "Other"
-              ]
+              ],
+              "optional": true
             },
             {
               "id": "protection",
@@ -6782,7 +8173,17 @@
           "establishesAs": "elec_panel",
           "unitLabel": "Electrical Panel",
           "instanceScope": "group",
-          "countLabel": "panels"
+          "countLabel": "panels",
+          "nameFrom": {
+            "field": "brand",
+            "noun": "panel",
+            "words": {
+              "Eaton / Cutler-Hammer": "Eaton",
+              "Federal Pacific (Stab-Lok)": "Federal Pacific",
+              "Zinsco / Sylvania": "Zinsco",
+              "Pushmatic / Bulldog": "Pushmatic"
+            }
+          }
         },
         {
           "id": "elec_deadfront",
@@ -6828,16 +8229,7 @@
           ],
           "kind": "spec",
           "origin": "core",
-          "condition": true,
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Panel Brand",
-              "values": [],
-              "freeText": true,
-              "optional": true
-            }
-          ]
+          "condition": true
         },
         {
           "id": "elec_fuses",
@@ -6902,7 +8294,7 @@
         },
         {
           "id": "elec_wiring",
-          "label": "Wiring",
+          "label": "Visible Wiring",
           "keywords": [
             "wiring",
             "aluminum wire",
@@ -7202,7 +8594,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "receptacles",
+            "words": {
+              "Grounded 3-prong": "3-prong"
+            }
+          }
         },
         {
           "id": "int_lighting",
@@ -7354,7 +8753,15 @@
               ]
             }
           ],
-          "condition": true
+          "condition": true,
+          "nameFrom": {
+            "field": "spec",
+            "noun": "dryer connections",
+            "words": {
+              "Electric (240V)": "Electric",
+              "Both Available": "Gas & electric"
+            }
+          }
         },
         {
           "id": "elec_sub_separation",
@@ -7480,7 +8887,7 @@
         },
         {
           "id": "electrical__branch_wiring",
-          "name": "Branch Wiring",
+          "name": "Visible Branch Wiring",
           "nodeIds": [
             "elec_wiring",
             "elec_wir_nm",
@@ -7597,12 +9004,11 @@
             {
               "id": "remaining_life",
               "label": "Remaining Life",
-              "optional": true,
               "values": [
                 "More than 10 years",
                 "5–10 years",
-                "2–5 years",
-                "Less than 2 years",
+                "3–5 years",
+                "Less than 3 years",
                 "At or past end of life",
                 "Not determined"
               ]
@@ -7919,6 +9325,7 @@
           "condition": false,
           "method": [
             "Walked",
+            "From Roof Edge",
             "From Ground / Eaves",
             "Drone",
             "Binoculars"
@@ -7958,7 +9365,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "flashing"
+          }
         },
         {
           "id": "roof_boots",
@@ -7988,7 +9399,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "vent boots"
+          }
         },
         {
           "id": "roof_skylights",
@@ -8071,7 +9486,11 @@
           "walkZones": [
             "roof",
             "exterior"
-          ]
+          ],
+          "nameFrom": {
+            "field": "material",
+            "noun": "gutters"
+          }
         },
         {
           "id": "roof_downspouts",
@@ -8080,7 +9499,13 @@
             "downspout",
             "leader",
             "conductor",
-            "disconnected downspout"
+            "disconnected downspout",
+            "downspout extension",
+            "discharge",
+            "splash block",
+            "discharge at foundation",
+            "underground drain",
+            "daylight"
           ],
           "kind": "spec",
           "origin": "core",
@@ -8095,12 +9520,11 @@
               "id": "spec",
               "label": "Discharge",
               "values": [
-                "Splash blocks",
+                "Splash Blocks",
                 "Extensions",
                 "Underground",
-                "To grade"
-              ],
-              "optional": true
+                "To Grade"
+              ]
             }
           ],
           "requires": [
@@ -8114,39 +9538,10 @@
         {
           "id": "roof_discharge",
           "label": "Downspout Extensions / Discharge",
-          "keywords": [
-            "downspout extension",
-            "discharge",
-            "splash block",
-            "discharge at foundation",
-            "underground drain",
-            "daylight"
-          ],
+          "keywords": [],
           "kind": "spec",
           "origin": "core",
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Downspout Extensions / Discharge",
-              "values": [
-                "Splash Blocks Only",
-                "Underground"
-              ]
-            }
-          ],
-          "condition": true,
-          "walkZone": "exterior",
-          "walkZones": [
-            "roof",
-            "exterior"
-          ],
-          "requires": [
-            {
-              "specNodeId": "roof_gutters",
-              "includes": [],
-              "unlisted": []
-            }
-          ]
+          "coverageRole": "vocabulary"
         },
         {
           "id": "roof_dripedge",
@@ -8270,7 +9665,15 @@
               "includes": [],
               "unlisted": []
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "sheathing",
+            "words": {
+              "Board Sheathing (Spaced)": "Spaced-board",
+              "Board Sheathing (Solid)": "Solid-board"
+            }
+          }
         },
         {
           "id": "roof_ridgeline",
@@ -8406,7 +9809,6 @@
           "nodeIds": [
             "roof_gutters",
             "roof_downspouts",
-            "roof_discharge",
             "roof_dripedge",
             "roof_scuppers"
           ]
@@ -8509,12 +9911,232 @@
               ]
             }
           ],
-          "condition": true,
+          "condition": false,
           "walkZones": [
             "exterior",
             "crawlspace",
             "basement"
-          ]
+          ],
+          "nameFrom": {
+            "field": "wall_material",
+            "noun": "foundation",
+            "words": {
+              "Concrete Block (CMU)": "Block"
+            }
+          }
+        },
+        {
+          "id": "found_type_slab",
+          "label": "Slab-on-grade foundation",
+          "keywords": [
+            "slab-on-grade foundation",
+            "slab on grade"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [
+                "Slab-on-Grade"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type",
+            "value": "Slab-on-Grade"
+          }
+        },
+        {
+          "id": "found_type_crawlspace",
+          "label": "Crawlspace foundation",
+          "keywords": [
+            "crawlspace foundation",
+            "crawlspace"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [
+                "Crawlspace"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type",
+            "value": "Crawlspace"
+          }
+        },
+        {
+          "id": "found_type_basement",
+          "label": "Basement foundation",
+          "keywords": [
+            "basement foundation",
+            "basement"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [
+                "Basement"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type",
+            "value": "Basement"
+          }
+        },
+        {
+          "id": "found_type_pier_beam",
+          "label": "Pier & beam foundation",
+          "keywords": [
+            "pier & beam foundation",
+            "pier and beam"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [
+                "Pier & Beam"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type",
+            "value": "Pier & Beam"
+          }
+        },
+        {
+          "id": "found_type_grade_beam",
+          "label": "Grade beam foundation",
+          "keywords": [
+            "grade beam foundation",
+            "grade beam"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [
+                "Grade Beam"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type",
+            "value": "Grade Beam"
+          }
+        },
+        {
+          "id": "found_type_other",
+          "label": "Other foundation",
+          "keywords": [
+            "other foundation"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type",
+              "includes": [],
+              "unlisted": [
+                "Slab-on-Grade",
+                "Crawlspace",
+                "Basement",
+                "Pier & Beam",
+                "Grade Beam"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            }
+          ],
+          "walkZones": [
+            "exterior",
+            "crawlspace",
+            "basement"
+          ],
+          "answerOf": {
+            "node": "found_type",
+            "attr": "type"
+          }
         },
         {
           "id": "found_joists",
@@ -8552,7 +10174,17 @@
               "unlisted": [],
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "framing",
+            "noun": "floor framing",
+            "words": {
+              "Dimensional Lumber Joists": "Lumber-joist",
+              "Engineered I-Joists": "I-joist",
+              "Open-Web Floor Trusses": "Open-web truss",
+              "Post & Beam": "Post-and-beam"
+            }
+          }
         },
         {
           "id": "found_beams",
@@ -8590,7 +10222,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "beams / columns"
+          }
         },
         {
           "id": "found_subfloor",
@@ -8633,7 +10269,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "subfloor"
+          }
         },
         {
           "id": "found_wall_framing",
@@ -8959,7 +10599,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "posts / piers",
+            "words": {
+              "CMU block": "Block"
+            }
+          }
         },
         {
           "id": "found_cs_ins_type",
@@ -8985,7 +10632,10 @@
               "values": [
                 "Fiberglass Batt (Floor)",
                 "Rigid / Spray Foam (Walls)",
-                "Rim Joist Only"
+                "Rim Joist Only",
+                "Behind Belly Wrap (Manufactured)",
+                "None",
+                "Not visible"
               ]
             }
           ],
@@ -9093,7 +10743,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "sump pump",
+            "words": {
+              "Battery backup": "Battery-backup"
+            }
+          }
         },
         {
           "id": "found_bsmt_sump",
@@ -9327,7 +10984,13 @@
           "id": "foundation__type_material",
           "name": "Type & Material",
           "nodeIds": [
-            "found_type"
+            "found_type",
+            "found_type_slab",
+            "found_type_crawlspace",
+            "found_type_basement",
+            "found_type_pier_beam",
+            "found_type_grade_beam",
+            "found_type_other"
           ]
         },
         {
@@ -9791,7 +11454,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "soffit",
+            "words": {
+              "Closed": "Closed"
+            }
+          }
         },
         {
           "id": "ext_paint",
@@ -9891,7 +11561,11 @@
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "walkways / driveway"
+          }
         },
         {
           "id": "ext_vegetation",
@@ -9934,7 +11608,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "retaining walls"
+          }
         },
         {
           "id": "ext_deck",
@@ -9973,7 +11651,14 @@
           "condition": true,
           "limitations": [
             "Not Accessible"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "deck / porch",
+            "words": {
+              "Pressure-Treated Wood": "Pressure-treated wood"
+            }
+          }
         },
         {
           "id": "ext_railings",
@@ -10003,7 +11688,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "railings / guards"
+          }
         },
         {
           "id": "ext_ledger",
@@ -10068,7 +11757,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "exterior stairs"
+          }
         },
         {
           "id": "ext_dryer",
@@ -10454,7 +12147,15 @@
           ],
           "limitations": [
             "Not Accessible"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "exterior doors",
+            "words": {
+              "Glass / French": "French",
+              "Sliding Glass": "Sliding glass"
+            }
+          }
         },
         {
           "id": "ext_weatherstrip",
@@ -10515,7 +12216,15 @@
               ],
               "exact": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "garage door",
+            "words": {
+              "Sectional — Insulated": "Insulated sectional",
+              "Sectional — Non-Insulated": "Sectional"
+            }
+          }
         },
         {
           "id": "gar_opener",
@@ -10561,7 +12270,16 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "door opener",
+            "words": {
+              "Chain": "Chain-drive",
+              "Belt": "Belt-drive",
+              "Screw": "Screw-drive"
+            }
+          }
         },
         {
           "id": "ext_garage_door",
@@ -10713,7 +12431,15 @@
           ],
           "limitations": [
             "Not Accessible"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "windows",
+            "words": {
+              "Clad Wood": "Clad-wood",
+              "Storm Windows": "Storm"
+            }
+          }
         },
         {
           "id": "win_glazing",
@@ -10775,7 +12501,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "windows"
+          }
         },
         {
           "id": "int_egress",
@@ -10877,7 +12607,16 @@
           "method": [
             "Fully Entered",
             "Partial Entry"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "attic access",
+            "words": {
+              "Scuttle / Hatch": "Hatch",
+              "Pull-Down Stair": "Pull-down stair",
+              "Walk-Up Stair": "Walk-up stair"
+            }
+          }
         },
         {
           "id": "attic_framing",
@@ -10913,7 +12652,15 @@
               "includes": [],
               "unlisted": []
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "roof framing",
+            "words": {
+              "Conventional Rafters": "Rafter",
+              "Engineered Trusses": "Truss"
+            }
+          }
         },
         {
           "id": "attic_instype",
@@ -10960,17 +12707,267 @@
               ]
             }
           ],
-          "condition": true,
-          "limitations": [
-            "Not Determined"
-          ],
+          "condition": false,
           "requires": [
             {
               "specNodeId": "attic_access::spec",
               "includes": [],
               "unlisted": []
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "type",
+            "noun": "insulation",
+            "words": {
+              "Fiberglass Batts": "Fiberglass batt"
+            }
+          }
+        },
+        {
+          "id": "attic_instype_fiberglass_batts",
+          "label": "Fiberglass batt insulation",
+          "keywords": [
+            "fiberglass batt insulation",
+            "fiberglass batt"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Fiberglass Batts"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Fiberglass Batts"
+          }
+        },
+        {
+          "id": "attic_instype_blown_cellulose",
+          "label": "Blown cellulose insulation",
+          "keywords": [
+            "blown cellulose insulation",
+            "blown cellulose"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Blown Cellulose"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Blown Cellulose"
+          }
+        },
+        {
+          "id": "attic_instype_blown_fiberglass",
+          "label": "Blown fiberglass insulation",
+          "keywords": [
+            "blown fiberglass insulation",
+            "blown fiberglass"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Blown Fiberglass"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Blown Fiberglass"
+          }
+        },
+        {
+          "id": "attic_instype_open_cell_foam",
+          "label": "Open-cell spray foam",
+          "keywords": [
+            "open-cell spray foam"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Open-Cell Spray Foam"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Open-Cell Spray Foam"
+          }
+        },
+        {
+          "id": "attic_instype_closed_cell_foam",
+          "label": "Closed-cell spray foam",
+          "keywords": [
+            "closed-cell spray foam"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Closed-Cell Spray Foam"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Closed-Cell Spray Foam"
+          }
+        },
+        {
+          "id": "attic_instype_rigid_foam",
+          "label": "Rigid foam board",
+          "keywords": [
+            "rigid foam board"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [
+                "Rigid Foam Board"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type",
+            "value": "Rigid Foam Board"
+          }
+        },
+        {
+          "id": "attic_instype_other",
+          "label": "Other insulation",
+          "keywords": [
+            "other insulation"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Determined"
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_instype",
+              "includes": [],
+              "unlisted": [
+                "Fiberglass Batts",
+                "Blown Cellulose",
+                "Blown Fiberglass",
+                "Open-Cell Spray Foam",
+                "Closed-Cell Spray Foam",
+                "Rigid Foam Board"
+              ],
+              "exact": true,
+              "whenUnanswered": "not_applicable",
+              "attr": "type"
+            },
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ],
+          "answerOf": {
+            "node": "attic_instype",
+            "attr": "type"
+          }
         },
         {
           "id": "attic_coverage",
@@ -11076,7 +13073,16 @@
               "includes": [],
               "unlisted": []
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "exhaust",
+            "words": {
+              "Ridge Vent": "Ridge-vent",
+              "Gable Vents": "Gable-vent",
+              "Box / Turbine Vents": "Box / turbine"
+            }
+          }
         },
         {
           "id": "attic_powered",
@@ -11290,6 +13296,13 @@
           "name": "Insulation",
           "nodeIds": [
             "attic_instype",
+            "attic_instype_fiberglass_batts",
+            "attic_instype_blown_cellulose",
+            "attic_instype_blown_fiberglass",
+            "attic_instype_open_cell_foam",
+            "attic_instype_closed_cell_foam",
+            "attic_instype_rigid_foam",
+            "attic_instype_other",
             "attic_coverage",
             "attic_era_vermiculite"
           ]
@@ -11391,7 +13404,16 @@
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "walls",
+            "words": {
+              "Plaster on Wood Lath": "Plaster",
+              "Plaster on Rock Lath": "Plaster",
+              "Plaster (Lath not visible)": "Plaster"
+            }
+          }
         },
         {
           "id": "int_era_lead_paint",
@@ -11469,7 +13491,20 @@
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "ceilings",
+            "words": {
+              "Plaster on Wood Lath": "Plaster",
+              "Plaster on Rock Lath": "Plaster",
+              "Plaster (Lath not visible)": "Plaster",
+              "Pressed Metal (Tin)": "Pressed-tin",
+              "Acoustic / Popcorn": "Popcorn",
+              "Wood / Plank": "Wood",
+              "Suspended / Drop": "Drop"
+            }
+          }
         },
         {
           "id": "int_flooring",
@@ -11547,7 +13582,15 @@
           "condition": true,
           "limitations": [
             "Not Inspected"
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "floors",
+            "words": {
+              "LVP / Vinyl Plank": "Vinyl plank",
+              "Ceramic / Porcelain Tile": "Tile"
+            }
+          }
         },
         {
           "id": "int_era_asbestos_tile",
@@ -11602,7 +13645,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "interior doors",
+            "words": {
+              "Hollow core": "Hollow-core",
+              "Solid core": "Solid-core"
+            }
+          }
         },
         {
           "id": "int_trim",
@@ -11665,7 +13716,11 @@
               ]
             }
           ],
-          "condition": true
+          "condition": true,
+          "nameFrom": {
+            "field": "spec",
+            "noun": "countertops"
+          }
         },
         {
           "id": "kit_backsplash",
@@ -11691,7 +13746,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "backsplash"
+          }
         },
         {
           "id": "kit_cabinets",
@@ -11718,7 +13777,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "cabinets",
+            "words": {
+              "Laminate / Thermofoil": "Laminate"
+            }
+          }
         },
         {
           "id": "int_stairs",
@@ -11764,7 +13830,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "stairs"
+          }
         },
         {
           "id": "int_handrails",
@@ -11814,7 +13884,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "handrails / guards"
+          }
         },
         {
           "id": "int_bath_fan",
@@ -12315,7 +14389,11 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "hearth"
+          }
         },
         {
           "id": "fp_damper",
@@ -12379,7 +14457,14 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "damper",
+            "words": {
+              "Top-sealing": "Top-sealing"
+            }
+          }
         },
         {
           "id": "fp_operation",
@@ -12482,7 +14567,17 @@
               "exact": true,
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "chimney",
+            "words": {
+              "Masonry Brick": "Brick",
+              "Masonry Stone": "Stone",
+              "Prefab Metal": "Prefab metal",
+              "Direct Vent (Sealed)": "Direct-vent"
+            }
+          }
         },
         {
           "id": "fp_liner",
@@ -12552,7 +14647,16 @@
                 "B-Vent"
               ]
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "flue liner",
+            "words": {
+              "Clay Tile": "Clay-tile",
+              "Stainless Steel Liner": "Stainless",
+              "Cast-In-Place": "Cast-in-place"
+            }
+          }
         },
         {
           "id": "fp_cap",
@@ -12598,7 +14702,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "cap / crown",
+            "words": {
+              "Metal cap": "Metal",
+              "Masonry crown": "Masonry"
+            }
+          }
         },
         {
           "id": "fp_arrestor",
@@ -12679,7 +14791,14 @@
               "unlisted": [],
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "gas venting",
+            "words": {
+              "Direct Vent (Sealed)": "Direct-vent"
+            }
+          }
         },
         {
           "id": "fp_pellet_vent",
@@ -12750,7 +14869,15 @@
               "unlisted": [],
               "typeFirst": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "gas logs",
+            "words": {
+              "Vented Set": "Vented",
+              "Sealed Unit (Factory Logs)": "Sealed-unit"
+            }
+          }
         },
         {
           "id": "fp_gas_shutoff",
@@ -13233,7 +15360,14 @@
             }
           ],
           "condition": true,
-          "establishesAs": "appl_range"
+          "establishesAs": "appl_range",
+          "nameFrom": {
+            "field": "spec",
+            "noun": "range / cooktop",
+            "words": {
+              "Dual Fuel": "Dual-fuel"
+            }
+          }
         },
         {
           "id": "kit_fridge",
@@ -13275,7 +15409,17 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "fridge_type",
+            "noun": "refrigerator",
+            "words": {
+              "Top Freezer": "Top-freezer",
+              "Bottom Freezer": "Bottom-freezer",
+              "Side-by-Side": "Side-by-side",
+              "French Door": "French-door"
+            }
+          }
         },
         {
           "id": "kit_oven",
@@ -13307,7 +15451,11 @@
                 "Electric"
               ]
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "fuel",
+            "noun": "oven"
+          }
         },
         {
           "id": "kit_dishwasher",
@@ -13428,7 +15576,15 @@
               ],
               "optional": true
             }
-          ]
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "microwave",
+            "words": {
+              "Over-range vented": "Over-range",
+              "Over-range recirculating": "Over-range"
+            }
+          }
         },
         {
           "id": "appl_fridge",
@@ -13664,6 +15820,11 @@
           "effect": "none"
         },
         {
+          "value": "From Roof Edge",
+          "effect": "qualify",
+          "phrase": "as viewed from the roof edge"
+        },
+        {
           "value": "From Ground / Eaves",
           "effect": "qualify",
           "phrase": "as viewed from the ground and eaves"
@@ -13813,9 +15974,9 @@
         {
           "node": "hvac_burner",
           "when": {
-            "specNodeId": "hvac_heating::fuel_source",
+            "specNodeId": "hvac_heating::fuel",
             "includes": [
-              "gas",
+              "natural gas",
               "propane"
             ]
           }
@@ -13823,9 +15984,9 @@
         {
           "node": "hvac_temp_rise",
           "when": {
-            "specNodeId": "hvac_heating::fuel_source",
+            "specNodeId": "hvac_heating::fuel",
             "includes": [
-              "gas",
+              "natural gas",
               "propane"
             ]
           }
@@ -13833,7 +15994,7 @@
         {
           "node": "plumb_wh_operation",
           "when": {
-            "specNodeId": "plumb_wh_type::type",
+            "specNodeId": "plumb_wh_type::fuel",
             "includes": [
               "natural gas",
               "propane"
@@ -13880,7 +16041,7 @@
         {
           "node": "plumb_wh_burner",
           "when": {
-            "specNodeId": "plumb_wh_type::type",
+            "specNodeId": "plumb_wh_type::fuel",
             "includes": [
               "natural gas",
               "propane"
@@ -13950,12 +16111,29 @@
         {
           "node": "plumb_wh_operation",
           "when": {
-            "specNodeId": "plumb_wh_type::type",
+            "specNodeId": "plumb_wh_type::fuel",
             "includes": [
               "electric",
+              "oil"
+            ]
+          }
+        },
+        {
+          "node": "plumb_wh_operation",
+          "when": {
+            "specNodeId": "plumb_wh_type::type",
+            "includes": [
               "heat pump",
-              "oil",
               "tankless"
+            ]
+          }
+        },
+        {
+          "node": "plumb_wh_burner",
+          "when": {
+            "specNodeId": "plumb_wh_type::fuel",
+            "includes": [
+              "oil"
             ]
           }
         },
@@ -13964,7 +16142,6 @@
           "when": {
             "specNodeId": "plumb_wh_type::type",
             "includes": [
-              "oil",
               "tankless"
             ]
           }

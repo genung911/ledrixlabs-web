@@ -582,10 +582,12 @@ async function runDesktop(files) {
     const C = await import(pathToFileURL(join(dir, 'catalogModel.ts')).href);
     const EC = await import(pathToFileURL(join(dir, 'core/equipmentCatalog.ts')).href);
     // RE-ANCHORED 2026-11-23 (app 965, Terminology C): Boiler is Hot Water Boiler / Steam Boiler; the three boilers are hot-water ones.
-    const FUEL = ['Gas Furnace', 'Electric Heat', 'Heat Pump', 'Ductless Mini-Split', 'Propane', 'Oil Furnace', 'Hot Water Boiler', 'Steam Boiler', 'Radiant Heat'];
+    // Heating's Type and Fuel are two answers (ledrix-app a0fdc4a49, owner 2026-12-17: "Do heating").
+    const FUEL = ['Furnace', 'Heat Pump', 'Ductless Mini-Split', 'Hot Water Boiler', 'Steam Boiler', 'Radiant Heat', 'Electric Baseboard', 'Electric Wall Heater'];
+    const ENERGY = ['Natural Gas', 'Propane', 'Oil', 'Electric'];
     const HEAT = { id: 'cat_1', name: 'Catalog', version: 1, systems: [{ id: 'heating', label: 'Heating', kind: 'system', children: [
       { id: 'heating__plant', label: 'Heating Plant', kind: 'subsystem', children: [
-        { id: 'hvac_heating', label: 'Heating System', kind: 'component', condition: false, attributes: [{ id: 'fuel_source', label: 'Fuel Source', values: FUEL }] },
+        { id: 'hvac_heating', label: 'Heating System', kind: 'component', condition: false, attributes: [{ id: 'fuel_source', label: 'Type', values: FUEL }, { id: 'fuel', label: 'Fuel', values: ENERGY }] },
         { id: 'hvac_burner', label: 'Burner / Flame', kind: 'component', condition: true },
       ] },
       { id: 'heating__air', label: 'Air Handling', kind: 'subsystem', children: [{ id: 'hvac_filter', label: 'Filter', kind: 'component', condition: true }] },
@@ -619,8 +621,11 @@ async function runDesktop(files) {
     r('catalog: Condition is written explicitly, and Details becomes one choice field with the catalog label',
       ind?.condition === true && !ind.attributes && vent?.condition === true && vent.attributes?.length === 1 && vent.attributes[0].label === 'Material'
       && vent.attributes[0].values.join('|') === EC.catalogComponent('gas_furnace.vent').component.details.join('|') && vent.attributes[0].multi === false);
-    r('catalog: each component applies only to its equipment ("Heating System is Gas Furnace or Propane")',
-      JSON.stringify(ind?.appliesWhen) === JSON.stringify({ field: 'hvac_heating::fuel_source', anyOf: ['Gas Furnace', 'Propane'] }));
+    r('catalog: each component applies only to its equipment ("Heating Type is Furnace and Fuel is Natural Gas or Propane")',
+      JSON.stringify(ind?.appliesWhen) === JSON.stringify({ all: [{ field: 'hvac_heating::fuel_source', anyOf: ['Furnace'] }, { field: 'hvac_heating::fuel', anyOf: ['Natural Gas', 'Propane'] }] }));
+    const noFuel = clone(cdr.tree); noFuel.systems[0].children[0].children[0].attributes = noFuel.systems[0].children[0].children[0].attributes.filter(a => a.id !== 'fuel');
+    r('catalog: a template without the Fuel question carries no gas-furnace rule rather than half of one',
+      C.ruleFor(noFuel, EC.catalogType('gas_furnace')) === null && !!C.ruleFor(noFuel, EC.catalogType('heat_pump')));
     r('catalog: new ids start with the system and are unique', kids.every(n => n.id.startsWith('heating__')) && new Set(kids.map(n => n.id)).size === kids.length);
     r('catalog: once added, a component reads as already in the template', row('gas_furnace', 'vent').present === 'Vent connector / flue' && C.catalogOps(cdr.tree, sysOf(), 'gas_furnace', [picks[1]]).length === 0);
     const more = E.applyManual(cdr, C.catalogOps(cdr.tree, sysOf(), 'gas_furnace', [{ id: 'gasvalve', condition: true, details: false }]), OWNER, 6100);
@@ -641,8 +646,8 @@ async function runDesktop(files) {
     // ── suggestions inside each type's list (owner 2026-11-05, mockup DbUgEVKPbCeigN6G8YTaAL) ──
     const FIELD = 'hvac_heating::fuel_source', ids = (ts) => ts.map(t => t.id).join();
     const oldTree = clone(cdr.tree); oldTree.systems[0].children[0].children[0].attributes[0].values = FUEL.filter(v => v !== 'Ductless Mini-Split');
-    r('suggest: an answer maps to its equipment (Gas Furnace and Propane → gas furnace; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)',
-      ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Gas Furnace')) === 'gas_furnace' && ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Propane')) === 'gas_furnace'
+    r('suggest: an answer maps to its equipment (Furnace → the three furnaces; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)',
+      ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Furnace')) === 'gas_furnace,oil_furnace,electric_furnace' && ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Propane')) === ''
       && ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Hot Water Boiler')) === 'gas_boiler,oil_boiler,electric_boiler'
       && ids(C.catalogTypesForAnswer(cdr.tree, sysOf(), FIELD, 'Ductless Mini-Split')) === 'mini_split' && ids(C.catalogTypesOffField(cdr.tree, sysOf(), FIELD)) === ''
       && ids(C.catalogTypesOffField(oldTree, oldTree.systems[0], FIELD)) === '');
@@ -657,7 +662,7 @@ async function runDesktop(files) {
     const ign = (sg?.children ?? []).find(n => n.catalogRef === 'gas_furnace.ignition'), cond = (sg?.trimmed ?? []).find(n => n.catalogRef === 'gas_furnace.condensate');
     r('suggest: a Typical part is added switched on, an If-present part switched off (offered on site) — one change set, with the equipment rule',
       sa.ok && cdr.log.length === sBefore + 1 && !!ign && !(sg?.children ?? []).some(n => n.catalogRef === 'gas_furnace.condensate') && !!cond
-      && JSON.stringify(cond.appliesWhen) === JSON.stringify({ field: FIELD, anyOf: ['Gas Furnace', 'Propane'] }));
+      && JSON.stringify(cond.appliesWhen) === JSON.stringify({ all: [{ field: 'hvac_heating::fuel_source', anyOf: ['Furnace'] }, { field: 'hvac_heating::fuel', anyOf: ['Natural Gas', 'Propane'] }] }));
     r('suggest: a switched-off part is still in the template, so it is not suggested again', !sug().includes('condensate') && !sug().includes('ignition'));
     const mt = C.catalogMatches(sysOf(), gf);
     r('suggest: the template\'s own matching items are tagged by how Ledrix lists them (Burner / Flame is Typical)', mt.hvac_burner === 'typical' && mt[ind.id] === 'if_present' && !mt.hvac_heating);
@@ -720,10 +725,12 @@ async function runTypes(files) {
       // Ductless Mini-Split (the Mini Split system has its own age), so it is typed — Every is exactly the every-gate items.
       L && L.every.map(n => n.id).join('|') === coolingItems.filter(n => everyTypeItem(n.id)).map(n => n.id).join('|')
       && !L.every.some(n => n.id === 'hvac_cooling_age') && (L.shows.hvac_cooling_age ?? []).join('|') === L.question.values.filter(v => v !== 'Ductless Mini-Split').join('|')
-      && L.other.map(o => `${o.node.label}<${o.question.label}`).join('|') === 'Heat Pump<Heating System Type|Backup Heat<Heating System Type');
+      // RE-ANCHORED 2026-12-19 (app a0fdc4a49): Heating's type question is labelled Type (Fuel is its own answer now).
+      && L.other.map(o => `${o.node.label}<${o.question.label}`).join('|') === 'Heat Pump<Type|Backup Heat<Type');
     const H = layout('heating'), WH = layout('water_heater');
     r('types: Heating, Water Heater and Fireplace are laid out by type; a material list (Plumbing) and a system with no type question (Attic) keep the plain list',
-      H?.question.label === 'Heating System Type' && WH?.question.label === 'Type & Fuel' && layout('fireplace')?.question.label === 'Fireplace Type'
+      // RE-ANCHORED 2026-12-19: Heating and the Water Heater each ask Type, with Fuel as a second answer (app a0fdc4a49 and the water heater split)
+      H?.question.label === 'Type' && H.question.field === 'hvac_heating::fuel_source' && WH?.question.label === 'Type' && layout('fireplace')?.question.label === 'Fireplace Type'
       && layout('plumbing') === null && layout('attic') === null);
     // AMENDED 2026-11-13 (owner, type first + Mini Split unit — ledrix-app DECISIONS 2026-11-13): the heads moved to the
     // new MINI SPLIT system (same ids), whose items all follow Cooling's (or Heating's) "Ductless Mini-Split" answer. So the
@@ -829,7 +836,8 @@ async function runTypes(files) {
       const fsys = id => fresh.systems.find(s => s.id === id);
       const mat = id => ML.materialLayoutOf(fresh, fsys(id), fdefs);
       const grp = (L, label) => L.find(g => g.node.label === label);
-      const P = mat('plumbing'), sup = grp(P, 'Supply'), drn = grp(P, 'Drain · Waste · Vent');
+      // RE-ANCHORED 2026-12-19 (app e93b8129b, owner 2026-12-18: "Visible wiring and plumbing"): the groups are named Visible …
+      const P = mat('plumbing'), sup = grp(P, 'Visible Supply Piping'), drn = grp(P, 'Visible Drain · Waste · Vent');
       const q = sup?.questions[0];
       const pairs = q ? q.rows.map(x => `${x.value}>${x.card?.label ?? '-'}`).join('|') : '';
       globalThis.__matDebug = { pairs, typed: q?.typed?.label, every: sup?.every.map(n => n.label).join('|'), drain: drn?.questions[0]?.rows.length };
@@ -857,7 +865,9 @@ async function runTypes(files) {
       r('materials: Interior walls, ceilings, floors and countertops are one item each that records its material (2026-12-12; no card per answer); a group with none lists its items that record a choice first (Attic insulation)',
         qsig(wal) === '' && qsig(cei) === '' && qsig(flo) === ''
         && (wal?.materials ?? []).map(n => n.label).join() === 'Walls' && (cei?.materials ?? []).map(n => n.label).join() === 'Ceilings' && (flo?.materials ?? []).map(n => n.label).join() === 'Floors'
-        && !!ins && ins.materials.some(n => n.label === 'Insulation'));
+        // RE-ANCHORED 2026-12-19 (app 5107bf32f, owner 2026-12-17 "One check per material… Yes apply to all"): Attic's Insulation
+        // type is Information with one check per answer, so it reads as a materials question with its six checks.
+        && !!ins && ins.questions.length === 1 && ins.questions[0].node.label === 'Insulation' && ins.questions[0].rows.length === 6 && ins.questions[0].rows.every(x => x.card));
       // Interior (owner 2026-11-06, mockup SqNS9bXgLH8HwppCXtwBPY, "approved with recommendations"): one card per surface
       // (Wall Material merged into Walls / Ceilings), the kitchen pieces in their own group, the answer lists fixed.
       {
@@ -950,7 +960,7 @@ async function runTypes(files) {
         const plumb = t0.systems.find(x => x.id === 'plumbing');
         const fixtures = plumb?.children.find(g => g.label === 'Fixtures');
         const hose = fixtures?.children.find(c => c.label === 'Hose Bibs'), toilets = fixtures?.children.find(c => c.label === 'Toilets');
-        const supply = plumb?.children.find(g => g.label === 'Supply');
+        const supply = plumb?.children.find(g => g.id === 'plumbing__supply');
         const on1 = shop && hose ? BM.partOps(t0, shop.id, hose.id, true) : [];
         const after = on1.length === 1 ? on1[0].value.find(b => b.id === shop.id) : null;
         const t1 = { ...t0, structureTypes: on1[0]?.value };
@@ -1006,11 +1016,12 @@ async function runTypes(files) {
         && !pnl.every.some(n => n.id === 'elec_fuses')
         // RE-ANCHORED 2026-11-14 (app x44, pack 2026.11.14.2): Dead Front and Breakers carry a photo detail now (circuit labels, panel brand), so they are described items
         // AMENDED 2026-11-14 (app x2 phase 2): the Fuse Panel, an era item now in Panel, is what every (old enough) home gets
-        && ids(pnl.every) === 'electrical_older_fuse_panel' && ids(pnl.materials) === 'elec_panel|elec_deadfront|elec_breakers|elec_bonding'
+        // RE-ANCHORED 2026-12-19 (pack 2026.12.18.3): Breakers / Connections no longer asks Panel Brand, so it is what every home gets
+      && ids(pnl.every) === 'elec_breakers|electrical_older_fuse_panel' && ids(pnl.materials) === 'elec_panel|elec_deadfront|elec_bonding'
         // 2026-11-09 (panels as units): the Sub-Panel row is retired; a panel's Role brings the sub-only check
         && row(pnl.brought.find(b => b.label === 'Panel › Role'), 'Sub-Panel') === 'elec_sub_separation' && row(pnl.brought.find(b => b.label === 'Panel › Role'), 'Main') === '');
       // RE-ANCHORED 2026-11-23 (app 966, ap3): Branch Wiring and Devices sit on Electrical's second tile, Wiring & Fixtures.
-      const EW = mat('electrical_wiring'), bw = grp(EW, 'Branch Wiring'), dev = grp(EW, 'Devices & Protection');
+      const EW = mat('electrical_wiring'), bw = grp(EW, 'Visible Branch Wiring'), dev = grp(EW, 'Devices & Protection');
       const wq = bw?.questions[0];
       r('electrical: Branch Wiring is its wiring-type materials rows (one card each, Other for typed) then every home; Devices records GFCI / AFCI',
         // 2026-11-09: Type is the conductor (4, each its card) and Method how it is run (Conduit / Armored bring theirs)
@@ -1022,15 +1033,15 @@ async function runTypes(files) {
         // RE-ANCHORED 2026-11-14 (app x44): Receptacles and Exterior Lighting carry a photo detail now
         && ids(dev?.materials) === 'elec_grounding|elec_receptacles|elec_ext_lighting' && ids(dev?.every) === 'int_lighting');
       // A list where one material question decides most of the system is still not a type (several(k)): Plumbing's Supply alone.
-      const sup1 = clone(fresh); const plS = sup1.systems.find(x => x.id === 'plumbing'); plS.children = plS.children.filter(c => c.label === 'Supply');
+      const sup1 = clone(fresh); const plS = sup1.systems.find(x => x.id === 'plumbing'); plS.children = plS.children.filter(c => c.id === 'plumbing__supply');
       r('types: a material question that decides most of a system is still a material list, not type chips (Plumbing Supply on its own)',
-        !TL.typeLayoutOf(sup1, plS, PM.rulesFor(sup1)) && grp(ML.materialLayoutOf(sup1, plS, PM.rulesFor(sup1)), 'Supply')?.questions.length === 1);
+        !TL.typeLayoutOf(sup1, plS, PM.rulesFor(sup1)) && grp(ML.materialLayoutOf(sup1, plS, PM.rulesFor(sup1)), 'Visible Supply Piping')?.questions.length === 1);
       const E2 = mat('exterior');
       r('materials: Exterior siding is laid out the same way (found from its own rules, not a list of systems)', E2.some(g => g.questions.some(x => x.rows.length >= 8 && x.rows.every(y => y.card))));
       // + Add material / remove — on a draft, through the editor's own change sets.
       let dm = T.createDraft({ companyId: 'co_1', templateId: 'tpl_m', live: clone(DEFAULT_TREE), now: 3000 });
       const msys = () => dm.tree.systems.find(s => s.id === 'plumbing');
-      const mq = () => grp(ML.materialLayoutOf(dm.tree, msys(), PM.rulesFor(dm.tree)), 'Supply').questions[0];
+      const mq = () => grp(ML.materialLayoutOf(dm.tree, msys(), PM.rulesFor(dm.tree)), 'Visible Supply Piping').questions[0];
       const n0 = dm.log.length;
       const add = E.applyManual(dm, ML.addMaterialOps(dm.tree, msys(), mq(), 'Brass'), OWNER, 3100); if (add.ok) dm = add.draft;
       const brass = mq()?.rows.find(x => x.value === 'Brass');
@@ -1127,8 +1138,9 @@ async function runTypes(files) {
     // pack. The builder files them under the forced-air types, and the preview (the phone's resolver) agrees per type.
     {
       const HL = typedSystems.find(([s]) => s.id === 'heating')?.[1];
-      const FORCED = ['Gas Furnace', 'Electric Furnace', 'Heat Pump', 'Propane', 'Oil Furnace'];
-      const OTHERS = ['Electric Baseboard', 'Electric Wall Heater', 'Boiler', 'Radiant Heat'];
+      // RE-ANCHORED 2026-12-19 (app a0fdc4a49): the forced-air Types are Furnace (any fuel) and Heat Pump.
+      const FORCED = ['Furnace', 'Heat Pump'];
+      const OTHERS = ['Ductless Mini-Split', 'Hot Water Boiler', 'Steam Boiler', 'Radiant Heat', 'Electric Baseboard', 'Electric Wall Heater'];
       const heatShows = (id, v) => PM.itemApplies(fdefs, id, k => (k === 'hvac_heating::fuel_source' ? v : undefined));
       r('types: Heating\'s Furnace and Cabinet / Access are filed under exactly the forced-air types, and the preview shows them for each forced-air type and for no other',
         !!HL && ['hvac_furnace', 'hvac_cabinet'].every(id => (HL.shows[id] ?? []).slice().sort().join('|') === FORCED.slice().sort().join('|')
@@ -1153,11 +1165,12 @@ async function runTypes(files) {
       !!HL && HL.special.map(n => n.id).join('|') === 'hvac_manufactured_furnace' && !HL.every.some(n => n.id === 'hvac_manufactured_furnace'));
     // The Furnace is titled by its picked forced-air type, as Scope titles it (ledrix-app ScopeRowList rowTitle).
     const furnace = { id: 'hvac_furnace', label: 'Furnace', kind: 'component' };
-    const titleFor = vs => PM.previewRowTitle(furnace, vs ? { 'hvac_heating::fuel_source': vs } : {});
-    r('types: the preview titles the Furnace by its picked type, as Scope does ("Gas Furnace", "Heat Pump", "Propane" → "Propane Furnace"; none or two picked → "Furnace"); other rows keep their names',
-      titleFor(['Gas Furnace']) === 'Gas Furnace' && titleFor(['Heat Pump']) === 'Heat Pump' && titleFor(['Propane']) === 'Propane Furnace'
-      && titleFor(null) === 'Furnace' && titleFor(['Gas Furnace', 'Heat Pump']) === 'Furnace'
-      && PM.previewRowTitle({ id: 'hvac_cabinet', label: 'Cabinet / Access', kind: 'component' }, { 'hvac_heating::fuel_source': ['Gas Furnace'] }) === 'Cabinet / Access');
+    // RE-ANCHORED 2026-12-19 (app a0fdc4a49): the title is the Type with its Fuel's word (answerShapes.typeWithFuel).
+    const titleFor = (vs, fuel) => PM.previewRowTitle(furnace, vs ? { 'hvac_heating::fuel_source': vs, ...(fuel ? { 'hvac_heating::fuel': [fuel] } : {}) } : {});
+    r('types: the preview titles the Furnace by its picked Type and Fuel, as Scope does (Furnace + Natural Gas → "Gas Furnace", + Propane → "Propane Furnace", "Heat Pump"; no fuel → "Furnace"; none or two picked → "Furnace"); other rows keep their names',
+      titleFor(['Furnace'], 'Natural Gas') === 'Gas Furnace' && titleFor(['Furnace'], 'Propane') === 'Propane Furnace' && titleFor(['Heat Pump']) === 'Heat Pump'
+      && titleFor(['Furnace']) === 'Furnace' && titleFor(null) === 'Furnace' && titleFor(['Furnace', 'Heat Pump'], 'Natural Gas') === 'Furnace'
+      && PM.previewRowTitle({ id: 'hvac_cabinet', label: 'Cabinet / Access', kind: 'component' }, { 'hvac_heating::fuel_source': ['Furnace'] }) === 'Cabinet / Access');
     // DESCRIBED IN DETAILS (ledrix-app 2026-11-08, owner: "Inspect should be strictly condition checks"): on the real
     // Ledrix Default, the preview's Details fields are the phone's — the checklist's own questions, every other spec with
     // choices (the furnace flue, the water heater's capacity, the panel's brand), never a look-to-answer item.
@@ -1235,7 +1248,9 @@ async function runGuided(files) {
     r('guided: the Heat Pump asks its parts from Heating and Cooling, and they stop asking them',
       parts.length >= 1 && parts.every(id => hpSteps.includes(id)) && !parts.some(id => leftIn.includes(id))
       && G.sharedPartsOf(d.tree, defs, 'heat_pump').some(g => g.system === 'Cooling' && g.labels.length >= 3));
-    const attic = G.guidedStepsOf(d.tree, sys('attic'), defs).map(x => x.node.id);
+    // 2026-12-19: a materials question is two steps (its answer, then its photo) — Attic's Insulation is one since the app's
+    // one-check-per-answer (5107bf32f), so the photo step is left out of the once-only count.
+    const attic = G.guidedStepsOf(d.tree, sys('attic'), defs).filter(x => x.kind !== 'materialPhoto').map(x => x.node.id);
     r('guided: each item is asked once (a leftover group repeating ids is skipped)', attic.length === new Set(attic).size && attic.includes('attic_pests'));
   } catch (e) { r(`guided scenario completed (${e?.message})`, false); }
   return results;
@@ -2023,13 +2038,13 @@ const EXEC_MUT = [
   { name: 'an If-present suggestion is added switched on', file: 'catalogModel.ts', from: "if (o.op === 'addNode' && o.node.kind === 'component' && o.node.catalogRef && off.includes(o.node.catalogRef)) trims.push", to: "if (false) trims.push", check: 'suggest: a Typical part is added switched on, an If-present part switched off (offered on site) — one change set, with the equipment rule', run: runDesktop },
   { name: 'a switched-off part is suggested again', file: 'catalogModel.ts', from: "[...(x.children ?? []), ...(x.trimmed ?? [])].forEach", to: "[...(x.children ?? [])].forEach", check: 'suggest: a switched-off part is still in the template, so it is not suggested again', run: runDesktop },
   { name: 'Heating suggests the heads Cooling checks', file: 'catalogModel.ts', from: "if (r.present || r.evidenceOnly || r.component.checkedIn) continue;", to: "if (r.present || r.evidenceOnly) continue;", check: 'suggest: under the mini-split chip Heating suggests only what Cooling does not check (the outdoor defrost drain)', run: runDesktop },
-  { name: 'a type the template cannot answer shows under every chip', file: 'catalogModel.ts', from: "return !!r && r.field !== field; });", to: "return r?.field !== field; });", check: 'suggest: an answer maps to its equipment (Gas Furnace and Propane → gas furnace; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)', run: runDesktop },
+  { name: 'a type the template cannot answer shows under every chip', file: 'catalogModel.ts', from: "return !!r && r.field !== field; });", to: "return r?.field !== field; });", check: 'suggest: an answer maps to its equipment (Furnace → the three furnaces; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)', run: runDesktop },
   { name: 'readings are suggested', file: 'catalogModel.ts', from: "if (r.present || r.evidenceOnly || r.component.checkedIn) continue;", to: "if (r.present || r.component.checkedIn) continue;", check: 'suggest: only parts the template lacks — nothing already there, no readings or data plates', run: runDesktop },
-  { name: 'Boiler maps to one boiler only', file: 'catalogModel.ts', from: "return !!r && r.field === field && r.anyOf.includes(value); });", to: "return !!r && r.field === field && r.anyOf[0] === value && t.id !== 'oil_boiler'; });", check: 'suggest: an answer maps to its equipment (Gas Furnace and Propane → gas furnace; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)', run: runDesktop },
+  { name: 'Boiler maps to one boiler only', file: 'catalogModel.ts', from: "return !!r && r.field === field && r.anyOf.includes(value); });", to: "return !!r && r.field === field && r.anyOf[0] === value && t.id !== 'oil_boiler'; });", check: 'suggest: an answer maps to its equipment (Furnace → the three furnaces; Boiler → the three boilers; Ductless Mini-Split → mini-split, nothing under another field)', run: runDesktop },
   { name: 'the catalog adds a component the template already has', file: 'catalogModel.ts', from: ".filter((x): x is { p: Pick; row: CatalogRow } => !!x.row && !x.row.present && ", to: ".filter((x): x is { p: Pick; row: CatalogRow } => !!x.row && ", check: 'catalog: only real picks are added — present, evidence and record-nothing picks are skipped', run: runDesktop },
   { name: 'the catalog adds evidence the phone cannot collect', file: 'catalogModel.ts', from: "!x.row.evidenceOnly && pickRecordsSomething", to: "pickRecordsSomething", check: 'catalog: only real picks are added — present, evidence and record-nothing picks are skipped', run: runDesktop },
   { name: 'the catalog adds a group to a system that has none', file: 'catalogModel.ts', from: "useGroup: hasGroups || kids.length === 0", to: "useGroup: true", check: 'catalog: a system with items but no groups gets items directly (a new group would hide its items)', run: runDesktop },
-  { name: 'the catalog drops the equipment rule', file: 'catalogModel.ts', from: "...(rule ? { appliesWhen: rule }", to: "...(false ? { appliesWhen: rule }", check: 'catalog: each component applies only to its equipment ("Heating System is Gas Furnace or Propane")', run: runDesktop },
+  { name: 'the catalog drops the equipment rule', file: 'catalogModel.ts', from: "...(rule ? { appliesWhen: appliesWhenOf(rule) }", to: "...(false ? { appliesWhen: appliesWhenOf(rule) }", check: 'catalog: each component applies only to its equipment ("Heating Type is Furnace and Fuel is Natural Gas or Propane")', run: runDesktop },
   { name: 'Condition off is stored as missing (= on in the app)', file: 'catalogModel.ts', from: "condition: p.condition,", to: "...(p.condition ? { condition: true } : {}),", check: 'catalog: Condition OFF is stored as an explicit false (the app reads a missing value as ON)', run: runDesktop },
   { name: 'switching Off writes no reason', file: 'editorModel.ts', from: 'reason, sentence: defaultStartsSentence(value, n.label) }])];', to: "reason: '', sentence: defaultStartsSentence(value, n.label) }])];", check: 'fireplace: Operation shows a "We operate it" switch per type — Off adds that answer\'s entry (reason Not Operated, a sentence), On removes it, one op each; the sentence edit refuses blank', run: runTypes },
   { name: 'switching On leaves the entry', file: 'editorModel.ts', from: 'on ? cur.filter(e => !(e.field === field && e.value === value))', to: 'on ? cur', check: 'fireplace: Operation shows a "We operate it" switch per type — Off adds that answer\'s entry (reason Not Operated, a sentence), On removes it, one op each; the sentence edit refuses blank', run: runTypes },
@@ -2060,11 +2075,11 @@ const EXEC_MUT = [
   { name: 'a set-aside system comes back uncovered', file: 'editorModel.ts', from: "return r.ok ? [...back, ...ops.coverByDefault(r.tpl, id, true)] : back;", to: "return back;", check: 'switch: a set-aside system switched on comes back COVERED (restore + defaultActive true)', run: runDesktop },
   { name: 'a system switch sets the system aside', file: 'editorModel.ts', from: "return loc.depth === 0 ? ops.coverByDefault(tree, id, false) : [{ op: 'trimNode', nodeId: id }];", to: "return [{ op: 'trimNode', nodeId: id }];", check: 'switch: a system\'s switch is coverByDefault (it stays in the template, offered on site) — never a set-aside', run: runDesktop },
   { name: 'an item another question decides is called Every', file: 'typeLayout.ts', from: "    if (inner) {", to: "    if (false) {", check: 'types: an item another question in the system decides gets its own "Shown by …" section, not "Every" (Heating: by Furnace Efficiency)', run: runTypes },
-  { name: 'the preview row title ignores the type', file: 'core/answerShapes.ts', from: "  if (!tt || !v) return label;", to: "  return label;", check: 'types: the preview titles the Furnace by its picked type, as Scope does ("Gas Furnace", "Heat Pump", "Propane" → "Propane Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
-  { name: 'the Propane name is not applied', file: 'core/answerShapes.ts', from: "const base = tt.map && typeof tt.map[v] === 'string' ? tt.map[v] : v;", to: "const base = v;", check: 'types: the preview titles the Furnace by its picked type, as Scope does ("Gas Furnace", "Heat Pump", "Propane" → "Propane Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
-  { name: 'the type titles are not exported', file: 'core/ledrixRules.json', from: ' "typeTitles": {', to: ' "x_typeTitles": {', check: 'types: the preview titles the Furnace by its picked type, as Scope does ("Gas Furnace", "Heat Pump", "Propane" → "Propane Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
+  { name: 'the preview row title ignores the type', file: 'core/answerShapes.ts', from: "  if (!tt || !v) return label;", to: "  return label;", check: 'types: the preview titles the Furnace by its picked Type and Fuel, as Scope does (Furnace + Natural Gas → "Gas Furnace", + Propane → "Propane Furnace", "Heat Pump"; no fuel → "Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
+  { name: 'the fuel word is not applied', file: 'core/answerShapes.ts', from: "  const typed = typeWithFuel(tt, v, read);", to: "  const typed = v;", check: 'types: the preview titles the Furnace by its picked Type and Fuel, as Scope does (Furnace + Natural Gas → "Gas Furnace", + Propane → "Propane Furnace", "Heat Pump"; no fuel → "Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
+  { name: 'the type titles are not exported', file: 'core/ledrixRules.json', from: ' "typeTitles": {', to: ' "x_typeTitles": {', check: 'types: the preview titles the Furnace by its picked Type and Fuel, as Scope does (Furnace + Natural Gas → "Gas Furnace", + Propane → "Propane Furnace", "Heat Pump"; no fuel → "Furnace"; none or two picked → "Furnace"); other rows keep their names', run: runTypes },
   { name: 'the Furnace forced-air rule is dropped from the pack', file: 'core/ledrixRules.json', from: '  "hvac_furnace": {\n   "requires": [', to: '  "hvac_furnace": {\n   "x_requires": [', check: 'types: Heating\'s Furnace and Cabinet / Access are filed under exactly the forced-air types, and the preview shows them for each forced-air type and for no other', run: runTypes },
-  { name: 'Cabinet / Access shows for a boiler', file: 'core/ledrixRules.json', from: '  "hvac_cabinet": {\n   "requires": [\n    {\n     "specNodeId": "hvac_heating::fuel_source",\n     "includes": [', to: '  "hvac_cabinet": {\n   "requires": [\n    {\n     "specNodeId": "hvac_heating::fuel_source",\n     "includes": [\n      "Boiler",', check: 'types: Heating\'s Furnace and Cabinet / Access are filed under exactly the forced-air types, and the preview shows them for each forced-air type and for no other', run: runTypes },
+  { name: 'Cabinet / Access shows for a boiler', file: 'core/ledrixRules.json', from: '  "hvac_cabinet": {\n   "requires": [\n    {\n     "specNodeId": "hvac_heating::fuel_source",\n     "includes": [', to: '  "hvac_cabinet": {\n   "requires": [\n    {\n     "specNodeId": "hvac_heating::fuel_source",\n     "includes": [\n      "Hot Water Boiler",', check: 'types: Heating\'s Furnace and Cabinet / Access are filed under exactly the forced-air types, and the preview shows them for each forced-air type and for no other', run: runTypes },
   { name: 'a ruled item is called Every', file: 'typeLayout.ts', from: "    if (inner) {", to: "    if (false) {", check: 'types: "Every <system>" holds ONLY items with no rule at all, in every typed system of the Ledrix Default (Heating\'s included)', run: runTypes },
   { name: 'a special-home checkpoint is called Every', file: 'typeLayout.ts', from: "    if (specialIds.has(baseOf(n.id))) { special.push(n); continue; }", to: "", check: 'types: a special-home checkpoint (Manufactured-Home Listed Furnace) is in its own "Special homes" section, never "Every"', run: runTypes },
   { name: 'the type layout ignores the rules', file: 'typeLayout.ts', from: "  return collapseToActive(resolveApplicability(node as never, { specValue: () => value }).state);", to: "  return true;", check: 'types: each Cooling type shows EXACTLY the items the pack gives it (copies expanded)', run: runTypes },

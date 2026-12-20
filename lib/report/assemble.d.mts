@@ -6,7 +6,7 @@ export type ServerJobRows = {
   template: Row | null; measurements: Row[]; photos?: Row[];
   /** #104 inspection_documents rows; optional (none before #104 is applied). */
   documents?: { doc_key: string; payload: unknown; updated_by?: string; updated_at?: string; seq: number | string }[];
-  sealer: { id: string; email?: string | null; full_name?: string | null; company_name?: string | null; license_number?: string | null };
+  sealer: { id: string; email?: string | null; full_name?: string | null; company_name?: string | null; license_number?: string | null; member_number?: string | null };
 };
 /** 10c: decide the release gates on the same assembly (the phone's releaseGates; phone-only probes left out). */
 export type GateOptions = { isFinalized: boolean; openConflicts: number | null; significantSeverities?: string[]; unitChange?: { booked: number | null; found: number | null; approved: number | null } | null };

@@ -43,7 +43,7 @@ export function LedrixSuggestions({ tree, system, types, onOps, disabled, when }
           ))}
         </div>
       )}
-      {rule && <p className="px-3 pt-2 text-[11px] text-muted">Shows when {rule.field.split('::')[0] === 'hvac_distribution' ? 'Distribution' : 'Heating System'} is {rule.anyOf.join(' or ')}.</p>}
+      {rule && <p className="px-3 pt-2 text-[11px] text-muted">Shows when {rule.field.split('::')[0] === 'hvac_distribution' ? 'Distribution' : 'Heating Type'} is {rule.anyOf.join(' or ')}{rule.and ? ` and Fuel is ${rule.and.anyOf.join(' or ')}` : ''}.</p>}
       <ul className="divide-y divide-accent/10">
         {list.map(({ component: c }) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">

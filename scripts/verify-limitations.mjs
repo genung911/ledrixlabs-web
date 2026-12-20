@@ -72,8 +72,8 @@ async function checks(src) {
     && M.limitRows(g('attic_access')).length === 3
     && M.limitRows(g('roof_method')).filter(r => !r.limits).length === 1;
   const c = M.limitCounts(TPL);
-  out['the count beside a system is its access situations: Attic 3, Roofing 4 (Walked changes nothing); Plumbing, Water Heater and Exterior none; the utilities count once (3)'] =
-    c.get('attic') === 3 && c.get('roofing') === 4 && !c.has('plumbing') && !c.has('exterior') && !c.has('water_heater') && M.utilityCount(TPL) === 3
+  out['the count beside a system is its access situations: Attic 3, Roofing 5 (Walked changes nothing; From Roof Edge added 2026-12-18); Plumbing, Water Heater and Exterior none; the utilities count once (3)'] =
+    c.get('attic') === 3 && c.get('roofing') === 5 && !c.has('plumbing') && !c.has('exterior') && !c.has('water_heater') && M.utilityCount(TPL) === 3
     && M.utilityGates(TPL).map(x => x.id).sort().join('|') === 'utility_gas|utility_power|utility_water'
     && M.accessGatesOfPart(gates, sys, 'roofing').map(x => x.id).join('|') === 'roof_method' && !M.accessGatesOfPart(gates, sys, 'plumbing').length;
   const P = (id) => M.gatesOfPart(gates, sys, id).map(x => x.id);
@@ -84,8 +84,8 @@ async function checks(src) {
   const find = (ns, id) => { for (const n of ns) { if (n.id === id) return n; const r = find(n.children ?? [], id); if (r) return r; } return null; };
   const a = M.partLimitSummary(gates, sys, find(sys, 'roof_cov_asphalt')), dr = M.partLimitSummary(gates, sys, find(sys, 'roofing__drainage'));
   const fx = M.partLimitSummary(gates, sys, find(sys, 'plumbing__fixtures'));
-  out['the Limitations row: Asphalt Shingle counts its own reason and the roof method (5) and names them; Drainage says None · tap to add; Fixtures leaves Water off to Utilities'] =
-    a.count === 5 && a.line.startsWith('Not Accessed, ') && a.line.includes('Drone') && dr.count === 0 && dr.line === 'None · tap to add' && fx.count === 0;
+  out['the Limitations row: Asphalt Shingle counts its own reason and the roof method (6, with From Roof Edge) and names them; Drainage says None · tap to add; Fixtures leaves Water off to Utilities'] =
+    a.count === 6 && a.line.startsWith('Not Accessed, ') && a.line.includes('From Roof Edge') && a.line.includes('Drone') && dr.count === 0 && dr.line === 'None · tap to add' && fx.count === 0;
   const off = { ...TPL, gates: [{ id: 'attic_access', removed: true }] };
   out['a gate turned off for the template leaves the count'] = !M.limitCounts(off).has('attic');
 

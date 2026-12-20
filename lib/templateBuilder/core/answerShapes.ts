@@ -9,7 +9,8 @@
 //                   (Sealed). NEVER a removal: a choice already picked stays offered, "+ Add" still takes anything, and a
 //                   list that would come out empty (a company renamed every choice) offers them all. A rule reading an
 //                   unanswered or several-valued answer does nothing.
-//   titleFromType   a row titled by its picked type (`typeTitle`: the Furnace → "Gas Furnace"), with an optional class
+//   titleFromType   a row titled by its picked type (`typeTitle`: the Furnace → "Gas Furnace"; since 2026-12-17 the type and
+//                   its Fuel are two answers, so `fuel` adds the fuel's word to a type that takes one), with an optional class
 //                   prefix from another answer ("90% Gas Furnace") — only for the types the prefix names, so a heat
 //                   pump with a leftover efficiency answer never reads "90% Heat Pump". Display only.
 //
@@ -23,6 +24,8 @@ export type OfferRule = { specNodeId: string; equals?: string; includesAny?: rea
 export type TypeTitle = {
   field: string;
   map?: Record<string, string>;
+  /** The fuel's word before a type that takes one (Heating Type + Fuel split, 2026-12-17): Furnace + Natural Gas → "Gas Furnace". */
+  fuel?: { field: string; onlyFor?: readonly string[]; map: Record<string, string> };
   prefix?: { field: string; onlyFor?: readonly string[]; map: Record<string, string> };
 };
 /** Reads a stored answer by its key: a bare id (a one-field item) or `host::field`. */
@@ -47,13 +50,25 @@ export function offeredValues(all: readonly string[], picked: readonly string[],
   return all.filter(v => narrowed.includes(v) || picked.includes(v));
 }
 
-/** A row's title: its label, or its picked type through `map`, with the class prefix when it applies. */
+/** The picked type with its fuel's word, when the type takes one and the fuel is answered ("Gas Furnace"); else the type.
+ *  Also the key quick findings are listed under (findingIntents.TYPE_INTENTS). */
+export function typeWithFuel(tt: TypeTitle | null | undefined, typeValue: string | null | undefined, read: ReadAnswer): string {
+  const v = typeValue ? String(typeValue).trim() : '';
+  const f = tt?.fuel;
+  if (!f || !v || (Array.isArray(f.onlyFor) && !f.onlyFor.includes(v))) return v;
+  const fuel = one(read(f.field));
+  const word = fuel && typeof f.map?.[fuel] === 'string' ? f.map[fuel] : null;
+  return word ? `${word} ${v}` : v;
+}
+
+/** A row's title: its label, or its picked type (with its fuel's word) through `map`, with the class prefix when it applies. */
 export function titleFromType(tt: TypeTitle | null | undefined, label: string, typeValue: string | null | undefined, read: ReadAnswer): string {
   const v = typeValue ? String(typeValue).trim() : '';
   if (!tt || !v) return label;
-  const base = tt.map && typeof tt.map[v] === 'string' ? tt.map[v] : v;
+  const typed = typeWithFuel(tt, v, read);
+  const base = tt.map && typeof tt.map[typed] === 'string' ? tt.map[typed] : typed;
   const p = tt.prefix;
-  if (!p || (Array.isArray(p.onlyFor) && !p.onlyFor.includes(v))) return base;
+  if (!p || (Array.isArray(p.onlyFor) && !p.onlyFor.includes(typed))) return base;
   const cls = one(read(p.field));
   const word = cls && typeof p.map?.[cls] === 'string' ? p.map[cls] : null;
   return word ? `${word} ${base}` : base;

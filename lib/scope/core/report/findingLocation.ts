@@ -14,10 +14,12 @@
 // row keeps its text, which the report prints through placeBeyond (cardDefinition).
 //
 // Pure: the report bundle and the website run it.
+import { validPin, type LocPin } from '../services/locationPins';
 import { matchLocation, searchLocations, locationKey, composeLocation, standardLocationById, DIRECTIONS, type Direction } from '../taxonomy/locations';
 
 export const CUSTOM_LOCATION_ID = 'custom';
-export type FindingLocation = { id: string; label: string; dir?: Direction; spot?: string };
+/** `pin` (owner 2026-12-19, locationPins.ts): where on the house, for the map. Never printed — the words are. */
+export type FindingLocation = { id: string; label: string; dir?: Direction; spot?: string; pin?: LocPin };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const dirOf = (v: unknown): Direction | undefined => (DIRECTIONS as readonly string[]).includes(str(v)) ? (str(v) as Direction) : undefined;
@@ -31,7 +33,8 @@ export function locationOf(a: any): FindingLocation | null {
     // THE TEXT WINS WHEN IT WAS EDITED WITHOUT THE FIELDS: the website's editor and an older phone write `location`
     // alone, so a text that no longer reads as the fields is the newer word, and the fields are stale.
     const text = str(a?.location);
-    if (!text || text === composeLocation({ label, direction: dir, spot })) return { id, label, ...(dir ? { dir } : {}), ...(spot ? { spot } : {}) };
+    const pin = validPin(a?.locationPin);
+    if (!text || text === composeLocation({ label, direction: dir, spot })) return { id, label, ...(dir ? { dir } : {}), ...(spot ? { spot } : {}), ...(pin ? { pin } : {}) };
   }
   // Stale fields: only the edited text speaks (the composed `room` went stale with them).
   const stale = !!(id && label);
@@ -49,7 +52,7 @@ export function locationOf(a: any): FindingLocation | null {
 export function withLocation<T extends Record<string, any>>(a: T, loc: FindingLocation | null): T {
   const out: Record<string, any> = { ...a };
   if (!loc || !str(loc.label)) {
-    for (const k of ['locationId', 'locationLabel', 'locationDir', 'locationSpot', 'location', 'room']) delete out[k];
+    for (const k of ['locationId', 'locationLabel', 'locationDir', 'locationSpot', 'locationPin', 'location', 'room']) delete out[k];
     return out as T;
   }
   const label = str(loc.label), dir = dirOf(loc.dir), spot = str(loc.spot);
@@ -57,6 +60,8 @@ export function withLocation<T extends Record<string, any>>(a: T, loc: FindingLo
   out.locationLabel = label;
   if (dir) out.locationDir = dir; else delete out.locationDir;
   if (spot) out.locationSpot = spot; else delete out.locationSpot;
+  const pin = validPin(loc.pin);
+  if (pin) out.locationPin = pin; else delete out.locationPin;
   out.location = composeLocation({ label, direction: dir, spot });
   out.room = composeLocation({ label, direction: dir });
   return out as T;
@@ -98,10 +103,10 @@ export function locationChoicesFrom(findings: readonly any[], houseRoomLabels: r
 
 /** The Location as an EDIT to merge onto a record ({ ...prior, ...edits }): every field named, the ones not chosen as
  *  undefined, so a direction or spot chosen earlier is cleared rather than kept by the merge. */
-export function locationEdits(loc: FindingLocation): Record<string, string | undefined> {
-  const w = withLocation({}, loc) as Record<string, string | undefined>;
+export function locationEdits(loc: FindingLocation): Record<string, any> {
+  const w = withLocation({}, loc) as Record<string, any>;
   return { locationId: w.locationId, locationLabel: w.locationLabel, locationDir: w.locationDir, locationSpot: w.locationSpot,
-    location: w.location, room: w.room };
+    locationPin: w.locationPin, location: w.location, room: w.room };
 }
 
 /** What the Location sheet's search field offers (L3): a whole name it reads ("Bedroom 2", "NE Bedroom") first, then this

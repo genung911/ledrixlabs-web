@@ -22,7 +22,7 @@ const read = (f) => readFileSync(f, 'utf8');
 const T = (id, label, attrs, children) => ({ id, label, ...(attrs ? { attributes: attrs } : {}), ...(children ? { children } : {}) });
 const SYSTEMS = [
   T('heating', 'Heating', null, [
-    T('hvac_heating', 'Heating System', [{ id: 'fuel_source', label: 'Type', values: ['Gas Furnace', 'Electric Furnace', 'Heat Pump', 'Ductless Mini-Split'] }]),
+    T('hvac_heating', 'Heating System', [{ id: 'fuel_source', label: 'Type', values: ['Furnace', 'Heat Pump', 'Ductless Mini-Split'] }]),
     T('hvac_backup_heat', 'Backup Heat', [{ id: 'spec', label: 'Backup', values: ['Electric Strips', 'Gas Furnace (Dual Fuel)', 'None', 'Not Determined'] }]),
     T('hvac_elec_furnace_elements', 'Heating Elements / Sequencers'),
   ]),
@@ -45,7 +45,7 @@ function suite() {
     // RE-ANCHORED 2026-11-14 (app 6f9f84020, #127): Front faces is the first fact
     // RE-ANCHORED 2026-11-15 (app b24196efb, #128): Stories, a job column like the utilities, is always asked
     // RE-ANCHORED 2026-11-25 (z22): the three This-visit pages follow the utilities, as on the phone
-    ids(vm({ 'hvac_heating::fuel_source': 'Gas Furnace' })) === 'front,gas,water,sewer,weather,occupancy,utilities_on,heats,cools,stories,garage');
+    ids(vm({ 'hvac_heating::fuel_source': 'Furnace' })) === 'front,gas,water,sewer,weather,occupancy,utilities_on,heats,cools,stories,garage');
   // §6 z22 (owner 2026-11-25, approval pack item 8): the phone's This-visit pages, asked here with the phone's own choices
   const visit = (row) => Object.fromEntries(M.factsView(SYSTEMS, vm({}), row).filter(x => x.target.kind === 'visit').map(x => [x.fact.id, x]));
   const v0 = visit(ROW);
@@ -62,7 +62,7 @@ function suite() {
   ok('§6 Gas is asked only for a house with gas (or gas not answered yet)', M.visitHasGas({ gas_supply: 'Propane' }) && M.visitHasGas({ gas_supply: null }) && !M.visitHasGas({ gas_supply: 'No gas service' }));
   ok('§1 Backup heat follows What heats only for a heat pump or a mini-split',
     ids(vm({ 'hvac_heating::fuel_source': 'Heat Pump' })) === 'front,gas,water,sewer,weather,occupancy,utilities_on,heats,backup_heat,cools,stories,garage'
-    && ids(vm({ 'hvac_heating::fuel_source': 'Gas Furnace, Ductless Mini-Split' })).includes('backup_heat'));
+    && ids(vm({ 'hvac_heating::fuel_source': 'Furnace, Ductless Mini-Split' })).includes('backup_heat'));
   const v = M.factsView(SYSTEMS, vm({ 'hvac_heating::fuel_source': 'Heat Pump' }), ROW);
   const by = (id) => v.find(x => x.fact.id === id);
   ok('§1 the utilities read the job\'s own columns, several picks shown joined', by('sewer').display === 'Public sewer + Septic' && by('water').value === ''
@@ -73,13 +73,14 @@ function suite() {
     && by('gas').absence === 'No gas service' && !by('gas').options.includes('No gas service'));
   ok('§1 a type\'s None stands alone', M.nextAnswer(by('heats'), 'Heat Pump', M.NONE_ANSWER) === M.NONE_ANSWER && M.nextAnswer(by('heats'), M.NONE_ANSWER, 'Heat Pump') === 'Heat Pump');
   // §2
-  const elec = vm({ 'hvac_heating::fuel_source': 'Electric Furnace' }, { hvac_elec_furnace_elements: ['OK'] });
+  // Heating's Type and Fuel are two answers (app a0fdc4a49, pack 2026.12.17.2): the elements need Furnace AND Electric.
+  const elec = vm({ 'hvac_heating::fuel_source': 'Furnace', 'hvac_heating::fuel': 'Electric' }, { hvac_elec_furnace_elements: ['OK'] });
   const ve = M.factsView(SYSTEMS, elec, ROW).find(x => x.fact.id === 'heats');
   const b1 = M.blockedBy(ve, 'Heat Pump', SYSTEMS, elec, ROW, () => 0);
   ok('§2 a type change that takes an item with a Satisfactory mark off the checklist is refused and named',
     b1.length === 1 && b1[0].label === 'Heating Elements / Sequencers' && b1[0].why === 'a Satisfactory mark'
     && M.blockedSentence(b1).startsWith('Heating Elements / Sequencers has a Satisfactory mark.'));
-  ok('§2 a change that keeps the item goes', M.blockedBy(ve, 'Electric Furnace, Heat Pump', SYSTEMS, elec, ROW, () => 0).length === 0);
+  ok('§2 a change that keeps the item goes', M.blockedBy(ve, 'Furnace, Heat Pump', SYSTEMS, elec, ROW, () => 0).length === 0);
   const gv = M.factsView(SYSTEMS, vm({}), ROW).find(x => x.fact.id === 'garage');
   ok('§2 a house fact reads as the phone reads house::garage: Detached alone takes the Garage Door and its finding is named',
     M.blockedBy(gv, 'Detached', SYSTEMS, vm({}), ROW, id => (id === 'gar_door' ? 2 : 0)).map(x => `${x.label}:${x.why}`).join() === 'Garage Door:2 findings'

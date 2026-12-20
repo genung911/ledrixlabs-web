@@ -47,8 +47,10 @@ export type CatalogEquipmentType = {
   system: string;
   intro: string;
   /** When this equipment's components apply: an answer on the system's equipment field (a company rule in the
-   *  template grammar). Added to each picked component only when the template has that field and those values. */
-  equipmentRule?: { field: string; anyOf: string[] };
+   *  template grammar). Added to each picked component only when the template has that field and those values. `and`: a
+   *  second answer that must hold too (Heating's Type + Fuel, 2026-12-17: a gas boiler is Type Hot Water Boiler AND Fuel
+   *  Natural Gas or Propane) — written as the grammar's `all`. */
+  equipmentRule?: { field: string; anyOf: string[]; and?: { field: string; anyOf: string[] } };
   groups: CatalogGroup[];
 };
 
@@ -76,7 +78,11 @@ export function catalogLabelMatches(c: CatalogComponent, label: string): boolean
   return !!n && (n === norm(c.label) || (ALSO_KNOWN_AS[c.id] ?? []).some(a => norm(a) === n));
 }
 
-const HEAT_FUEL = 'hvac_heating::fuel_source';
+const HEAT_FUEL = 'hvac_heating::fuel_source';   // Heating's Type (its existing key)
+const HEAT_ENERGY = 'hvac_heating::fuel';          // Heating's Fuel, since the Type + Fuel split (2026-12-17)
+const GAS = { field: HEAT_ENERGY, anyOf: ['Natural Gas', 'Propane'] };
+const OIL = { field: HEAT_ENERGY, anyOf: ['Oil'] };
+const ELECTRIC = { field: HEAT_ENERGY, anyOf: ['Electric'] };
 
 /** A mini-split's heads, outdoor unit and their wiring are checked once, under Cooling's Ductless Mini-Split (owner
  *  2026-11-05, mockup https://claude.ai/artifact/1rBASiR6LfsbeL1aQctbBS) — Heating does not suggest them again. */
@@ -146,7 +152,7 @@ const boilerReadings = (extra: CatalogComponent[] = []): CatalogGroup => ({ ...R
 const LWCO = D('lwco', 'Low-water cutoff', 'steam boilers and some hot-water installs');
 
 export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
-  { id: 'gas_furnace', label: 'Gas furnace', system: 'heating', intro: 'Components Ledrix knows for a gas furnace.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Gas Furnace', 'Propane'] }, groups: [
+  { id: 'gas_furnace', label: 'Gas furnace', system: 'heating', intro: 'Components Ledrix knows for a gas furnace.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Furnace'], and: GAS }, groups: [
     { id: 'combustion', label: 'Combustion & venting', why: 'because it burns gas', components: [
       T('burner', 'Burner / flame'), T('hx', 'Heat exchanger (visible portions)'), T('ignition', 'Ignition — hot-surface igniter or pilot'),
       T('flamesafety', 'Flame sensor & rollout switch'), D('inducer', 'Draft inducer motor', 'induced-draft & high-efficiency units'),
@@ -161,7 +167,7 @@ export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
     accessories,
     furnaceReadings([R('co', 'Carbon monoxide at flue', ['ppm'], 'Flue CO Reading', undefined, 'if your company tests CO')]),
   ] },
-  { id: 'oil_furnace', label: 'Oil furnace', system: 'heating', intro: 'Components Ledrix knows for an oil-fired furnace — an oil burner and an oil supply instead of gas.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Oil Furnace'] }, groups: [
+  { id: 'oil_furnace', label: 'Oil furnace', system: 'heating', intro: 'Components Ledrix knows for an oil-fired furnace — an oil burner and an oil supply instead of gas.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Furnace'], and: OIL }, groups: [
     oilBurner, oilSupply,
     airHandling('every forced-air furnace — oil furnaces have a filter too'),
     { id: 'electrical', label: 'Electrical & controls', why: 'every fuel — oil does not remove these', components: [
@@ -173,7 +179,7 @@ export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
       R('draft', 'Over-fire / breech draft', ['in. w.c.'], 'Draft Reading', undefined, 'if your company tests combustion'),
     ]),
   ] },
-  { id: 'electric_furnace', label: 'Electric furnace', system: 'heating', intro: 'Components Ledrix knows for an electric furnace — no combustion, no fuel supply.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Electric Furnace', 'Electric Heat'] }, groups: [
+  { id: 'electric_furnace', label: 'Electric furnace', system: 'heating', intro: 'Components Ledrix knows for an electric furnace — no combustion, no fuel supply.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Furnace'], and: ELECTRIC }, groups: [
     { id: 'elements', label: 'Heating elements', why: 'electric resistance heat', components: [
       T('elements', 'Heating elements'), T('sequencers', 'Sequencers / relays'), T('elimits', 'High-limit switches'),
     ] },
@@ -207,7 +213,7 @@ export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
       P('plateout', 'Outdoor unit data plate', 'Outdoor Unit Data Plate'), P('platein', 'Air handler data plate', 'Air Handler Data Plate'),
     ] },
   ] },
-  { id: 'gas_boiler', label: 'Gas boiler', system: 'heating', intro: 'Components Ledrix knows for a gas-fired hot-water boiler — no blower, no air filter.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'] }, groups: [
+  { id: 'gas_boiler', label: 'Gas boiler', system: 'heating', intro: 'Components Ledrix knows for a gas-fired hot-water boiler — no blower, no air filter.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'], and: GAS }, groups: [
     { id: 'combustion', label: 'Combustion & venting', why: 'because it burns gas', components: [
       T('burner', 'Burner / flame'), T('hx', 'Heat exchanger (visible portions)'), T('ignition', 'Ignition — igniter or pilot'),
       T('vent', 'Vent connector / flue', GAS_VENT), T('combair', 'Combustion air supply'),
@@ -219,7 +225,7 @@ export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
     ] },
     boilerReadings(),
   ] },
-  { id: 'oil_boiler', label: 'Oil boiler', system: 'heating', intro: 'Components Ledrix knows for an oil-fired hot-water boiler — oil burner and oil supply, no blower, no air filter.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'] }, groups: [
+  { id: 'oil_boiler', label: 'Oil boiler', system: 'heating', intro: 'Components Ledrix knows for an oil-fired hot-water boiler — oil burner and oil supply, no blower, no air filter.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'], and: OIL }, groups: [
     oilBurner, oilSupply,
     waterSide([LWCO, D('tankless', 'Tankless domestic hot-water coil', 'when the boiler also heats household water')]),
     distribution,
@@ -228,7 +234,7 @@ export const EQUIPMENT_CATALOG: CatalogEquipmentType[] = [
     ] },
     boilerReadings([R('stacktemp', 'Stack (flue gas) temperature', F, 'Flue Gas Temperature', undefined, 'if your company tests combustion')]),
   ] },
-  { id: 'electric_boiler', label: 'Electric boiler', system: 'heating', intro: 'Components Ledrix knows for an electric hot-water boiler — no combustion, no fuel supply, no venting.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'] }, groups: [
+  { id: 'electric_boiler', label: 'Electric boiler', system: 'heating', intro: 'Components Ledrix knows for an electric hot-water boiler — no combustion, no fuel supply, no venting.', equipmentRule: { field: HEAT_FUEL, anyOf: ['Hot Water Boiler'], and: ELECTRIC }, groups: [
     { id: 'elements', label: 'Heating elements', why: 'electric resistance heat', components: [
       T('elements', 'Heating elements'), T('contactors', 'Contactors / relays'), T('hilimit', 'High-temperature limit control'),
     ] },

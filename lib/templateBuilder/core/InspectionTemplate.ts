@@ -69,6 +69,12 @@ export type TemplateNode = {
   /** "We don't operate it" (owner 2026-11-06, Fireplace): per type answer, the item starts as this limitation and the
    *  report prints the company's sentence. Mirrors the app's InspectionTemplate.ts. */
   startsLimited?: Array<{ field: string; value: string; reason: string; sentence: string }>;
+  /** A CHECK TAKES ITS ANSWER AS ITS NAME (owner 2026-12-17, taxonomy/checkNames): the field whose answer names the check,
+   *  the noun after it, and word fixes for a Ledrix answer. Absent = the plain name, its answers on the grey line. */
+  nameFrom?: { field: string; noun: string; words?: Record<string, string> };
+  /** ONE CHECK PER ANSWER (owner 2026-12-17): this condition check is for one answer of another item's question (Gas Piping
+   *  › CSST → "CSST gas piping"); absent `value` = the item's typed ("Other") answers. Its quick findings are the item's. */
+  answerOf?: { node: string; attr: string; value?: string };
   /** WHY IT WAS LIMITED (owner 2026-12-16): Attic / Crawlspace Access's own "Why?" list. Mirrors the app's InspectionTemplate.ts. */
   whyReasons?: string[];
   freeFormValue?: boolean;

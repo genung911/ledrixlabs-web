@@ -23,7 +23,8 @@ export const HEAT_PUMP = 'Heat Pump', HEAT_PUMP_AC = 'Heat Pump AC';
  *  recommendations"): a furnace and a split / package AC share the air handler — the ducts, filter, registers, thermostat
  *  and condensate — so they are ONE system: Cooling folds into the Heating tile, which reads "Heating & Cooling", its page
  *  ordered Furnace · Cooling · Shared. Only one of each (which furnace pairs with which AC is not known for two). */
-export const FURNACES = ['Gas Furnace', 'Electric Furnace', 'Propane', 'Oil Furnace'];
+// 'Furnace' since the Type + Fuel split (2026-12-17); the old combined answers still read as a furnace.
+export const FURNACES = ['Furnace', 'Gas Furnace', 'Electric Furnace', 'Propane', 'Oil Furnace'];
 export const DUCTED_AC = ['Split System', 'Package Unit'];
 export const COMBINED_LABEL = 'Heating & Cooling';
 /** THE SHARED PARTS of a Heating & Cooling system (the approved mockup's "Shared · Air handling & controls"): the items both

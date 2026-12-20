@@ -111,7 +111,7 @@ export async function readJob(inspectionId: string, deps: Pick<SealCheckDeps, 's
     if (!anomalies || !specs || !values || !templates || !measurements || !photos || !documents) return refuse(502, 'unavailable', 'Part of this inspection could not be loaded. Try again.');
     const uid = (user as any)?.id as string | undefined;
     if (!uid) return refuse(401, 'signed_out', 'Sign in to check this report.');
-    const prof = (await get(`inspector_profiles?id=eq.${encodeURIComponent(uid)}&select=full_name,company_name,license_number&limit=1`))?.[0] ?? {};
+    const prof = (await get(`inspector_profiles?id=eq.${encodeURIComponent(uid)}&select=full_name,company_name,license_number,member_number&limit=1`))?.[0] ?? {};
 
     // 2 · conflicts, versions, phone reports, team
     const multiUnit = inspection.home_type === 'Multi-Unit';
@@ -127,7 +127,7 @@ export async function readJob(inspectionId: string, deps: Pick<SealCheckDeps, 's
     if (multiUnit && !unitChange) return refuse(502, 'unavailable', 'The units found on site could not be checked. Try again.');
     const rows: Assemble.ServerJobRows = {
       inspection, anomalies, technicalSpecs: specs, values: values as any, template: templates[0] ?? null, measurements, photos, documents,
-      sealer: { id: uid, email: (user as any)?.email ?? null, full_name: prof.full_name ?? null, company_name: prof.company_name ?? null, license_number: prof.license_number ?? null },
+      sealer: { id: uid, email: (user as any)?.email ?? null, full_name: prof.full_name ?? null, company_name: prof.company_name ?? null, license_number: prof.license_number ?? null, member_number: prof.member_number ?? null },
     };
     return {
       ok: true, rows, uid,

@@ -59,7 +59,7 @@ export type TypeLayout = {
   allowed: Record<string, string[]>;
 };
 
-type Pred = { specNodeId?: unknown; includes?: unknown; whenUnanswered?: unknown; origin?: unknown; exact?: unknown; unlisted?: unknown };
+type Pred = { specNodeId?: unknown; includes?: unknown; whenUnanswered?: unknown; origin?: unknown; exact?: unknown; unlisted?: unknown; attr?: unknown };
 
 const baseOf = (id: string) => String(id).replace(/~i\d+$/, '');
 
@@ -84,7 +84,10 @@ export function predsOf(defs: RuleDefinitions, id: string, byId: Map<string, Tem
   // A PRESENCE rule (app 2026-11-14, Before you start's Attic / Deck / Laundry / Gutters / Stairs): any answer keeps the
   // item, only None takes it off — it never decides WHICH items apply, so it is no type or material question here.
   // …nor an ERA (app 2026-11-14, x2): a year bound on the job's year built is no question the template asks.
-  for (const p of (d.requires ?? []) as Pred[]) if (p && typeof p.specNodeId === 'string' && !isPresencePred(p) && !isEraPred(p)) out.push({ key: normKey(p.specNodeId, byId), p, dep: false });
+  // A per-answer check names its question by the bare item id + `attr` (the siding / roof card model; 2026-12-17 "one check
+  // per answer": Foundation's "Crawlspace foundation" is found_type + attr type) — the answer lives at <id>::<attr>.
+  for (const p of (d.requires ?? []) as Pred[]) if (p && typeof p.specNodeId === 'string' && !isPresencePred(p) && !isEraPred(p))
+    out.push({ key: !p.specNodeId.includes('::') && typeof p.attr === 'string' && p.attr ? `${p.specNodeId}::${p.attr}` : normKey(p.specNodeId, byId), p, dep: false });
   if (d.dependsOnSpec) out.push({ key: normKey(d.dependsOnSpec.nodeId, byId), p: { specNodeId: d.dependsOnSpec.nodeId, includes: d.dependsOnSpec.includes }, dep: true });
   return out;
 }

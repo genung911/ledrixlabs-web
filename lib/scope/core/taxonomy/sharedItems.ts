@@ -106,6 +106,14 @@ export function roomAnswerNode<T extends Node>(item: T, linkId: string): T {
   return { ...body, id: linkId, recordOf: base(String(item.recordOf ?? item.id)) } as T;
 }
 
+/** WHERE AN ITEM ANSWERED ONLY IN ITS ROOMS OWES ITS FACTS (owner 2026-12-18, Blue Hill Ln, Exhaust Fan in Send's review:
+ *  "I don't see an option to choose" — Laundry Room and Bathroom both answered, Next still dim): in each room's own answer
+ *  node, never the item's own fields, which no page asks. Null when the item keeps one answer of its own. */
+export function roomOwedNodes<T extends Node>(ix: SharedIndex | null | undefined, item: T): { room: string; node: T }[] | null {
+  if (!answeredOnlyInRooms(ix, item.id)) return null;
+  return roomsOfItem(ix, item.id).map(r => ({ room: r.room, node: roomAnswerNode(item, r.linkId) }));
+}
+
 /** AN ANSWER GIVEN BEFORE THE ITEM WAS PER-ROOM (owner 2026-12-15, "Fix or finish what you can on the not done list"):
  *  an item answered while one room (or none) showed it, which a second room now shows too. The answer sat on the item's
  *  own key, which no room reads any more; it moves to the room that showed the item BEFORE (`prev`, the index the page

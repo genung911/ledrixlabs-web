@@ -108,6 +108,15 @@ export function rowReason(g: Gate, values: readonly (string | null | undefined)[
   }
   return null;
 }
+/** A REMOVAL REPLACES A PARTIAL VIEW (owner 2026-12-17, build 1311: "I did not check the limitation for viewed from hatch" —
+ *  the template's Usually limited seeded "Viewed from Hatch", then "No attic — manufactured home" took the attic off, and both
+ *  stood): once the row holds a reason that REMOVES the area, its condition keeps none of the gate's QUALIFY limitations
+ *  ("Viewed from Hatch", "Partial Entry") — the area is not inspected at all. Every other value stays. Null = nothing to drop. */
+export function conditionAfterRemoval(g: Gate, condition: readonly string[]): string[] | null {
+  const qualify = new Set(g.reasons.filter(r => r.effect === 'qualify' && r.value !== '*limitation').map(r => norm(r.value)));
+  const keep = condition.filter(v => !(LIMIT_RE.test(v) && qualify.has(norm(reasonOfLimitation(v)))));
+  return keep.length === condition.length ? null : keep;
+}
 /** The reason a utility's state selects (none for On / Not determined / unanswered — "Not determined changes nothing"). */
 export function utilityReason(g: Gate, state: string | null | undefined): { reason: GateReason; cause: string } | null {
   if (!g.utility || !state) return null;
