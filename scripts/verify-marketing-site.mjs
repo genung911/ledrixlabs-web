@@ -6,7 +6,8 @@
 //   3 How it works is four steps: Shoot · Details fill in · Findings · Review & send
 //   4 Why Ledrix: the VAL tile is the template tile; the finding card is the vent-connector finding
 //   5 duplicates are worded as the app does them (Merge into one / Keep separate), with no "related findings"
-//   6 Pricing shows the launch price ($79 for 6 months, then $119) and Start goes to /app/start (b7)
+//   6 Pricing shows the launch price ($99 for 6 months, then $149 with 40 inspections; $5 each past the allowance) and
+//     Start goes to /app/start (b7; re-priced 2026-12-19, billing mockup QR3h3Wtr1diTQK6pnqezrg)
 //   7 every image a marketing page names exists in public/, so the site can't ship with a missing screenshot
 //   8 no hardware on the site: nothing says Sensors (manifesto)
 //  10 Privacy and Terms: the Δ mark and readable body text (owner 2026-11-24, w8 "Fix these")
@@ -45,10 +46,12 @@ function checks(S, exists = p => fs.existsSync(path.join(root, 'public', p))) {
     && S['components/marketing/FAQ.tsx'].includes('asks: Merge into one, or Keep separate') && !/related findings/i.test(all));
   const pr = S['components/marketing/Pricing.tsx'] ?? '';
   // 6 (b7, owner 2026-11-25 DECISIONS "How inspectors pay Ledrix", plan mockup 13QNuHGzRGv2t2GdyextR4 screen 1): the
-  // launch price and only it — $79 for 6 months, then $119 — and Start goes to the website's trial sign-up.
-  ok('6 Pricing: $79 for 6 months then $119, Start → /app/start', pr.includes('id="pricing"')
-    && [...code(pr).matchAll(/\$\s?(\d+)/g)].map(m => m[1]).every(d => d === '79' || d === '119')
-    && /\$79<\/span><span[^>]*>per inspector \/ month for 6 months/.test(pr) && /Then \$119\./.test(pr) && /href="\/app\/start"/.test(pr));
+  // launch price and only it — $99 for 6 months, then $149 with 40 each, $5 past the allowance — and Start goes to the
+  // website's trial sign-up.
+  ok('6 Pricing: $99 for 6 months then $149 with 40, $5 each after, Start → /app/start', pr.includes('id="pricing"')
+    && [...code(pr).matchAll(/\$\s?(\d+)/g)].map(m => m[1]).every(d => d === '99' || d === '149' || d === '5')
+    && /\$99<\/span><span[^>]*>per inspector \/ month for 6 months/.test(pr) && /Then \$149 with 40 inspections each\./.test(pr)
+    && /\$5 each after that/.test(pr) && /href="\/app\/start"/.test(pr));
   const imgs = [...new Set([...all.matchAll(/["'](\/(?:screenshots\/[^"']+|[\w-]+\.(?:jpe?g|png|JPG)))["']/g)].map(m => m[1]))];
   const missing = imgs.filter(p => !exists(p.slice(1)));
   ok(`7 every image the pages name exists in public/${missing.length ? ' — missing: ' + missing.join(', ') : ''}`, imgs.length > 0 && !missing.length);
@@ -84,7 +87,8 @@ const MUT = [
   ['components/marketing/BentoGrid.tsx', "title: 'Your template, your checklist.'", "title: 'Log by voice with VAL'", 'the VAL tile comes back'],
   ['components/marketing/LegacyVsLedrix.tsx', 'asks: Merge into one, or Keep separate', 'flags likely duplicate photos and related findings', 'duplicates go back to related findings'],
   ['components/marketing/Pricing.tsx', 'export const APP_STORE_URL: string | null = null;', "export const APP_STORE_URL: string | null = null; const PRICE = '$49';", 'a different price appears'],
-  ['components/marketing/Pricing.tsx', 'Then $119.', 'Then $99.', 'the step price changes'],
+  ['components/marketing/Pricing.tsx', 'Then $149 with', 'Then $119 with', 'the step price changes'],
+  ['components/marketing/Pricing.tsx', '$5 each after that', '$10 each after that', 'the extra-inspection price changes'],
   ['components/marketing/Pricing.tsx', '<GlowButton href="/app/start"', '<GlowButton href="/app/login"', 'Start no longer starts a trial'],
   ['components/marketing/HowItWorks.tsx', "'/screenshots/site-2026-11/s2-details.jpg'", "'/screenshots/site-2026-11/nope.jpg'", 'a step names an image that is not there'],
   ['app/home/page.tsx', 'Today, it begins with a real inspection.', 'See the Sensors tab.', 'the Home page mentions Sensors'],
