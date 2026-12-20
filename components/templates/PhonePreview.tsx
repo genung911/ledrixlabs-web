@@ -40,7 +40,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { InspectionTemplate, TemplateNode } from '@/lib/templateBuilder/core/InspectionTemplate';
 import {
   axesOf, buildIndex, findingShortcutsOf, itemApplies, leafProgress, leavesOf, limitationReasonsFor, METHOD_ATTR, pickKey,
-  previewAsked, previewDescribe, previewDetailsKeys, previewOffered, previewRowTitle, previewSpecValue, previewSteps, previewTypeQuestions, prunePicks, rulesFor, shownSystems, shownSpaces,
+  previewAsked, previewDescribe, previewDetailsKeys, previewInformation, previewOffered, previewRowTitle, previewSpecValue, previewSteps, previewTypeQuestions, prunePicks, rulesFor, shownSystems, shownSpaces,
   sumProgress, tilesOf, typeQuestionIdsOf, type CondPick, type Picks,
 } from './phonePreviewModel';
 import {
@@ -49,6 +49,8 @@ import {
 import { previewNeeds } from '@/lib/templates/requirementModel';
 import { displayLabel } from './systemLabel';
 import { shotsFor } from '@/lib/scope/core/taxonomy/systemShots';
+import { checkName } from '@/lib/scope/core/taxonomy/checkNames';
+import { readingPointsFor, shortLabel } from '@/lib/scope/core/taxonomy/conditionReadings';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
 import { sharedIndex, sharedLine, answeredOnlyInRooms, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
@@ -246,6 +248,8 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   // grids were opened with Change (`spec:<node>`) — app ScopeWorkspace / ScopeRowList, 2026-11-08.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState<string | null>(null);
+  // THE INFORMATION CARD's open row (app InformationCard, 2026-12-16): one drop-down at a time.
+  const [infoOpen, setInfoOpen] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const hlTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -627,6 +631,134 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <span className="pv-tl" style={{ color: dsc.left ? '#f5c46a' : '#4fd88a', fontSize: 10 }}>{dsc.left ? 'To answer' : 'Check & edit'}</span>
       </button>
     ) : null;
+    // INFORMATION + CONDITION (app 2026-12-16, owner: "I wanna just fill it out of what it is or add a condition. Not have to
+    // search for where one is"; mockups 5LuuZxBv78ujNoygfbki3H · BNSs3GqWLtH94nAVdp5t28 · HuZBZGNjPNSRAuSDD22aPb, "Approve"). A
+    // SYSTEM page (rooms keep their sections — owner: rooms undecided) is two cards: Information — every question of the page, one
+    // line each, its choices dropping open under the row (app InformationCard) — and Condition — the page's checks in one flat
+    // list, no part headings, readings at the top (app ConditionReadings), one "Mark the rest", each check named by its answer
+    // (app checkNames). Under them "Remove unchecked items…" (mockup 7ERBnwqNxpyKi42GgSrjiX D) and "+ Add component".
+    const flatPage = () => {
+      const cells = previewInformation(tree, rules, picks, parts);
+      const req = cells.filter(c => !c.optional), opt = cells.filter(c => c.optional);
+      const infoDone = req.filter(c => !!c.value).length;
+      const showOpt = !!opened[`infoOpt:${sysId}`];
+      const infoRow = (c: typeof cells[number]) => {
+        const open = infoOpen === c.key;
+        const cur = picks[c.key] ?? [];
+        return (
+          <Fragment key={c.key}>
+            <button type="button" className={`pv-irow${open ? ' open' : ''}`} aria-expanded={open} onClick={() => setInfoOpen(open ? null : c.key)}
+              aria-label={`${displayLabel(c.label)}: ${c.value || (c.optional ? 'optional, not answered' : 'choose')}`}>
+              <span className="pv-ilab">{displayLabel(c.label)}</span>
+              <span className={`pv-ival${c.value ? '' : c.optional ? ' opt' : ' need'}`}>{c.value || (c.optional ? 'optional' : 'Choose')}</span>
+              <i aria-hidden="true">{open ? '⌃' : '⌄'}</i>
+            </button>
+            {open ? (
+              <div className="pv-imenu" role="listbox" aria-label={`${displayLabel(c.label)} choices`} aria-multiselectable={c.multi}>
+                {c.values.map(v => (
+                  <button key={v} type="button" role="option" aria-selected={cur.includes(v)} className={`pv-iitem${cur.includes(v) ? ' on' : ''}`}
+                    onClick={() => { togglePick(c.key, v, c.multi); if (!c.multi) setInfoOpen(null); }}>
+                    <span>{v}</span>{cur.includes(v) ? <Glyph d={G.check} size={16} color="#5fa4f5" /> : null}
+                  </button>
+                ))}
+                <button type="button" className="pv-iitem pv-mobile" onClick={() => say('On the phone, Type… takes an answer that isn’t listed.')}><span className="pv-iadd">Type…</span></button>
+                <button type="button" className="pv-iitem last pv-mobile" onClick={() => say('On the phone, More options… opens the whole question (None, can’t determine).')}><span className="pv-imore">More options…</span></button>
+              </div>
+            ) : null}
+          </Fragment>
+        );
+      };
+      const rows = condRowsOf(sysId, null);
+      const read = (r: TemplateNode) => (f: string) => (picks[f.includes('::') ? f : pickKey(r.id, f)] ?? []).join(', ');
+      const nameOf = (r: TemplateNode) => {
+        const cn = checkName(r as never, read(r));
+        return { title: (r as { nameFrom?: unknown }).nameFrom && cn.title !== r.label ? cn.title : previewRowTitle(r, picks), sub: cn.sub };
+      };
+      const left = rows.filter(id => !cond[id]).length;
+      const rest = rows.filter(id => !cond[id]);
+      const points = readingPointsFor(parts);
+      const unchecked = rows.filter(id => !cond[id]).length;
+      const toAnswer = req.filter(c => !c.value).length;
+      const doneN = rows.filter(id => !!cond[id]).length + infoDone, totalN = rows.length + req.length;
+      const lastHead = [...rows].reverse().find(id => /^hvac_ms_head_\d+$/.test(String(id).replace(/~i\d+$/, '')));
+      return (
+        <div className="pv-group">
+          <div className="pv-1count" role="heading" aria-level={2} aria-label={`${doneN} of ${totalN} done`}><b>{doneN}</b><span>of {totalN} done</span></div>
+          <div className="pv-1bar"><i style={{ width: `${totalN ? Math.round((doneN / totalN) * 100) : 0}%` }} /></div>
+          {toAnswer || left ? (
+            <div className="pv-1line">{toAnswer ? <span className="need">{toAnswer} to answer</span> : null}{toAnswer && left ? ' · ' : ''}{left ? <span>{left} to check</span> : null}</div>
+          ) : null}
+          {cells.length ? (
+            <div className="pv-icard">
+              <div className="pv-chead"><b>Information</b><span className={infoDone === req.length ? 'done' : ''}>{req.length ? (infoDone === req.length ? 'Done ✓' : `${infoDone} of ${req.length}`) : ''}</span></div>
+              {req.map(infoRow)}
+              {opt.length ? (
+                <>
+                  <button type="button" className="pv-ifold" aria-expanded={showOpt} onClick={() => { setOpened(o => ({ ...o, [`infoOpt:${sysId}`]: !showOpt })); setInfoOpen(null); }}>
+                    <span>{showOpt ? 'Hide optional' : `More details · ${opt.length} optional`}</span><i aria-hidden="true">{showOpt ? '⌃' : '⌄'}</i>
+                  </button>
+                  {showOpt ? opt.map(infoRow) : null}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {rows.length ? (
+            <div className="pv-icard">
+              <div className="pv-chead"><b>Condition</b><span className={left ? '' : 'done'}>{left ? `${left} left` : 'Done ✓'}</span></div>
+              {points.length ? (
+                <div className="pv-reads">
+                  <div className="pv-csub">READINGS</div>
+                  <div className="pv-rrow">
+                    {points.map(pt => (
+                      <button key={`${pt.systemId}:${pt.id}`} type="button" className="pv-rtile" disabled={!!pt.derived}
+                        onClick={() => say('On the phone, tap a reading to type the number; a rise or split is worked out from its two readings.')}
+                        aria-label={`${pt.label}: not taken${pt.derived ? ', worked out' : ''}`}>
+                        <small>{shortLabel(pt)}</small><b>—</b>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pv-csub">CHECKS</div>
+                </div>
+              ) : null}
+              {rows.map(id => {
+                const r = index.byId[id]!.node;
+                const c = cond[id];
+                const nm = nameOf(r);
+                return (
+                  <Fragment key={id}>
+                    <div data-pv-id={id} className="pv-1row">
+                      <button type="button" className={`pv-1dot${c === 'ok' ? ' ok' : ''}${c === 'fnd' ? ' fnd' : ''}${c === 'lim' ? ' lim' : ''}`} disabled={c === 'fnd'} aria-pressed={c === 'ok'}
+                        aria-label={`${c === 'ok' ? 'Clear Satisfactory for' : 'Mark Satisfactory:'} ${nm.title}`}
+                        onClick={e => { e.stopPropagation(); setCond(p => { const o = { ...p }; if (o[id] === 'ok') delete o[id]; else o[id] = 'ok'; return o; }); }}>
+                        {c === 'ok' ? <Glyph d={G.check} size={14} color="#000" /> : c === 'fnd' ? <b className="pv-sevico">!</b> : null}
+                      </button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <b className="two">{displayLabel(nm.title)}</b>
+                        {nm.sub ? <small>{nm.sub}</small> : null}
+                        {c === 'fnd' ? <small className="fnd">{finding[id] ?? 'Finding'}</small> : c === 'ok' ? <small className="ok">Satisfactory</small>
+                          : c === 'lim' ? <small className="lim">{limReason[id] ?? 'Couldn’t inspect'}</small> : null}
+                      </div>
+                      <button type="button" className="pv-1cam" aria-label={`Shoot a finding on ${nm.title}`} onClick={() => setSheet({ kind: 'camera', nodeId: id })}><Glyph d={G.camera} size={20} /></button>
+                    </div>
+                    {id === lastHead ? <button type="button" className="pv-1addrow" onClick={() => say('On the phone, + Add a head adds the next indoor head.')}>+ Add a head</button> : null}
+                  </Fragment>
+                );
+              })}
+              {rest.length ? (
+                <button type="button" className="pv-1rest" onClick={() => setCond(p => { const o = { ...p }; rest.forEach(id => { if (!o[id]) o[id] = 'ok'; }); return o; })}>Mark the rest Satisfactory</button>
+              ) : null}
+            </div>
+          ) : <p className="pv-empty">Nothing to judge yet.</p>}
+          {unchecked ? (
+            <button type="button" className="pv-1remove" onClick={() => say('On the phone, this removes the unchecked items from this inspection — you confirm each one first.')}
+              aria-label={`Remove unchecked items: ${unchecked}. Mobile only`}>
+              <span className="t">⊖ Remove unchecked items…</span><span className="n">{unchecked}</span>
+            </button>
+          ) : null}
+          <button type="button" className="pv-1add" onClick={() => say('On the phone, + Add component adds to this system.')}>+ Add component</button>
+        </div>
+      );
+    };
     return (
       <>
         <div className="pv-eyebrow">{address.toUpperCase()} · MAIN STRUCTURE{inGroup ? ` · ${sysName(sys).toUpperCase()}` : ''}</div>
@@ -660,7 +792,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             Satisfactory, the type under the name ("Choose type" while unanswered), the camera = a finding; each section ends
             with "Mark the rest Satisfactory", its type items first; one count. An item is done when its condition and its
             type are answered (app core/taxonomy/oneList.ts). */}
-        {condOpen ? (() => {
+        {condOpen && onePage && !roomIds.has(sysId) ? flatPage() : condOpen ? (() => {
           const rows = condRowsOf(sysId, onePage ? null : condGrp);
           const grpOf = (id: string) => allSteps.find(x => tileOf(x.systemId) === sysId && x.rowIds.includes(id))?.tileLabel ?? '';
           const typeOf = (id: string) => {
@@ -1244,6 +1376,30 @@ const CSS_TEXT = `
 .ldx-pv .pv-1dots{font-style:normal;color:var(--k-value);font-size:15px;padding:0 2px 0 6px;cursor:pointer}
 .ldx-pv .pv-1fold.open + .pv-1card{border-top-left-radius:0;border-top-right-radius:0;border-top:none}
 .ldx-pv .pv-1add{display:block;width:100%;min-height:40px;margin-top:2px;border:1px dashed #3a414a;border-radius:9px;background:none;color:#a7b0ba;font-size:12px;cursor:pointer}
+/* INFORMATION + CONDITION (app 2026-12-16: InformationCard, ScopeRowList flat, ConditionReadings). */
+.ldx-pv .pv-1line{font-size:11.5px;color:var(--k-value);margin:6px 0 10px}.ldx-pv .pv-1line .need{color:#f0b46a}
+.ldx-pv .pv-icard{background:var(--k-group);border:1px solid var(--k-edge);border-radius:10px;overflow:hidden;margin:0 0 10px}
+.ldx-pv .pv-chead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px;border-bottom:1px solid var(--k-edge)}
+.ldx-pv .pv-chead b{font-size:14.5px;font-weight:700;color:var(--k-label)}.ldx-pv .pv-chead span{font-size:11px;color:var(--k-value)}.ldx-pv .pv-chead span.done{color:var(--k-green)}
+.ldx-pv .pv-irow{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 10px 8px 12px;background:none;border:0;border-top:1px solid var(--k-edge);color:var(--k-label);text-align:left;cursor:pointer}
+.ldx-pv .pv-chead + .pv-irow{border-top:0}.ldx-pv .pv-irow.open{background:rgba(255,255,255,.04)}
+.ldx-pv .pv-ilab{flex:1;min-width:0;font-size:12.5px}.ldx-pv .pv-ival{max-width:55%;text-align:right;font-size:12px;color:var(--k-value)}
+.ldx-pv .pv-ival.need{color:#f0b46a}.ldx-pv .pv-ival.opt{color:#5b6470}.ldx-pv .pv-irow i{font-style:normal;color:var(--k-dim);font-size:12px}
+.ldx-pv .pv-imenu{margin:0 8px 8px;background:#23282f;border:1px solid #343a43;border-radius:10px;overflow:hidden}
+.ldx-pv .pv-iitem{display:flex;align-items:center;gap:8px;width:100%;padding:8px 11px;background:none;border:0;border-bottom:1px solid #2f353d;color:#e6eaee;font-size:12.5px;text-align:left;cursor:pointer}
+.ldx-pv .pv-iitem span{flex:1}.ldx-pv .pv-iitem.on{background:#2b313a}.ldx-pv .pv-iitem.last{border-bottom:0}
+.ldx-pv .pv-iadd{color:#5aa2ff;font-weight:600}.ldx-pv .pv-imore{color:#8d96a1}
+.ldx-pv .pv-ifold{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 12px;background:none;border:0;border-top:1px solid var(--k-edge);color:var(--k-value);font-size:12px;cursor:pointer}
+.ldx-pv .pv-ifold i{font-style:normal;color:var(--k-dim)}
+.ldx-pv .pv-icard .pv-1row{border-top:1px solid var(--k-edge)}.ldx-pv .pv-chead + .pv-1row{border-top:0}
+.ldx-pv .pv-1row b.two{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ldx-pv .pv-reads{padding:8px 12px 2px}.ldx-pv .pv-csub{font-size:9px;font-weight:700;letter-spacing:1.4px;color:#6b7682;margin:2px 0 6px}
+.ldx-pv .pv-rrow{display:flex;gap:6px;margin-bottom:8px}
+.ldx-pv .pv-rtile{flex:1;min-width:0;min-height:44px;border-radius:8px;background:#0c0e11;border:0;padding:6px 8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.ldx-pv .pv-rtile small{font-size:10px;color:#8d96a1}.ldx-pv .pv-rtile b{font-size:15px;font-weight:500;color:#5b6470}.ldx-pv .pv-rtile:disabled{cursor:default}
+.ldx-pv .pv-1addrow{display:block;width:100%;text-align:left;padding:10px 12px;background:none;border:0;border-top:1px solid var(--k-edge);color:#5aa2ff;font-size:12.5px;cursor:pointer}
+.ldx-pv .pv-1remove{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 8px;padding:11px 12px;background:none;border:1px solid var(--k-edge);border-radius:11px;cursor:pointer}
+.ldx-pv .pv-1remove .t{flex:1;text-align:left;color:#ff8a80;font-size:12.5px}.ldx-pv .pv-1remove .n{color:var(--k-dim);font-size:12px}
 .ldx-pv .pv-1card{background:var(--k-group);border:1px solid var(--k-edge);border-radius:9px;overflow:hidden;margin-bottom:14px}
 .ldx-pv .pv-1row{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 9px;border-top:1px solid var(--k-sep)}.ldx-pv .pv-1row:first-child{border-top:none}
 .ldx-pv .pv-1row b{display:block;font-size:12px;font-weight:400;color:var(--k-label)}.ldx-pv .pv-1row small{display:block;font-size:10px;color:var(--k-value)}

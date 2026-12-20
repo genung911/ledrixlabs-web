@@ -1350,6 +1350,16 @@ const RULES = {
       && /const mine = pageSteps\.filter\(st => tileOf\(st\.systemId\) === sysId\);/.test(p)   /* 2026-11-14: + what folded into a unit tile (app ofSys); 2026-12-08: the PAGE's steps (w16) */ && /\{active\.items\.filter\(st => !isDescribed\(st\)\)\.map\(st => \{/.test(p)   /* 2026-11-15 (app build 872): a described item is no tile — Photos & details' */
       && !/DESCRIBED IN DETAILS · /.test(p) && !/ALREADY KNOWN/.test(p) ? [] : ['components/templates/PhonePreview.tsx'];
   },
+  // INFORMATION + CONDITION (app 2026-12-16, mockups 5LuuZxBv78ujNoygfbki3H · BNSs3GqWLtH94nAVdp5t28 · HuZBZGNjPNSRAuSDD22aPb).
+  'preview: a system page is the Information card (every question, one line, asked-when honoured) and a flat Condition card (readings at the top, checks named by their answer, Remove unchecked); rooms keep their sections (app 2026-12-16)': all => {
+    const p = strip(all['components/templates/PhonePreview.tsx'] ?? ''), m = strip(all['components/templates/phonePreviewModel.ts'] ?? '');
+    return p.includes('{condOpen && onePage && !roomIds.has(sysId) ? flatPage() : condOpen ? (() => {')
+      && p.includes('const cells = previewInformation(tree, rules, picks, parts);') && p.includes('onClick={() => { togglePick(c.key, v, c.multi); if (!c.multi) setInfoOpen(null); }}>')
+      && p.includes('const points = readingPointsFor(parts);') && p.includes('const cn = checkName(r as never, read(r));')
+      && p.includes('<span className="t">⊖ Remove unchecked items…</span>') && (p.match(/>Mark the rest Satisfactory<\/button>/g) ?? []).length >= 2
+      && m.includes('const key = pickKey(q.node.id, q.attrId);') && m.includes('if (a && !previewAsked(q.node, a, picks)) return [];')
+      ? [] : ['components/templates/PhonePreview.tsx'];
+  },
   'details: every item row says where it is asked — Details (a spec Pre-Inspect asks) and/or Condition (judged in Inspect)': all => {
     const r = strip(all['components/templates/ItemRow.tsx'] ?? '');
     return /const inDetails = \(node\.attributes \?\? \[\]\)\.some\(a => detailsKeysFor\(tree\)\.has\(/.test(r) && /const inInspect = !node\.pointsTo && assessesCondition\(node\);/.test(r)
@@ -1930,6 +1940,11 @@ const MUT = {
   'building types: publishing refuses an error — in the hook, before the RPC, and on the button': rep('lib/templates/useDraft.ts', "if (bad) throw new TemplateApiError('invalid', 'structure_types'", "if (false) throw new TemplateApiError('invalid', 'structure_types'"),
 };
 const MUT3 = [
+  ['preview: a system page is the Information card (every question, one line, asked-when honoured) and a flat Condition card (readings at the top, checks named by their answer, Remove unchecked); rooms keep their sections (app 2026-12-16)', rep('components/templates/PhonePreview.tsx', '{condOpen && onePage && !roomIds.has(sysId) ? flatPage()', '{condOpen && onePage ? flatPage()')],
+  ['preview: a system page is the Information card (every question, one line, asked-when honoured) and a flat Condition card (readings at the top, checks named by their answer, Remove unchecked); rooms keep their sections (app 2026-12-16)', rep('components/templates/phonePreviewModel.ts', '    if (a && !previewAsked(q.node, a, picks)) return [];\n', '')],
+  ['preview: a system page is the Information card (every question, one line, asked-when honoured) and a flat Condition card (readings at the top, checks named by their answer, Remove unchecked); rooms keep their sections (app 2026-12-16)', rep('components/templates/phonePreviewModel.ts', 'const key = pickKey(q.node.id, q.attrId);', 'const key = questionKey(q);')],
+  ['preview: a system page is the Information card (every question, one line, asked-when honoured) and a flat Condition card (readings at the top, checks named by their answer, Remove unchecked); rooms keep their sections (app 2026-12-16)', rep('components/templates/PhonePreview.tsx', 'const cn = checkName(r as never, read(r));', 'const cn = { title: r.label, sub: null };')],
+
   ['preview: Backup Heat and the unit tile are named as on the phone', rep('components/templates/PhonePreview.tsx', ": fold.backup && x.id === 'heating' ? BACKUP_LABEL : unitLabel", ': unitLabel'), 'Backup Heat named Heating again'],
   ['preview: Backup Heat and the unit tile are named as on the phone', rep('components/templates/PhonePreview.tsx', 'return fold.backup ? dualFuelOrder(t) : t;', 'return t;'), 'Backup Heat away from the Heat Pump'],
   ['create: Multi unit is coming soon — never ticked to start, never pickable; Overview can take it off but not put it on', rep('lib/templates/createModel.ts', "{ id: 'multi', label: 'Multi unit', soon: true }", "{ id: 'multi', label: 'Multi unit' }"), 'Multi unit is pickable again'],

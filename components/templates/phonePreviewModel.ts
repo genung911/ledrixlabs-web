@@ -442,3 +442,27 @@ export function previewDescribe(tree: InspectionTemplate, rules: RuleDefinitions
   }
   return out;
 }
+
+/** THE INFORMATION CARD (app 2026-12-16, InformationCard, mockups 5LuuZxBv78ujNoygfbki3H · BNSs3GqWLtH94nAVdp5t28, "Approve"):
+ *  every question a system page asks — the item types the list used to carry too — one line each, in the app's order, labelled
+ *  as the app labels them (the item, plus " — <field>" when it asks several). Only questions whose follow-up rule holds. */
+export type InfoCell = { key: string; nodeId: string; attrId: string; label: string; values: string[]; multi: boolean; optional: boolean; value: string };
+export function previewInformation(tree: InspectionTemplate, rules: RuleDefinitions, picks: Picks, systemIds: readonly string[]): InfoCell[] {
+  const qs = whatsHereQuestions({ ...tree, ruleDefinitions: rules } as never, PACK_FACTS as never) as any[];
+  const valueOf = (q: any) => (picks[pickKey(q.node.id, q.attrId)] ?? []).join(', ') || undefined;
+  const seen = new Set<string>();
+  return qs.filter(q => systemIds.includes(q.systemId) && followUpApplies(q, qs, valueOf)).flatMap(q => {
+    const key = pickKey(q.node.id, q.attrId);   // the preview's own answer key (picks), one row per question
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const attrs = (q.node.attributes ?? []) as ComponentAttribute[];
+    const a = attrs.find(x => x.id === q.attrId);
+    // ASKED WHEN (app whatsHere.askWhenHolds): Heating's Fuel waits for a Furnace, a boiler or radiant heat.
+    if (a && !previewAsked(q.node, a, picks)) return [];
+    return [{
+      key, nodeId: q.node.id, attrId: q.attrId, label: `${q.node.label}${attrs.length > 1 && a ? ` — ${a.label}` : ''}`,
+      values: previewOffered(q.node, q.attrId, [...(a?.values ?? [])], picks), multi: !!a?.multi, optional: (a as { optional?: boolean } | undefined)?.optional === true,
+      value: valueOf(q) ?? '',
+    }];
+  });
+}
