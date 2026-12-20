@@ -80,7 +80,7 @@ function PlanBody() {
           if (!u || !w) return null;
           const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
           return (
-            <Group heading={`This month · ${fmt(u.from)} – ${fmt(new Date(Date.parse(u.to) - 864e5).toISOString())}`}
+            <Group heading={`This month · ${fmt(u.from)} – ${fmt(new Date(Date.parse(u.to) - 1).toISOString())}`}
               footnote={`${u.per_seat} inspections per inspector, shared by your team. An inspection counts once, when it’s first worked. Past the allowance each one is ${money(OVERAGE_CENTS)}, and work never stops.${plan.state === 'trial' ? ' During your trial nothing is billed.' : ''}`}>
               <div className="px-4 py-3">
                 <div className="flex items-baseline justify-between gap-3"><span className="text-sm text-muted">Inspections</span><span className="text-2xl font-bold tracking-tight text-ink">{w.head}</span></div>
