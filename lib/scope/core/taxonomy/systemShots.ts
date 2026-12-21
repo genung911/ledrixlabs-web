@@ -383,6 +383,12 @@ export type ShotContext = {
    *  in the house. The read names the ones the photo plainly shows ("shows"); the photo is then filed on each. It proves a
    *  photo only — never a condition or a finding. Per photo (it shrinks as photos are filed), so it rides the uncached tail. */
   photoOnly?: readonly { nodeId: string; label: string }[];
+  /** SECTIONS THIS JOB LEAVES OUT (owner 2026-12-21, "Go" — 6454 W Piaffe: a lit gas fireplace in an Interior photo, and the
+   *  job never offered Fireplace): the template's systems not in this inspection's scope (systemPhotos.leftOutOf). The read
+   *  names the ones the photo plainly shows ("absent_seen"); each becomes a Possible addition the inspector confirms
+   *  (coverageDiscoveryService) — never added by itself, never a condition or a finding. From the template alone, so it
+   *  rides the cached form. */
+  leftOut?: readonly { id: string; label: string }[];
 };
 
 /** At most this many sightings per photo. */
@@ -390,6 +396,9 @@ export const MAX_SEEN = 3;
 /** At most this many required-photo items one photo is filed on, and listed per read (the cost: ~12 tokens a line). */
 export const MAX_SHOWS = 3;
 export const MAX_PHOTO_ONLY = 8;
+/** At most this many left-out sections listed per read (~10 tokens a line), and named per photo. */
+export const MAX_LEFT_OUT = 10;
+export const MAX_ABSENT_SEEN = 2;
 
 export const MAX_NOTICED = 2;
 
@@ -474,6 +483,9 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     '4. "reading": only if a reading slot is listed and an instrument\'s display is legible: the number and unit shown.\n' +
     '5b. "seen": only if equipment to look for is listed — each listed item the photo PLAINLY shows (it is unmistakably ' +
     'there), with a short note of what you see and where. Never one you only suspect. Most photos show none.\n' +
+    (generic || ctx.leftOut?.length ? '5h. "absent_seen": only if sections this job leaves out are listed — the ids of the listed ' +
+      `sections whose equipment this photo PLAINLY shows (the thing itself — a fireplace, a heat pump), at most ${MAX_ABSENT_SEEN}; ` +
+      'else []. It only offers to add the section — never a condition or a problem.\n' : '') +
     (generic || ctx.photoOnly?.length ? '5g. "shows": only if required photos are listed — the ids of the listed items this photo PLAINLY shows ' +
       `(the thing itself is in the frame), at most ${MAX_SHOWS}; else []. It only files the photo — never a condition or a problem.\n` : '') +
     (generic ? '5d. "units_in_view": ONLY when the photo\'s line below asks for it — how many separate units of the kind it ' +
@@ -502,6 +514,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
       : 'Return JSON: {"answers":[{"key":"…","value":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…","in_view":true|false}],') +
     (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (generic || ctx.houseNumber ? ',"house_number":"…"|null' : '')
     + (generic || ctx.photoOnly?.length ? ',"shows":["…"]' : '')
+    + (generic || ctx.leftOut?.length ? ',"absent_seen":["…"]' : '')
     + (generic || ctx.countUnits ? ',"units_in_view":0|null' : '') + (generic || ctx.roomEquipment?.length ? ',"in_room":["…"]' : '') + (ctx.placeRoom ? ',"room":"…"|null,"through":["…"]' : '') + '}';
   // HEAD and BODY (2026-12-17): the photo's own line, and everything else — the read sends the body first, cached, then the
   // head and the photo (systemPhotos). `user` stays head + body for every other caller.
@@ -514,6 +527,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (ctx.sightable?.length ? `\nEquipment to look for (for "seen" — the company's if-installed items):\n${ctx.sightable.map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n` : '') +
     (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
     (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
+    (ctx.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${ctx.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '') +
     (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
     (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '');
@@ -542,7 +556,7 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
   const extra = ctx.questions.filter(q => !inForm.has(q.key));
   const outright = open.filter(q => !q.when?.length && !!inForm.get(q.key)?.when?.length).map(q => q.key);
   const have = open.filter(q => q.collects?.have.length).map(q => `- ${q.key}: ${q.collects!.have.map(h => JSON.stringify(h)).join(', ')} — answer only others`);
-  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], reading: null }, g).body
+  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], photoOnly: undefined, leftOut: undefined, reading: null }, g).body
     .split('\n').filter(l => l.startsWith('- ')) : [];
   const head = `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n`;
   const tail = head +
@@ -572,6 +586,8 @@ export type ShotRead = {
   seen?: { nodeId: string; label: string; note: string }[];
   /** Required-photo items the photo plainly shows (ctx.photoOnly only) — the photo is filed on each; nothing else. */
   shows?: string[];
+  /** Left-out sections the photo plainly shows (ctx.leftOut only) — each a Possible addition; nothing else. */
+  absentSeen?: string[];
   reading: { point: string; value: number; unit: string } | null;
   /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
   houseNumber?: string | null;
@@ -661,6 +677,8 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   }
   const listedPhotoOnly = new Set((ctx.photoOnly ?? []).slice(0, MAX_PHOTO_ONLY).map(i => i.nodeId));
   const shows = [...new Set((Array.isArray(raw?.shows) ? raw.shows : []).map((x: any) => String(x ?? '').trim()).filter((id: string) => listedPhotoOnly.has(id)))].slice(0, MAX_SHOWS) as string[];
+  const listedLeftOut = new Set((ctx.leftOut ?? []).slice(0, MAX_LEFT_OUT).map(x => x.id));
+  const absentSeen = [...new Set((Array.isArray(raw?.absent_seen) ? raw.absent_seen : []).map((x: any) => String(x ?? '').trim()).filter((id: string) => listedLeftOut.has(id)))].slice(0, MAX_ABSENT_SEEN) as string[];
   let reading: ShotRead['reading'] = null;
   const rv = raw?.reading;
   if (ctx.reading && rv && Number.isFinite(Number(rv.value))) {
@@ -678,7 +696,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const roomName = (v: unknown) => ROOM_NAMES.find(r => norm(r) === norm(v)) ?? null;
   const room = ctx.placeRoom ? roomName(raw?.room) : null;
   const through = ctx.placeRoom ? [...new Set((Array.isArray(raw?.through) ? raw.through : []).map(roomName).filter((r: string | null): r is string => !!r && r !== room))].slice(0, 3) as string[] : [];
-  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
     ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 
@@ -777,7 +795,8 @@ export function buildSortPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
 }
 /** What the quick look looks for: the if-installed items, and the required photos (2026-12-21) — a photo that shows only
  *  the gas meter is worth its full read. */
-const lookFor = (ctx: ShotContext) => [...(ctx.sightable ?? []), ...(ctx.photoOnly ?? []).slice(0, MAX_PHOTO_ONLY)];
+const lookFor = (ctx: ShotContext) => [...(ctx.sightable ?? []), ...(ctx.photoOnly ?? []).slice(0, MAX_PHOTO_ONLY),
+  ...(ctx.leftOut ?? []).slice(0, MAX_LEFT_OUT).map(x => ({ nodeId: x.id, label: x.label }))];   // + a left-out section (2026-12-21)
 export function validateSort(raw: any, ctx: ShotContext): ShotSort {
   const id = String(raw?.shot ?? '').trim();
   return {
