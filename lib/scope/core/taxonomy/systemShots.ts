@@ -327,6 +327,9 @@ export function madeYearOf(value: unknown, nowYear: number = new Date().getFullY
  *  for the living room's hardwood. Insulation is here for the attic (blown fill on the floor, foam on the kneewalls). */
 export const COLLECTING_FIELDS: ReadonlySet<string> = new Set([
   'int_flooring|spec', 'int_walls|spec', 'kit_counter|spec', 'attic_instype|type', 'ext_siding|spec',
+  // Ceilings joins Walls and Floors (owner 2026-12-21, fifteenth, "Go"): Interior asks all three ONCE for the house — every
+  // material present — and any room's photo adds what it shows (drywall in the bedrooms, popcorn in the hall).
+  'int_ceilings|spec',
   // A house with two returns has two filter sizes (owner's test 2026-11-09: 20x20x1 and 14x14x1).
   'hvac_filter|size',
 ]);

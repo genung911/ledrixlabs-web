@@ -15,6 +15,10 @@
 // room's own: stored under the room's LINK id, never shown in another room. `roomAnswerNode` is that room's answer node:
 // the item's fields under the link's id, `recordOf` naming the item. An item one room shows (the Kitchen's appliances,
 // the Laundry's hookups, the Garage's walls) stays one record, details included.
+//
+// ── ROOMS ARE A FILTER, NOT THE TRUTH (owner 2026-12-21, fifteenth, "Go") ── a room still OWNS its items (its links and its
+// own answer nodes: where each item is — the floor plan places the room from them), but nothing on a room is required: the
+// item's own answer, asked once for the house on its system page, is the answer of record (houseSeedFromRooms, asRoomDetail).
 // Pure, NO IMPORTS.
 
 type Node = { id: string; label?: string; space?: boolean; pointsTo?: { nodeId?: string } | null; children?: Node[]; recordOf?: string };
@@ -77,12 +81,6 @@ export function sharedIndex(systems: readonly Node[] | null | undefined): Shared
 export function perRoomItem(ix: SharedIndex | null | undefined, itemId: string): boolean {
   return !!ix && (ix.roomLinks?.get(base(itemId))?.length ?? 0) >= 2;
 }
-/** Is the item's own Details answer asked nowhere but in its rooms? Rooms answer it each for themselves, and no other
- *  section (Exterior showing Electrical's GFCI) shows the item's own answer — then its own page does not ask it. */
-export function answeredOnlyInRooms(ix: SharedIndex | null | undefined, itemId: string): boolean {
-  const own = ix?.owner.get(base(itemId))?.sysId;
-  return perRoomItem(ix, itemId) && !(ix!.outside?.get(base(itemId)) ?? []).some(id => id !== own);
-}
 /** The rooms that keep their own answer for this item, in template order ([] when it is one record). */
 export function roomsOfItem(ix: SharedIndex | null | undefined, itemId: string): RoomLink[] {
   return perRoomItem(ix, itemId) ? [...(ix!.roomLinks.get(base(itemId)) ?? [])] : [];
@@ -106,25 +104,42 @@ export function roomAnswerNode<T extends Node>(item: T, linkId: string): T {
   return { ...body, id: linkId, recordOf: base(String(item.recordOf ?? item.id)) } as T;
 }
 
-/** WHERE AN ITEM ANSWERED ONLY IN ITS ROOMS OWES ITS FACTS (owner 2026-12-18, Blue Hill Ln, Exhaust Fan in Send's review:
- *  "I don't see an option to choose" — Laundry Room and Bathroom both answered, Next still dim): in each room's own answer
- *  node, never the item's own fields, which no page asks. Null when the item keeps one answer of its own. */
-export function roomOwedNodes<T extends Node>(ix: SharedIndex | null | undefined, item: T): { room: string; node: T }[] | null {
-  if (!answeredOnlyInRooms(ix, item.id)) return null;
-  return roomsOfItem(ix, item.id).map(r => ({ room: r.room, node: roomAnswerNode(item, r.linkId) }));
+/** ── NOTHING ON A ROOM IS REQUIRED; THE ANSWER OF RECORD IS THE SYSTEM'S (owner 2026-12-21, fifteenth: "Bedrooms and other
+ *  rooms should not be required. Think of rooms as a way to filter the systems in a room type inspection workflow, but not
+ *  the truth. Truth is always systems." + "Rooms do still own their items" → "Go") ──
+ *  Every item is asked ONCE for the house on its own system's page (Interior › Walls: every material present), and that is
+ *  what is owed, sent and printed. A room's own answer (`roomAnswerNode`, above) stays — shown on the room's page as an
+ *  optional detail, never owed — and so does the room link itself: it is WHERE the item is (the floor plan places the room
+ *  from it). Replaces 2026-12-15 `answeredOnlyInRooms` / 2026-12-18 `roomOwedNodes` (the item's own page asking nothing and
+ *  each room owing its answer) and `carryRoomOf` (an item's own answer moved into a room).
+ *
+ *  SEEDING THE HOUSE ANSWER FROM THE ROOMS: the house field is empty and a room holds an answer → the house takes the union
+ *  of the rooms' answers (each value once, in room order). Never over an answer the house already holds (the inspector's,
+ *  or Ledrix's approved), and only when the rooms' answers CHANGED since they were last seen (`roomsChanged`) — so a house
+ *  answer the inspector clears stays cleared until a room is answered again. Pure. */
+export function houseSeedFromRooms(houseNow: string | null | undefined, roomValues: readonly (string | null | undefined)[],
+  roomsChanged: boolean): string | null {
+  if (!roomsChanged || String(houseNow ?? '').trim()) return null;
+  const seen = new Set<string>(), out: string[] = [];
+  for (const v of roomValues) for (const x of String(v ?? '').split(',').map(t => t.trim())) {
+    if (!x || x === 'Present' || /\(Limitation\)$/i.test(x) || seen.has(x.toLowerCase())) continue;
+    seen.add(x.toLowerCase()); out.push(x);
+  }
+  return out.length ? out.join(', ') : null;
 }
 
-/** AN ANSWER GIVEN BEFORE THE ITEM WAS PER-ROOM (owner 2026-12-15, "Fix or finish what you can on the not done list"):
- *  an item answered while one room (or none) showed it, which a second room now shows too. The answer sat on the item's
- *  own key, which no room reads any more; it moves to the room that showed the item BEFORE (`prev`, the index the page
- *  had a moment ago) — never to the room just added. Every room new (none showed it before) → the first in template
- *  order. Null when the item is not newly per-room: not per-room now, per-room before too, or no earlier index (a job
- *  opened fresh is never moved — an old job's shared value may belong to any room, and stays on the item itself). */
-export function carryRoomOf(prev: SharedIndex | null | undefined, ix: SharedIndex | null | undefined, itemId: string): RoomLink | null {
-  if (!prev || !ix || !perRoomItem(ix, itemId) || perRoomItem(prev, itemId)) return null;
-  const rooms = roomsOfItem(ix, itemId);
-  const before = prev?.roomLinks?.get(base(itemId)) ?? [];
-  return rooms.find(r => before.some(b => b.linkId === r.linkId)) ?? rooms[0] ?? null;
+/** A page's question, as far as these two need it: the node it is asked on and the field. */
+type AskedQ = { node: { attributes?: readonly { id: string; optional?: boolean }[] | null }; attrId?: string };
+/** Is this question optional — its field marked `optional` on the node the page asks it on? Every counter of "needed" reads
+ *  this (the Information card, the page count, a system tile, a cell's "needs you"): an optional question is asked, never owed. */
+export function isOptionalQuestion(q: AskedQ): boolean {
+  return (q.node.attributes ?? []).some(a => a?.id === q.attrId && a.optional === true);
+}
+/** A ROOM PAGE'S QUESTION (owner 2026-12-21, fifteenth — "Bedrooms and other rooms should not be required"): the same question,
+ *  same node id and keys, with its fields marked optional — an optional detail on the room's page, never needed there. */
+export function asRoomDetail<Q extends AskedQ>(q: Q): Q {
+  const attrs = (q.node.attributes ?? []) as readonly { id: string; optional?: boolean }[];
+  return { ...q, node: { ...q.node, attributes: attrs.map(a => ({ ...a, optional: true })) } };
 }
 
 /** ANOTHER SYSTEM'S ITEM ON THIS SYSTEM PAGE (owner 2026-12-21, Exterior listing Windows & Doors' items "From Windows &
@@ -146,9 +161,10 @@ export function sharedLine(ix: SharedIndex | null | undefined, rowId: string, pa
   const own = ix.owner.get(b);
   const page = pageId ? (ix.topOf.get(pageId) ?? ix.topOf.get(base(pageId)) ?? pageId) : null;
   if (own && page && base(page) !== base(own.sysId) && page !== own.sysId) {
-    // A ROOM'S OWN ANSWER (owner 2026-12-15): the details are this room's, the condition the item's.
+    // A ROOM'S OWN ANSWER (owner 2026-12-15): the details are this room's (optional since 2026-12-21), the condition the item's.
     const mine = (ix.roomLinks?.get(b)?.length ?? 0) >= 2 ? (ix.roomLinks.get(b) ?? []).find(r => r.spaceId === page) : undefined;
-    return mine ? `${mine.room}'s own · condition rolls up to ${own.label}` : `From ${own.label}`;
+    // 2026-12-21 (fifteenth): the room's own answer is an optional detail; the house's answer is the system's.
+    return mine ? `${mine.room}'s own · optional · ${own.label} answers for the house` : `From ${own.label}`;
   }
   const where = (ix.shownIn.get(b) ?? []).filter(l => !own || l !== own.label);
   return where.length ? `Shown in ${where.join(' · ')}` : null;

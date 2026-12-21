@@ -53,7 +53,7 @@ import { checkName } from '@/lib/scope/core/taxonomy/checkNames';
 import { readingPointsFor, shortLabel } from '@/lib/scope/core/taxonomy/conditionReadings';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
-import { sharedIndex, sharedLine, answeredOnlyInRooms, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
+import { sharedIndex, sharedLine, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
@@ -690,9 +690,11 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           ) : null}
           {cells.length ? (
             <div className="pv-icard">
-              <div className="pv-chead"><b>Information</b><span className={infoDone === req.length ? 'done' : ''}>{req.length ? (infoDone === req.length ? 'Done ✓' : `${infoDone} of ${req.length}`) : ''}</span></div>
+              <div className="pv-chead"><b>Information</b><span className={req.length && infoDone === req.length ? 'done' : ''}>{req.length ? (infoDone === req.length ? 'Done ✓' : `${infoDone} of ${req.length}`) : 'Optional'}</span></div>
               {req.map(infoRow)}
-              {opt.length ? (
+              {/* ALL OPTIONAL (app InformationCard, owner 2026-12-21 fifteenth): listed open, never folded. */}
+              {!req.length ? opt.map(infoRow) : null}
+              {opt.length && req.length ? (
                 <>
                   <button type="button" className="pv-ifold" aria-expanded={showOpt} onClick={() => { setOpened(o => ({ ...o, [`infoOpt:${sysId}`]: !showOpt })); setInfoOpen(null); }}>
                     <span>{showOpt ? 'Hide optional' : `More details · ${opt.length} optional`}</span><i aria-hidden="true">{showOpt ? '⌃' : '⌄'}</i>
@@ -1050,20 +1052,22 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           </div>
         ) : null}
         {ax.condition ? <div className="pv-sec">{conditionRow(n)}</div> : null}
-        {/* IN EACH ROOM (app ScopeRowList inEachRoom, 2026-12-15): an item each room answers for itself shows, on its own page,
-            every room's answer instead of a grid of the item's old shared value. A template has no answers: each room is Choose. */}
-        {answeredOnlyInRooms(shared, n.id) && !roomLinkOn(shared, sysId, n.id) ? (
-          <div className={`pv-sec${ax.condition ? ' div' : ''}`}>
-            <div className="pv-cap">In each room</div>
-            {roomsOfItem(shared, n.id).map(r => (
-              <div key={r.linkId} className="pv-roomrow"><span>{r.room}</span><b>Choose</b></div>
-            ))}
-          </div>
-        ) : gridAttrs.map((a, i) => (
+        {/* THE HOUSE'S ANSWER, THEN EACH ROOM'S OPTIONAL ONE (app ScopeRowList, owner 2026-12-21 fifteenth, "Go": "Truth is
+            always systems"): the item's own page asks the house's answer — the answer of record — and lists each room that
+            shows the item under it, optional. A template has no answers: each room reads "optional". */}
+        {gridAttrs.map((a, i) => (
           <div key={a.id} className={`pv-sec${ax.condition || i > 0 ? ' div' : ''}`}>
             {optionGrid(n, pickKey(n.id, a.id), named ? a.label.toUpperCase() : 'MATERIAL / TYPE', previewOffered(n, a.id, a.values, picks), !!a.multi, named ? `Add ${a.label.toLowerCase()}` : 'Add a material')}
           </div>
         ))}
+        {roomsOfItem(shared, n.id).length && !roomLinkOn(shared, sysId, n.id) ? (
+          <div className="pv-sec div">
+            <div className="pv-cap">In each room · optional</div>
+            {roomsOfItem(shared, n.id).map(r => (
+              <div key={r.linkId} className="pv-roomrow"><span>{r.room}</span><b>optional</b></div>
+            ))}
+          </div>
+        ) : null}
         {ax.method.length ? (
           <div className={`pv-sec${ax.condition || ax.attributes.length ? ' div' : ''}`}>{optionGrid(n, pickKey(n.id, METHOD_ATTR), 'METHOD', ax.method, false, null)}</div>
         ) : null}
