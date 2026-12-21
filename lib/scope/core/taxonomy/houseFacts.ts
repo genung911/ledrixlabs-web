@@ -52,7 +52,9 @@ export const HOUSE_FACTS: readonly HouseFact[] = [
   // (utilitiesOnValue) — gas only when the house has gas.
   { id: 'weather',      label: 'Weather',      group: 'visit',     source: { kind: 'extras', key: 'weather' }, question: 'What’s the weather?', hint: 'Ledrix fills this from the forecast. Change anything that’s wrong.' },
   { id: 'occupancy',    label: 'Occupancy',    group: 'visit',     source: { kind: 'extras', key: 'occupancy' }, question: 'Is anyone living there?', hint: 'And who came to the inspection, if anyone.' },
-  { id: 'utilities_on', label: 'Utilities on', group: 'visit',     source: { kind: 'extras', key: 'waterState' }, question: 'Are the utilities on?', hint: 'Off takes what needs it off the checklist, marked not tested.' },
+  // ONE CARD (owner 2026-12-21, build 1365, "Approved mockup" — utilitiesCard.ts): the page is the Utilities card New
+  // inspection shows, already filled in — what the house has and whether it's on. Its subtitle is the card's own.
+  { id: 'utilities_on', label: 'Utilities on', group: 'visit',     source: { kind: 'extras', key: 'waterState' }, question: 'Utilities' },
   { id: 'heats',        label: 'What heats',   group: 'equipment', source: { kind: 'spec', nodeId: 'hvac_heating', attr: 'fuel_source' }, none: true, question: 'What heats the house?', hint: 'Pick every one.', multi: true },
   { id: 'backup_heat',  label: 'Backup heat',  group: 'equipment', source: { kind: 'spec', nodeId: 'hvac_backup_heat', attr: 'spec' }, question: 'What is the backup heat?', hint: 'Not every one has one. Heat strips in the air handler, a furnace (dual fuel), a fireplace or wood stove, baseboards — or None.', askWhen: { fact: 'heats', includesAny: ['heat pump', 'mini-split'] } },
   { id: 'cools',        label: 'What cools',   group: 'equipment', source: { kind: 'spec', nodeId: 'hvac_cooling', attr: 'spec' }, none: true, question: 'What cools the house?', hint: 'Pick every one.', multi: true },
@@ -111,12 +113,14 @@ export function factsAsked(facts: readonly HouseFact[], valueOf: (f: HouseFact) 
 }
 
 /** THE UTILITIES-ON PAGE AS ONE ANSWER (2026-11-18): water and power, and gas when the house has gas (or its gas is not
- *  answered yet) — blank until each of those is answered, so the page counts as owed until then. */
+ *  answered yet) — blank until each of those is answered, so the page counts as owed until then.
+ *  ON OR OFF (owner 2026-12-21, "Approved mockup" — the Utilities card's On · Off · Not yet): answered means On or Off.
+ *  Not yet is the empty key, and the older "Not determined" reads as Not yet on the card, so it is not an answer here. */
 export function utilitiesOnValue(x: Readonly<Record<string, unknown>> | null | undefined): string {
   const v = (k: string) => String((x as any)?.[k] ?? '').trim();
   const gas = v('gasSupply'), hasGas = !gas || /natural gas|propane/i.test(gas);
   const rows: [string, string][] = [['Water', v('waterState')], ...(hasGas ? [['Gas', v('gasState')] as [string, string]] : []), ['Power', v('powerState')]];
-  if (rows.some(([, s]) => !s)) return '';
+  if (rows.some(([, s]) => !(/^on$/i.test(s) || /^off\b/i.test(s)))) return '';
   return rows.map(([k, s]) => `${k} ${/^off\b/i.test(s) ? 'off' : s.toLowerCase()}`).join(' · ');
 }
 
