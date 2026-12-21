@@ -730,7 +730,10 @@ async function runTypes(files) {
     const H = layout('heating'), WH = layout('water_heater');
     r('types: Heating, Water Heater and Fireplace are laid out by type; a material list (Plumbing) and a system with no type question (Attic) keep the plain list',
       // RE-ANCHORED 2026-12-19: Heating and the Water Heater each ask Type, with Fuel as a second answer (app a0fdc4a49 and the water heater split)
-      H?.question.label === 'Type' && H.question.field === 'hvac_heating::fuel_source' && WH?.question.label === 'Type' && layout('fireplace')?.question.label === 'Fireplace Type'
+      H?.question.label === 'Type' && H.question.field === 'hvac_heating::fuel_source' && WH?.question.label === 'Type'
+      // RE-ANCHORED 2026-12-20 (app sc2, Fireplace Type + Fuel): the fireplace is laid out by its Fuel (what decides the most
+      // items: venting, gas, creosote, the type rows); Operation follows the Type and keeps its "we operate it" switch per chip.
+      && layout('fireplace')?.question.field === 'fp_type::fuel' && layout('fireplace')?.gated.some(g => g.nodes.some(n => n.id === 'fp_operation'))
       && layout('plumbing') === null && layout('attic') === null);
     // AMENDED 2026-11-13 (owner, type first + Mini Split unit — ledrix-app DECISIONS 2026-11-13): the heads moved to the
     // new MINI SPLIT system (same ids), whose items all follow Cooling's (or Heating's) "Ductless Mini-Split" answer. So the
@@ -888,17 +891,19 @@ async function runTypes(files) {
       {
         const fop = (() => { let f = null; const w = n => { if (n.id === 'fp_operation') f = n; (n.children ?? []).forEach(w); }; w(fsys('fireplace')); return f; })();
         const fbx = (() => { let f = null; const w = n => { if (n.id === 'fp_firebox') f = n; (n.children ?? []).forEach(w); }; w(fsys('fireplace')); return f; })();
-        const FLD = 'fp_type::spec';
-        const off = fop ? E.ops.operates(fop, FLD, 'Gas Insert', false) : [];
-        const on = fop ? E.ops.operates(fop, FLD, 'Wood Burning — Masonry', true) : [];
+        const FLD = 'fp_type::fuel';   // the switches follow the Fuel since the app's sc2 split (2026-12-20): Wood and Pellet start Off
+        const off = fop ? E.ops.operates(fop, FLD, 'Gas', false) : [];
+        const on = fop ? E.ops.operates(fop, FLD, 'Wood', true) : [];
         const v = o => (o.length === 1 && o[0].op === 'setNodeField' && o[0].field === 'startsLimited' ? o[0].value : null);
         r('fireplace: Operation shows a "We operate it" switch per type — Off adds that answer\'s entry (reason Not Operated, a sentence), On removes it, one op each; the sentence edit refuses blank',
           !!fop && E.canStartLimited(fop) && !!fbx && !E.canStartLimited(fbx)
-          && (v(off) ?? []).length === 4 && (v(off) ?? []).some(e => e.value === 'Gas Insert' && e.reason === 'Not Operated' && e.field === FLD && e.sentence.trim())
-          && (v(on) ?? []).length === 2 && !(v(on) ?? []).some(e => e.value === 'Wood Burning — Masonry')
-          && E.ops.operates(fop, FLD, 'Pellet Stove', false).length === 0 && E.ops.operates(fop, FLD, 'Electric', true).length === 0
-          && E.ops.startsSentence(fop, FLD, 'Pellet Stove', '  ').length === 0
-          && (v(E.ops.startsSentence(fop, FLD, 'Pellet Stove', 'We do not run pellet stoves.')) ?? []).find(e => e.value === 'Pellet Stove')?.sentence === 'We do not run pellet stoves.');
+          && (v(off) ?? []).length === 3 && (v(off) ?? []).some(e => e.value === 'Gas' && e.reason === 'Not Operated' && e.field === FLD && e.sentence.trim())
+          && (v(on) ?? []).length === 1 && !(v(on) ?? []).some(e => e.value === 'Wood')
+          && E.ops.operates(fop, FLD, 'Pellet', false).length === 0 && E.ops.operates(fop, FLD, 'Electric', true).length === 0
+          && E.ops.startsSentence(fop, FLD, 'Pellet', '  ').length === 0
+          && (v(E.ops.startsSentence(fop, FLD, 'Pellet', 'We do not run pellet stoves.')) ?? []).find(e => e.value === 'Pellet')?.sentence === 'We do not run pellet stoves.'
+          // the chip view puts that switch on each fuel chip, for an item another question of the system decides (Operation)
+          && /\[\.\.\.own, \.\.\.layout\.gated\.flatMap\(g => g\.nodes\)\.filter\(n => !own\.includes\(n\)\)\]\.filter\(canStartLimited\)\.map\(n => \(/.test(readFileSync(join(ROOT, 'components/templates/TypeBuilder.tsx'), 'utf8')));
       }
       // Water Heater (owner 2026-11-06, mockup 5uiien4txXFBSuMSxsD47X, "all is approved"): TPR shows for every type, so it has
       // one switch for all of them ('*'), not one per chip.
@@ -1664,7 +1669,8 @@ const RULES = {
       && /if \(!layout \|\| !canStartLimited\(node\) \|\| !layout\.every\.some\(n => n\.id === node\.id\)\) return null;/.test(tb)
       && /<OperatesSwitch node=\{node\} field=\{layout\.question\.field\} value="\*"/.test(tb)
       && /if \(tab === 'limitations'\) return facet\('limitations', <ItemLimitations tree=\{tree\} part=\{node\}[^\n]*\n\s*policy=\{<EveryTypeOperates tree=\{tree\} system=\{system\} node=\{node\}/.test(ws)
-      && /\{own\.filter\(canStartLimited\)\.map\(n => \(\s*<OperatesSwitch key=\{n\.id\} node=\{n\} field=\{layout\.question\.field\} value=\{pick\}/.test(tb)
+      // + the items another question of the system decides (Fireplace › Operation, laid out by Fuel since app sc2 2026-12-20)
+      && /\{\[\.\.\.own, \.\.\.layout\.gated\.flatMap\(g => g\.nodes\)\.filter\(n => !own\.includes\(n\)\)\]\.filter\(canStartLimited\)\.map\(n => \(\s*<OperatesSwitch key=\{n\.id\} node=\{n\} field=\{layout\.question\.field\} value=\{pick\}/.test(tb)
       && /onChange=\{v => \{ onOps\(ops\.operates\(node, f, value, v\)\); \}\}/.test(tb)
       && /onBlur=\{\(\) => \{ if \(!text\.trim\(\)\) \{ setText\(entry\.sentence\); return; \} onOps\(ops\.startsSentence\(node, f, value, text\)\); \}\}/.test(tb)
       && /const on = !entry;/.test(tb) && !/'startsLimited'/.test(tb) ? [] : ['components/templates/TypeBuilder.tsx'];
@@ -1973,8 +1979,8 @@ const MUT3 = [
   ['advisories: Create a template shows the picker and puts the picked list on the new draft; the Template Builder\'s Report section edits it through advisoryOps', rep('components/templates/Sections.tsx', 'onChange={l => { onOps(advisoryOps(l)); }}', 'onChange={() => {}}'), 'the builder\'s picker writes nothing'],
   ['advisories: Create a template shows the picker and puts the picked list on the new draft; the Template Builder\'s Report section edits it through advisoryOps', rep('app/app/templates/[id]/page.tsx', '<ReportSection tree={tree} onGo={go} onOps={onOps} disabled={!!readOnly} />', '<ReportSection tree={tree} onGo={go} onOps={() => false} disabled={!!readOnly} />'), 'the page never passes the edits'],
   ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/Workspace.tsx', 'policy={<EveryTypeOperates tree={tree} system={system} node={node}', 'x={<EveryTypeOperates tree={tree} system={system} node={node}'), 'the TPR switch is not on its item\'s Limitations'],
-  ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', '{own.filter(canStartLimited).map(n => (', '{[...layout.every, ...own].filter(canStartLimited).map(n => ('), 'the TPR switch is back at the top of the system'],
-  ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', '{own.filter(canStartLimited).map(n => (', '{[].filter(canStartLimited).map(n => ('), 'the switch is not drawn'],
+  ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', '{[...own, ...layout.gated.flatMap(g => g.nodes).filter(n => !own.includes(n))].filter(canStartLimited).map(n => (', '{[...layout.every, ...own, ...layout.gated.flatMap(g => g.nodes).filter(n => !own.includes(n))].filter(canStartLimited).map(n => ('), 'the TPR switch is back at the top of the system'],
+  ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', '{[...own, ...layout.gated.flatMap(g => g.nodes).filter(n => !own.includes(n))].filter(canStartLimited).map(n => (', '{[].filter(canStartLimited).map(n => ('), 'the switch is not drawn'],
   ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', 'onChange={v => { onOps(ops.operates(node, f, value, v)); }}', 'onChange={v => { onOps(ops.operates(node, f, value, !v)); }}'), 'the switch writes the opposite'],
   ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', 'onBlur={() => { if (!text.trim()) { setText(entry.sentence); return; } onOps(ops.startsSentence(node, f, value, text)); }}', 'onBlur={() => { onOps([]); }}'), 'the sentence is never saved'],
   ['fireplace: each type chip draws its We operate it switch from canStartLimited, writing only through ops.operates and ops.startsSentence', rep('components/templates/TypeBuilder.tsx', 'const on = !entry;', 'const on = !!entry;'), 'the switch shows On for an Off answer'],

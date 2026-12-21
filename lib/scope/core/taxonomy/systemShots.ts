@@ -155,8 +155,8 @@ export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
     { id: 'wiring', label: 'Exposed wiring', hint: 'Wiring in the basement, crawlspace or attic: the cable and its jacket, close enough to read.', answers: ['elec_wiring|type', 'elec_wiring|method'] },
   ],
   fireplace: [
-    { id: 'fp_wide', counts: 'fireplace', label: 'Fireplace view', hint: 'The whole fireplace and its surround, with the hearth in front.', answers: ['fp_type|spec', 'fp_gas_logs|spec'], documents: ['fp_type'] },
-    { id: 'firebox', label: 'Firebox / glass front', hint: 'Close on the firebox: through the glass on a sealed unit, doors open on an open one.', answers: ['fp_type|spec', 'fp_liner|spec', 'fp_firebox|spec'] },
+    { id: 'fp_wide', counts: 'fireplace', label: 'Fireplace view', hint: 'The whole fireplace and its surround, with the hearth in front.', answers: ['fp_type|spec', 'fp_type|fuel', 'fp_gas_logs|spec'], documents: ['fp_type'] },   // Type + Fuel since the split (sc2, 2026-12-20)
+    { id: 'firebox', label: 'Firebox / glass front', hint: 'Close on the firebox: through the glass on a sealed unit, doors open on an open one.', answers: ['fp_type|spec', 'fp_type|fuel', 'fp_liner|spec', 'fp_firebox|spec'] },
     { id: 'controls', label: 'Controls, lower cover off', hint: 'With the lower louver off: the gas valve, the controls and the rating label behind it.', answers: ['fp_gas_logs|spec', 'fp_gas_shutoff|spec'], documents: ['fp_type'], gas: true },
     { id: 'chimney', label: 'Chimney or vent on the roof', hint: 'The chimney or vent cap where it leaves the roof or wall.', answers: ['fp_chimney|spec', 'fp_gas_vent|spec', 'fp_cap|spec'] },
   ],

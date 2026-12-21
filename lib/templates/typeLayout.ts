@@ -68,7 +68,11 @@ function normKey(key: string, byId: Map<string, TemplateNode>): string {
   if (key.includes('::')) return key;
   const n = byId.get(key);
   const attrs = n?.attributes ?? [];
-  return attrs.length === 1 ? `${key}::${attrs[0].id}` : key;
+  if (attrs.length === 1) return `${key}::${attrs[0].id}`;
+  // A field kept on the bare key once its item gained a second field (`legacyBareKey` — the Fireplace Type since the app's
+  // Type + Fuel split, 2026-12-20) is the field a bare key names.
+  const bare = attrs.find(a => (a as { legacyBareKey?: boolean }).legacyBareKey === true);
+  return bare ? `${key}::${bare.id}` : key;
 }
 
 /** Every predicate of an item's effective rule, with its normalised key. */

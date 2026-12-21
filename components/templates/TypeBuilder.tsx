@@ -180,7 +180,9 @@ export function TypeBuilder({ tree, system, layout, pick, onOps, onOpen, selecte
       {/* A type's own item (Fireplace › Operation) has its switch on each chip. An item every type shows (Water Heater's TPR)
           has ONE switch for every type, inside that item's own screen (owner 2026-11-06: "should be inside the details of
           the TPR valve section not at the beginning of water heater") — EveryTypeOperates, from Workspace. */}
-      {own.filter(canStartLimited).map(n => (
+      {/* …and an item another question of this system decides, shown on every chip (Fireplace › Operation follows the Type since
+          the app's Type + Fuel split, 2026-12-20, while the chips are the Fuel): its switch is per chip too. */}
+      {[...own, ...layout.gated.flatMap(g => g.nodes).filter(n => !own.includes(n))].filter(canStartLimited).map(n => (
         <OperatesSwitch key={n.id} node={n} field={layout.question.field} value={pick} onOps={apply} disabled={disabled} />
       ))}
       {section(SECTION_ID.type, pick, rowsForType(layout, pick).length, <>
