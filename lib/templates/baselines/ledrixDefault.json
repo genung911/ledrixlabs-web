@@ -812,6 +812,17 @@
               ]
             },
             {
+              "id": "hvac_nc_registers",
+              "label": "Supply Registers and Airflow",
+              "kind": "component",
+              "keywords": [
+                "register airflow",
+                "no airflow register"
+              ],
+              "trimmed": [],
+              "condition": true
+            },
+            {
               "id": "attic_older_asbestos_ductwrap",
               "label": "Suspected Asbestos Duct Wrap",
               "kind": "component",
@@ -1157,12 +1168,6 @@
             {
               "id": "hvac_multi_unit_shared_plant",
               "label": "Shared HVAC Plant",
-              "kind": "component",
-              "keywords": []
-            },
-            {
-              "id": "hvac_nc_registers",
-              "label": "Supply Registers and Airflow",
               "kind": "component",
               "keywords": []
             }
@@ -5560,7 +5565,6 @@
                 "light fixture",
                 "fixture",
                 "recessed light",
-                "ceiling fan",
                 "bulb",
                 "switch operation",
                 "sconce",
@@ -5568,6 +5572,28 @@
                 "garage light",
                 "garage lighting",
                 "garage switch"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Not Tested"
+              ],
+              "walkZone": "interior",
+              "walkZones": [
+                "interior"
+              ]
+            },
+            {
+              "id": "elec_ceiling_fans",
+              "label": "Ceiling Fans",
+              "kind": "component",
+              "keywords": [
+                "ceiling fan",
+                "ceiling fans",
+                "paddle fan",
+                "fan wobble",
+                "fan blade",
+                "fan light kit"
               ],
               "trimmed": [],
               "condition": true,
@@ -6715,9 +6741,9 @@
                   "label": "Crawl Insulation — Type",
                   "values": [
                     "Fiberglass Batt (Floor)",
+                    "Fiberglass Batt (Walls)",
                     "Rigid / Spray Foam (Walls)",
                     "Rim Joist Only",
-                    "Behind Belly Wrap (Manufactured)",
                     "None",
                     "Not visible"
                   ]
@@ -9288,6 +9314,29 @@
                   "Solid core": "Solid-core"
                 }
               }
+            },
+            {
+              "id": "int_closets",
+              "label": "Closets",
+              "kind": "component",
+              "keywords": [
+                "closet",
+                "closets",
+                "closet shelf",
+                "closet shelving",
+                "closet rod",
+                "closet light",
+                "walk-in closet"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Not Accessible"
+              ],
+              "walkZone": "interior",
+              "walkZones": [
+                "interior"
+              ]
             }
           ]
         },
@@ -11332,6 +11381,196 @@
         "plumb_toilets",
         "hvac_elec_wall",
         "int_lighting"
+      ],
+      "startLabel": "Primary Bathroom",
+      "startCopies": [
+        {
+          "label": "Hall Bathroom"
+        },
+        {
+          "label": "Half Bathroom",
+          "without": [
+            "plumb_tubshower",
+            "primary_bathroom_shower_head"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "space_bedroom",
+      "label": "BEDROOM",
+      "kind": "system",
+      "icon": "bed",
+      "defaultActive": true,
+      "sectionType": "room",
+      "space": true,
+      "trimmed": [],
+      "walkZone": "interior",
+      "walkZones": [
+        "interior"
+      ],
+      "commonAdds": [
+        "hvac_elec_baseboard",
+        "hvac_elec_wall",
+        "int_trim",
+        "appl_central_vac"
+      ],
+      "startLabel": "Primary Bedroom",
+      "startCopies": [
+        {
+          "label": "Bedroom"
+        }
+      ],
+      "children": [
+        {
+          "id": "space_bedroom__windows_doors",
+          "label": "Windows & Doors",
+          "kind": "subsystem",
+          "trimmed": [],
+          "children": [
+            {
+              "id": "space_bedroom__link_int_windows",
+              "label": "Window Operation",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "int_windows"
+              }
+            },
+            {
+              "id": "space_bedroom__link_int_egress",
+              "label": "Egress",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "int_egress"
+              }
+            },
+            {
+              "id": "space_bedroom__link_int_doors",
+              "label": "Interior Doors",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "int_doors"
+              }
+            },
+            {
+              "id": "space_bedroom__link_int_closets",
+              "label": "Closet",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "int_closets"
+              }
+            }
+          ]
+        },
+        {
+          "id": "space_bedroom__surfaces",
+          "label": "Surfaces",
+          "kind": "subsystem",
+          "trimmed": [],
+          "children": [
+            {
+              "id": "space_bedroom__link_int_flooring",
+              "label": "Floors",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "int_flooring"
+              }
+            },
+            {
+              "id": "space_bedroom__link_int_walls",
+              "label": "Walls",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "int_walls"
+              }
+            },
+            {
+              "id": "space_bedroom__link_int_ceilings",
+              "label": "Ceilings",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "int_ceilings"
+              }
+            }
+          ]
+        },
+        {
+          "id": "space_bedroom__electrical",
+          "label": "Electrical",
+          "kind": "subsystem",
+          "trimmed": [],
+          "children": [
+            {
+              "id": "space_bedroom__link_int_lighting",
+              "label": "Lighting / Fixtures",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "int_lighting"
+              }
+            },
+            {
+              "id": "space_bedroom__link_elec_ceiling_fans",
+              "label": "Ceiling Fan",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_ceiling_fans"
+              }
+            },
+            {
+              "id": "space_bedroom__link_elec_receptacles",
+              "label": "Receptacles / Switches",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_receptacles"
+              }
+            },
+            {
+              "id": "space_bedroom__link_elec_grounding",
+              "label": "GFCI / AFCI Protection",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_grounding"
+              }
+            }
+          ]
+        },
+        {
+          "id": "space_bedroom__safety_comfort",
+          "label": "Safety & Comfort",
+          "kind": "subsystem",
+          "trimmed": [],
+          "children": [
+            {
+              "id": "space_bedroom__link_elec_smoke",
+              "label": "Smoke & CO Detectors",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "safety",
+                "nodeId": "elec_smoke"
+              }
+            },
+            {
+              "id": "space_bedroom__link_hvac_nc_registers",
+              "label": "Supply Registers and Airflow",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "heating",
+                "nodeId": "hvac_nc_registers"
+              }
+            }
+          ]
+        }
       ]
     }
   ],

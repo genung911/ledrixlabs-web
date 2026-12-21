@@ -872,6 +872,16 @@
        "kind": "component",
        "keywords": [],
        "condition": true
+      },
+      {
+       "id": "hvac_nc_registers",
+       "label": "Supply Registers and Airflow",
+       "kind": "component",
+       "keywords": [
+        "register airflow",
+        "no airflow register"
+       ],
+       "condition": true
       }
      ]
     },
@@ -5162,7 +5172,6 @@
         "light fixture",
         "fixture",
         "recessed light",
-        "ceiling fan",
         "bulb",
         "switch operation",
         "sconce",
@@ -5170,6 +5179,23 @@
         "garage light",
         "garage lighting",
         "garage switch"
+       ],
+       "condition": true,
+       "limitations": [
+        "Not Tested"
+       ]
+      },
+      {
+       "id": "elec_ceiling_fans",
+       "label": "Ceiling Fans",
+       "kind": "component",
+       "keywords": [
+        "ceiling fan",
+        "ceiling fans",
+        "paddle fan",
+        "fan wobble",
+        "fan blade",
+        "fan light kit"
        ],
        "condition": true,
        "limitations": [
@@ -6373,9 +6399,9 @@
          "label": "Crawl Insulation — Type",
          "values": [
           "Fiberglass Batt (Floor)",
+          "Fiberglass Batt (Walls)",
           "Rigid / Spray Foam (Walls)",
           "Rim Joist Only",
-          "Behind Belly Wrap (Manufactured)",
           "None",
           "Not visible"
          ]
@@ -8359,6 +8385,24 @@
          "Solid core": "Solid-core"
         }
        }
+      },
+      {
+       "id": "int_closets",
+       "label": "Closets",
+       "kind": "component",
+       "keywords": [
+        "closet",
+        "closets",
+        "closet shelf",
+        "closet shelving",
+        "closet rod",
+        "closet light",
+        "walk-in closet"
+       ],
+       "condition": true,
+       "limitations": [
+        "Not Accessible"
+       ]
       }
      ]
     },

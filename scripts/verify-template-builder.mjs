@@ -539,8 +539,8 @@ async function runDesktop(files) {
       const realPts = (c) => S.startingPoints({ context: c, templates: [], types: [], ledrixDefault: DEF, ledrixFourPoint: null });
       const ncCard = realPts(ctx({ services: ['new_construction'] })).find(p => p.key === 'ledrix_new_construction');
       const defCard = realPts(ctx()).find(p => p.key === 'ledrix_default');
-      r('kind of home: "Ledrix New Construction" is its own card — the base plus 10 — recommended when the company offers new construction',
-        !!ncCard && ncCard.recommended && ncCard.componentCount === defCard.componentCount + 10 && !realPts(ctx({ services: ['home'] })).find(p => p.key === 'ledrix_new_construction').recommended && !realPts(ctx()).find(p => p.key === 'ledrix_new_construction').recommended);
+      r('kind of home: "Ledrix New Construction" is its own card — the base plus 9 — recommended when the company offers new construction',
+        !!ncCard && ncCard.recommended && ncCard.componentCount === defCard.componentCount + 9 &&   /* 10 → 9 2026-12-21 (app 1d5f240e6, owner "Go"): Supply Registers and Airflow is a normal Heating check */ !realPts(ctx({ services: ['home'] })).find(p => p.key === 'ledrix_new_construction').recommended && !realPts(ctx()).find(p => p.key === 'ledrix_new_construction').recommended);
       const activeSpecial = (t) => SH.SPECIAL_HOMES.filter(e => SH.specialRows(t, { id: e.system }, DEF).find(x => x.id === e.id)?.inTemplate).map(e => e.id).sort();
       const choice = (o = {}) => ({ ...S.EMPTY_KIND_CHOICE, ...o });
       // AMENDED 2026-11-14 (app x2 phase 2): Older is no kind — the older-home items follow each job's year built. The pair
@@ -1036,7 +1036,8 @@ async function runTypes(files) {
         && bw.questions[1]?.field === 'elec_wiring::method' && bw.questions[1].rows.filter(x => x.card).map(x => x.card.id).join('|') === 'elec_wir_kt|elec_wir_cloth|elec_wir_mc|elec_wir_mc|elec_wir_conduit'
         && ids(bw.every) === 'kit_circuits|laundry_dryer' && !bw.brought.length
         // RE-ANCHORED 2026-11-14 (app x44): Receptacles and Exterior Lighting carry a photo detail now
-        && ids(dev?.materials) === 'elec_grounding|elec_receptacles|elec_ext_lighting' && ids(dev?.every) === 'int_lighting');
+        // RE-ANCHORED 2026-12-21 (app 1d5f240e6, owner "Go"): + Ceiling Fans beside Lighting / Fixtures
+        && ids(dev?.materials) === 'elec_grounding|elec_receptacles|elec_ext_lighting' && ids(dev?.every) === 'int_lighting|elec_ceiling_fans');
       // A list where one material question decides most of the system is still not a type (several(k)): Plumbing's Supply alone.
       const sup1 = clone(fresh); const plS = sup1.systems.find(x => x.id === 'plumbing'); plS.children = plS.children.filter(c => c.id === 'plumbing__supply');
       r('types: a material question that decides most of a system is still a material list, not type chips (Plumbing Supply on its own)',
@@ -2040,7 +2041,7 @@ const EXEC_MUT = [
   { name: 'property types accept any value', file: 'core/propertyTypes.ts', from: "if (v.some(x => typeof x !== 'string' || !IDS.has(x)))", to: "if (v.some(x => typeof x !== 'string'))", check: 'property types: an unknown property type is refused', run: runDesktop },
   { name: 'unticked checkpoints still land', file: 'startingPoints.ts', from: "const off = new Set(c.unticked);", to: "const off = new Set<string>();", check: 'kind of home: Manufactured + Log with two unticked → the draft is the base plus exactly the other 21, and no cutoff year', run: runDesktop },
   { name: 'the association pre-mark without a condo', file: 'startingPoints.ts', from: "if (plan.condo && c.associationPremark)", to: "if (c.associationPremark)", check: 'kind of home: Condo adds no checkpoints; the association pre-mark is stored only when the company ticks it, and only for a condo template', run: runDesktop },
-  { name: 'New Construction recommended for everyone', file: 'startingPoints.ts', from: "reasons: svc.has('new_construction') ? ['Built for new construction, a service you selected.'] : []", to: "reasons: ['Built for new construction, a service you selected.']", check: 'kind of home: "Ledrix New Construction" is its own card — the base plus 10 — recommended when the company offers new construction', run: runDesktop },
+  { name: 'New Construction recommended for everyone', file: 'startingPoints.ts', from: "reasons: svc.has('new_construction') ? ['Built for new construction, a service you selected.'] : []", to: "reasons: ['Built for new construction, a service you selected.']", check: 'kind of home: "Ledrix New Construction" is its own card — the base plus 9 — recommended when the company offers new construction', run: runDesktop },
   { name: 'a company copy gets kinds added', file: 'startingPoints.ts', from: "export const asksKindOfHome = (k: StartKind): boolean => k === 'ledrix_default' || k === 'ledrix_new_construction';", to: "export const asksKindOfHome = (k: StartKind): boolean => k !== 'blank';", check: 'kind of home: a copy of the company’s own template is not asked (nothing added)', run: runDesktop },
   { name: 'a starting point claims coverage', file: 'startingPoints.ts', from: "const coverage = { state: 'not_evaluated' as const,", to: "const coverage = { state: 'covered' as const,", check: 'create: requirements coverage is NOT EVALUATED on every starting point, whatever the company declared', run: runDesktop },
   { name: 'Ledrix Default is recommended without a matching service', file: 'startingPoints.ts', from: "reasons: svc.has('home') ? ['Built for general home inspections, a service you selected.'] : [],", to: "reasons: ['Aligned with the standards you follow.'],", check: 'create: no recommendation when Ledrix knows nothing that points to one', run: runDesktop },

@@ -197,6 +197,12 @@ Object.assign(SYSTEM_SHOTS, {
     { id: 'under_sink', label: 'Under the sink', hint: 'The vanity open: the supply valves, the drain and trap.', answers: ['primary_bathroom_drain_traps|drain'], documents: ['primary_bathroom_drain_traps', 'plumb_sinks'] },
     { id: 'fan', label: 'Exhaust fan', hint: 'The fan in the ceiling, with its grille.', optional: true, answers: ['primary_bathroom_exhaust_fan|spec'], documents: ['primary_bathroom_exhaust_fan'] },
   ],
+  // The Bedroom (owner 2026-12-21, "Go"): the room wide, its window, and the smoke alarm.
+  space_bedroom: [
+    { id: 'bedroom_view', roomView: true, label: 'Bedroom view', hint: 'Wide, from the doorway: the floor, the walls and ceiling, the window and the closet.', answers: ['int_flooring|spec', 'int_walls|spec', 'int_ceilings|spec'], documents: ['int_flooring', 'int_closets'] },
+    { id: 'window', label: 'Window', hint: 'The window up close, open if it opens: the frame, the latch and how far it opens.', answers: ['int_windows|spec'], documents: ['int_windows', 'int_egress'] },
+    { id: 'smoke', label: 'Smoke alarm', hint: 'The smoke or CO alarm on the ceiling or wall, close enough to read its face.', answers: ['elec_smoke|spec'], documents: ['elec_smoke'] },
+  ],
 });
 
 const baseOf = (id: string) => String(id).split('~')[0];

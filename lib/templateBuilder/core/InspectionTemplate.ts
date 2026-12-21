@@ -88,6 +88,10 @@ export type TemplateNode = {
   room?: string;
   /** On a room: the items its "+ Item" offers first (app 2026-11-17, mockup Unrt8THVU1FKXw2D9AE6wJ). */
   commonAdds?: string[];
+  /** On a room: the name it starts a NEW job with, and the further rooms of its kind a new job starts with, each less the
+   *  items in `without` (app 2026-12-21, templates/startRooms.ts — Primary / Hall / Half Bathroom, Primary Bedroom + Bedroom). */
+  startLabel?: string;
+  startCopies?: Array<{ label: string; without?: string[] }>;
   /** Company requirements on this item (app Phase A, 2026-10-25, requirementsContract.ts). Not read at runtime yet. */
   requirements?: import('./requirementsContract').RequirementDef[];
   /** Equipment component catalog entry this item or group was picked from (app equipmentCatalog.ts). Provenance only. */

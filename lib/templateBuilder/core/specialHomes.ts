@@ -106,7 +106,7 @@ export const SPECIAL_HOMES: readonly SpecialCheckpoint[] = [
   { id: 'attic_nc_insulation',           system: 'attic',      kind: 'new_construction', why: 'Depth as specified; baffles at the eaves' },
   { id: 'electrical_nc_panel_labeling',  system: 'electrical', kind: 'new_construction', why: 'Every breaker labeled' },
   { id: 'electrical_nc_gfci_afci',       system: 'electrical', kind: 'new_construction', why: 'Protection in each location that requires it' },
-  { id: 'hvac_nc_registers',             system: 'heating',    kind: 'new_construction', why: 'Every register delivers air' },
+  // hvac_nc_registers (Supply Registers and Airflow) left 2026-12-21 (owner, "Go"): a normal Heating check on every house.
   { id: 'interior_nc_windows_doors',     system: 'interior',   kind: 'new_construction', why: 'Each one opens, closes and latches' },
   { id: 'interior_nc_appliances',        system: 'interior',   kind: 'new_construction', why: 'Each installed appliance runs' },
   { id: 'interior_nc_punch',             system: 'interior',   kind: 'new_construction', why: 'Paint, trim, drywall and finish items for the builder' },
@@ -330,13 +330,17 @@ export function starterOps(tpl: InspectionTemplate, pickIds: readonly string[], 
 export const MANUFACTURED_FOUNDATION_TYPES: readonly string[] = ['Piers & Tie-Downs (Manufactured)', 'Permanent Foundation (Manufactured)'];
 /** The Attic Access limitation a Manufactured template carries ready: the report reads "Not inspected. No attic — …". */
 export const MANUFACTURED_NO_ATTIC = 'No attic — manufactured home';
+/** The Crawl Insulation — Type choice a Manufactured template carries (owner 2026-12-21: "belly wrap is not needed since its
+ *  not a mobile home" — off Ledrix's own list, kept for a manufactured home): placed before None / Not visible. */
+export const MANUFACTURED_CRAWL_INSULATION = 'Behind Belly Wrap (Manufactured)';
 
 /** A gate as this module needs it (gates.ts's Gate, structurally — this module imports no runtime code). */
 type GateLike = { id: string; reasons: { value: string; effect: string; cause?: string }[]; removed?: true };
 /** The Attic access situation's id (the pack's gate on the Attic Access row). */
 export const ATTIC_GATE_ID = 'attic_access';
 
-/** The ops that give a Manufactured template its two foundation types and the no-attic reason — only what is missing,
+/** The ops that give a Manufactured template its two foundation types, the no-attic reason and (2026-12-21) the belly-wrap
+ *  Crawl Insulation — Type choice — only what is missing,
  *  appended to the template's own lists (never replacing them), so it is safe to run again (Apply manufactured updates).
  *  Empty when there is nothing to add or the template holds neither item.
  *  The reason is offered on the Attic Access row (`limitations`) AND is a reason of the Attic access situation that takes
@@ -356,6 +360,13 @@ export function manufacturedExtrasOps(tpl: InspectionTemplate, ledrixGates: read
   if (ft && attr) {
     const missing = MANUFACTURED_FOUNDATION_TYPES.filter(v => !attr.values.includes(v));
     if (missing.length) ops.push({ op: 'setAttributeField', nodeId: ft.id, attrId: attr.id, field: 'values', value: [...attr.values, ...missing] });
+  }
+  const ci = node('found_cs_ins_type');
+  const ciAttr = ci ? (ci.attributes ?? []).find(a => (a as { id?: string }).id === 'spec' && Array.isArray((a as { values?: unknown }).values)) as { id: string; values: string[] } | undefined : undefined;
+  if (ci && ciAttr && !ciAttr.values.includes(MANUFACTURED_CRAWL_INSULATION)) {
+    const at = ciAttr.values.findIndex(v => v === 'None' || v === 'Not visible');
+    const values = at < 0 ? [...ciAttr.values, MANUFACTURED_CRAWL_INSULATION] : [...ciAttr.values.slice(0, at), MANUFACTURED_CRAWL_INSULATION, ...ciAttr.values.slice(at)];
+    ops.push({ op: 'setAttributeField', nodeId: ci.id, attrId: ciAttr.id, field: 'values', value: values });
   }
   const aa = node('attic_access');
   const lims = aa && Array.isArray((aa as { limitations?: unknown }).limitations) ? (aa as { limitations: string[] }).limitations : null;

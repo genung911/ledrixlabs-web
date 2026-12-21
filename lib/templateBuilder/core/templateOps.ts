@@ -143,6 +143,11 @@ export const NODE_FIELDS: Record<string, FieldSpec> = {
   walkZones:        { check: strList, class: 'content', why: 'where the inspector meets it' },
   // 2026-11-17 (owner, mockup Unrt8THVU1FKXw2D9AE6wJ): on a room, the items its "+ Item" offers first.
   commonAdds:       { check: strList, class: 'content', why: 'the items a room offers first' },
+  // 2026-12-21 (owner, "Go"; templates/startRooms.ts): on a room, the name it starts a new job with, and the further rooms of
+  // its kind a new job starts with (Hall Bathroom; Half Bathroom without the tub / shower) — what a new inspection covers.
+  startLabel:       { check: nonEmpty, class: 'content', why: 'the name a room starts a new job with' },
+  startCopies:      { check: (v) => (Array.isArray(v) && v.every(c => obj(c) && !onlyKeys(c, ['label', 'without']) && !nonEmpty(c.label) && (c.without === undefined || !strList(c.without))) ? null
+    : 'must be a list of {label, without?: [item ids]}'), class: 'policy', why: 'the rooms of this kind a new inspection starts with' },
   trimmedOptions:   { check: strList, class: 'content', why: 'spec values set aside, restorable' },
   condition:        { check: bool, class: 'policy', why: 'whether this item is assessed (inspection work)' },
   method:           { check: strList, class: 'policy', why: 'method values are disclosures in the report' },

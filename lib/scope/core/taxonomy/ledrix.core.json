@@ -1,7 +1,7 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.20.1",
+  "packVersion": "2026.12.21.1",
   "revision": 288,
   "locale": "en-US",
   "severityVocabulary": [
@@ -2229,9 +2229,6 @@
           ],
           "kind": "equipment",
           "origin": "core",
-          "appliesTo": [
-            "new_construction"
-          ],
           "condition": true,
           "requires": [
             {
@@ -2289,6 +2286,7 @@
             "hvac_filter_20x25x4",
             "hvac_filter_other",
             "hvac_return_air",
+            "hvac_nc_registers",
             "attic_older_asbestos_ductwrap"
           ]
         },
@@ -2326,8 +2324,7 @@
             "hvac_manufactured_furnace",
             "hvac_manufactured_crossover_duct",
             "attic_manufactured_bellywood_ductwork",
-            "hvac_multi_unit_shared_plant",
-            "hvac_nc_registers"
+            "hvac_multi_unit_shared_plant"
           ]
         }
       ],
@@ -8611,7 +8608,6 @@
             "light fixture",
             "fixture",
             "recessed light",
-            "ceiling fan",
             "bulb",
             "switch operation",
             "sconce",
@@ -8619,6 +8615,28 @@
             "garage light",
             "garage lighting",
             "garage switch"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Tested"
+          ],
+          "walkZone": "interior",
+          "walkZones": [
+            "interior"
+          ]
+        },
+        {
+          "id": "elec_ceiling_fans",
+          "label": "Ceiling Fans",
+          "keywords": [
+            "ceiling fan",
+            "ceiling fans",
+            "paddle fan",
+            "fan wobble",
+            "fan blade",
+            "fan light kit"
           ],
           "kind": "spec",
           "origin": "core",
@@ -8908,6 +8926,7 @@
             "elec_grounding",
             "elec_receptacles",
             "int_lighting",
+            "elec_ceiling_fans",
             "elec_ext_lighting"
           ]
         },
@@ -10631,9 +10650,9 @@
               "label": "Crawl Insulation — Type",
               "values": [
                 "Fiberglass Batt (Floor)",
+                "Fiberglass Batt (Walls)",
                 "Rigid / Spray Foam (Walls)",
                 "Rim Joist Only",
-                "Behind Belly Wrap (Manufactured)",
                 "None",
                 "Not visible"
               ]
@@ -13656,6 +13675,29 @@
           }
         },
         {
+          "id": "int_closets",
+          "label": "Closets",
+          "keywords": [
+            "closet",
+            "closets",
+            "closet shelf",
+            "closet shelving",
+            "closet rod",
+            "closet light",
+            "walk-in closet"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Accessible"
+          ],
+          "walkZone": "interior",
+          "walkZones": [
+            "interior"
+          ]
+        },
+        {
           "id": "int_trim",
           "label": "Trim",
           "keywords": [
@@ -14082,7 +14124,8 @@
           "id": "interior__doors",
           "name": "Doors",
           "nodeIds": [
-            "int_doors"
+            "int_doors",
+            "int_closets"
           ]
         },
         {
