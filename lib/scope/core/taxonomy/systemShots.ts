@@ -378,10 +378,18 @@ export type ShotContext = {
    *  as 'if_present' (a humidifier, a condensate pump) or an item the company added itself (a trash compactor). The
    *  read names the ones the photo plainly shows; the inspector says It's there / Not there. Never Ledrix's own items. */
   sightable?: readonly { nodeId: string; label: string }[];
+  /** REQUIRED PHOTOS TO LOOK FOR (owner 2026-12-21, "Go all" — 6454 W Piaffe: the gas meter was photographed on Exterior
+   *  and never found, because it has no detail to ask): the items the company needs a photo of that have none yet, anywhere
+   *  in the house. The read names the ones the photo plainly shows ("shows"); the photo is then filed on each. It proves a
+   *  photo only — never a condition or a finding. Per photo (it shrinks as photos are filed), so it rides the uncached tail. */
+  photoOnly?: readonly { nodeId: string; label: string }[];
 };
 
 /** At most this many sightings per photo. */
 export const MAX_SEEN = 3;
+/** At most this many required-photo items one photo is filed on, and listed per read (the cost: ~12 tokens a line). */
+export const MAX_SHOWS = 3;
+export const MAX_PHOTO_ONLY = 8;
 
 export const MAX_NOTICED = 2;
 
@@ -466,6 +474,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     '4. "reading": only if a reading slot is listed and an instrument\'s display is legible: the number and unit shown.\n' +
     '5b. "seen": only if equipment to look for is listed — each listed item the photo PLAINLY shows (it is unmistakably ' +
     'there), with a short note of what you see and where. Never one you only suspect. Most photos show none.\n' +
+    (generic || ctx.photoOnly?.length ? '5g. "shows": only if required photos are listed — the ids of the listed items this photo PLAINLY shows ' +
+      `(the thing itself is in the frame), at most ${MAX_SHOWS}; else []. It only files the photo — never a condition or a problem.\n` : '') +
     (generic ? '5d. "units_in_view": ONLY when the photo\'s line below asks for it — how many separate units of the kind it ' +
       'names this photo shows: whole units, each plainly visible. Ducts, coils, plenums, an expansion tank, pipes, vents and other ' +
       'equipment are not units. Null when you cannot tell, or when the line does not ask.\n' +
@@ -491,6 +501,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
         'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…","in_view":true|false}],'
       : 'Return JSON: {"answers":[{"key":"…","value":"…","box":[x1,y1,x2,y2]}],"cant_tell":[{"key":"…","need":"…","in_view":true|false}],') +
     (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (generic || ctx.houseNumber ? ',"house_number":"…"|null' : '')
+    + (generic || ctx.photoOnly?.length ? ',"shows":["…"]' : '')
     + (generic || ctx.countUnits ? ',"units_in_view":0|null' : '') + (generic || ctx.roomEquipment?.length ? ',"in_room":["…"]' : '') + (ctx.placeRoom ? ',"room":"…"|null,"through":["…"]' : '') + '}';
   // HEAD and BODY (2026-12-17): the photo's own line, and everything else — the read sends the body first, cached, then the
   // head and the photo (systemPhotos). `user` stays head + body for every other caller.
@@ -502,6 +513,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (ctx.otherItems?.length ? `\nOther trades' items this space can show (for "noticed" too, only if plainly visible):\n${ctx.otherItems.map(i => `- ${i.nodeId} — ${i.systemLabel ?? ''} › ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
     (ctx.sightable?.length ? `\nEquipment to look for (for "seen" — the company's if-installed items):\n${ctx.sightable.map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n` : '') +
     (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
+    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
     (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
     (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '');
@@ -518,8 +530,11 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
  *      reads, a follow-up whose parent holds), what a whole-house field already holds, and this shot's own asks (a count,
  *      room equipment, the house number, a reading, the house's own extras questions).
  *  What is kept is unchanged: validateShotRead still reads against `ctx`, so a key that is not open is dropped as before. */
+/** The required-photo list, one line per item (MAX_PHOTO_ONLY). */
+const photoOnlyLines = (items: readonly { nodeId: string; label: string }[]): string =>
+  `\nRequired photos (for "shows" — the company needs a photo of each):\n${items.slice(0, MAX_PHOTO_ONLY).map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n`;
 export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: ReadGuards = {}): { system: string; body: string; tail: string } {
-  const stable: ShotContext = { ...full, reading: null, place: null, countUnits: undefined, roomEquipment: undefined, houseNumber: undefined,
+  const stable: ShotContext = { ...full, reading: null, place: null, countUnits: undefined, roomEquipment: undefined, houseNumber: undefined, photoOnly: undefined,
     placeRoom: ctx.placeRoom, questions: full.questions.map(q => (q.collects ? { ...q, collects: { have: [] } } : q)) };
   const { system, body } = buildShotPrompt(stable, g, true);
   const inForm = new Map(full.questions.map(q => [q.key, q]));
@@ -538,7 +553,8 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
     (ctx.countUnits ? `\nunits_in_view: count the ${ctx.countUnits}s.\n` : '') +
     (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.houseNumber ? `\nhouse_number: read it if plainly legible.\n` : '') +
-    (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '');
+    (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
+    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '');
   return { system, body, tail };
 }
 
@@ -554,6 +570,8 @@ export type ShotRead = {
   noticed: { nodeId: string; intentId: string; intentLabel: string; note: string; systemId?: string }[];
   /** Equipment the photo plainly shows (ctx.sightable only) — a proposal the inspector confirms. */
   seen?: { nodeId: string; label: string; note: string }[];
+  /** Required-photo items the photo plainly shows (ctx.photoOnly only) — the photo is filed on each; nothing else. */
+  shows?: string[];
   reading: { point: string; value: number; unit: string } | null;
   /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
   houseNumber?: string | null;
@@ -641,6 +659,8 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
     if (!item || !describesSomething(note, item.label) || sightings.some(y => y.nodeId === item.nodeId)) continue;
     sightings.push({ nodeId: item.nodeId, label: item.label, note });
   }
+  const listedPhotoOnly = new Set((ctx.photoOnly ?? []).slice(0, MAX_PHOTO_ONLY).map(i => i.nodeId));
+  const shows = [...new Set((Array.isArray(raw?.shows) ? raw.shows : []).map((x: any) => String(x ?? '').trim()).filter((id: string) => listedPhotoOnly.has(id)))].slice(0, MAX_SHOWS) as string[];
   let reading: ShotRead['reading'] = null;
   const rv = raw?.reading;
   if (ctx.reading && rv && Number.isFinite(Number(rv.value))) {
@@ -658,7 +678,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const roomName = (v: unknown) => ROOM_NAMES.find(r => norm(r) === norm(v)) ?? null;
   const room = ctx.placeRoom ? roomName(raw?.room) : null;
   const through = ctx.placeRoom ? [...new Set((Array.isArray(raw?.through) ? raw.through : []).map(roomName).filter((r: string | null): r is string => !!r && r !== room))].slice(0, 3) as string[] : [];
-  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
     ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 
@@ -738,12 +758,12 @@ export function buildSortPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
   const others = ctx.questions.filter(q => q.system !== ctx.systemId).map(q => q.label);
   const system =
     'You sort ONE photo a home inspector took. Answer only what the photo plainly shows; never guess.\n' +
-    'Return JSON: {"shot":"<id>"|null,"useful":true|false,"issue":true|false,"unusable":true|false' + (ctx.sightable?.length ? ',"sees":true|false' : '') + '}\n' +
+    'Return JSON: {"shot":"<id>"|null,"useful":true|false,"issue":true|false,"unusable":true|false' + (lookFor(ctx).length ? ',"sees":true|false' : '') + '}\n' +
     '- shot: the listed helpful shot this photo plainly IS, else null.\n' +
     '- useful: true if the photo could answer one of the open questions (a material, a type, printed text, a label).\n' +
     '- issue: true if a defect or safety concern is visible (damage, leak, rust, missing part, open wiring…).\n' +
     '- unusable: true if it is too blurry or dark to tell anything.' +
-    (ctx.sightable?.length ? '\n- sees: true if one of the listed equipment items is plainly in the photo.' : '') +
+    (lookFor(ctx).length ? '\n- sees: true if one of the listed equipment items is plainly in the photo.' : '') +
     (g.guards ? '\n- relevant: the keys of the questions this photo could plausibly answer (only listed keys; [] if none).' : '');
   const user =
     `Section: ${ctx.systemLabel}.\n` +
@@ -752,15 +772,18 @@ export function buildSortPrompt(ctx: ShotContext, g: ReadGuards = {}): { system:
       ? `Open questions (key — question):\n${ctx.questions.map(q => `- ${q.key} — ${q.label}`).join('\n') || '(none)'}`
       : `Open questions: ${own.length ? own.join('; ') : 'none'}.` +
         (others.length ? `\nOther systems' open questions (useful too, if the photo plainly shows one): ${others.join('; ')}.` : '')) +
-    (ctx.sightable?.length ? `\nEquipment to look for: ${ctx.sightable.map(i => i.label).join('; ')}.` : '');
+    (lookFor(ctx).length ? `\nEquipment to look for: ${lookFor(ctx).map(i => i.label).join('; ')}.` : '');
   return { system, user };
 }
+/** What the quick look looks for: the if-installed items, and the required photos (2026-12-21) — a photo that shows only
+ *  the gas meter is worth its full read. */
+const lookFor = (ctx: ShotContext) => [...(ctx.sightable ?? []), ...(ctx.photoOnly ?? []).slice(0, MAX_PHOTO_ONLY)];
 export function validateSort(raw: any, ctx: ShotContext): ShotSort {
   const id = String(raw?.shot ?? '').trim();
   return {
     shot: ctx.placeable?.some(p => p.id === id) ? id : null,
     useful: raw?.useful === true, issue: raw?.issue === true, unusable: raw?.unusable === true,
-    ...(ctx.sightable?.length && raw?.sees === true ? { sees: true } : {}),
+    ...(lookFor(ctx).length && raw?.sees === true ? { sees: true } : {}),
     ...(Array.isArray(raw?.relevant) ? { relevant: raw.relevant.map(String).filter((k: string) => ctx.questions.some(q => q.key === k)) } : {}),
   };
 }
