@@ -147,6 +147,14 @@ export async function sealFromWebsite(inspectionId: string, req: SealRequest, de
   });
   const pdf = await renderPdf(html).catch(() => null);
   if (!pdf || pdf.length < 100) return refuse(502, 'pdf_failed', `Sealed (version ${version}), but the PDF couldn’t be made, so nothing was sent. Seal again to send it.`, true);
+  // THE SUMMARY (ledrix-app ap8, owner 2026-12-20: every inspection gets a Full and a Summary report) — the same record,
+  // rendered as the Summary. It never stops the send: a Summary that could not be made is a warning; the Full report goes.
+  let summaryHtml: string | null = null, summaryPdf: Uint8Array | null = null;
+  try {
+    summaryHtml = await serial<string>(() => R.renderSealedReportHtml({ inspectionId, record, revision: { version, digest: rec.digest }, photoUrl, shareToken, variant: 'summary' }));
+    summaryPdf = await renderPdf(summaryHtml).catch(() => null);
+    if (summaryPdf && summaryPdf.length < 100) summaryPdf = null;
+  } catch { summaryHtml = null; }
 
   // 7 · the Home Record — stage, then one commit
   const warnings: string[] = [];
@@ -170,6 +178,11 @@ export async function sealFromWebsite(inspectionId: string, req: SealRequest, de
   const pdfPath = `${inspectionId}/reports/${vid}/report.pdf`, htmlPath = `${inspectionId}/reports/${vid}/report.html`;
   if ((await store(pdfPath, pdf, 'application/pdf')) !== 'ok') return refuse(502, 'publish_failed', `Sealed (version ${version}), but the PDF didn’t upload — nothing on the Home Record changed. Seal again to send it.`, true);
   if ((await store(htmlPath, html, 'text/html')) !== 'ok') return refuse(502, 'publish_failed', `Sealed (version ${version}), but the web report didn’t upload — nothing on the Home Record changed. Seal again to send it.`, true);
+  // The Summary beside the Full report, in the same version folder (where the share page finds it, next to report.pdf).
+  const summaryOk = !!summaryHtml && !!summaryPdf
+    && (await store(`${inspectionId}/reports/${vid}/summary.pdf`, summaryPdf!, 'application/pdf')) === 'ok'
+    && (await store(`${inspectionId}/reports/${vid}/summary.html`, summaryHtml!, 'text/html')) === 'ok';
+  if (!summaryOk) warnings.push('The Summary report didn’t publish — the Full report was sent. Seal again to retry.');
   const commit = { ...rec.homeRecord, share_token: shareToken, pdf_url: pubUrl(pdfPath), ...(coverUrl ? { cover_url: coverUrl } : {}) };
   const cr = await f(`${base}/rest/v1/home_records?on_conflict=share_id`, { method: 'POST', headers: { ...json, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(commit) });
   if (!cr.ok) return refuse(502, 'publish_failed', `Sealed (version ${version}), but the Home Record couldn’t be saved — nothing on it changed. Seal again to send it.`, true);

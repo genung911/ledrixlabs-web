@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findingSections } from '../../../lib/report/findingSections';
-import { assetUrl, withTokenInHtml, defaultReportHtmlPaths, loadFirstReport } from '@/lib/portalAssets';
+import { assetUrl, withTokenInHtml, defaultReportHtmlPaths, loadFirstReport, summaryReportPaths } from '@/lib/portalAssets';
 import { PORTAL_TOKEN, can, supaGet, SERIF, MONO, eyebrow, type Anomaly, type HomeRecord, type Tab, PRIO, type PrioKey, PRIO_ORDER, reportSystem, prioRank, isSafetyFinding, priorityOf, fmtDate } from './shared';
 import { photoUrl, homeView, pdfHref } from './ui';
 
@@ -173,6 +173,22 @@ function ReportTab({ anomalies, record, onTabChange }: { anomalies: Anomaly[]; r
   }, [reportKey]);
   const reportReady = typeof doc === 'string' && doc !== 'none';
 
+  // THE SUMMARY REPORT (ledrix-app ap8, owner 2026-12-20): rendered from the same sealed record and stored beside the Full
+  // report. When it is there, the Summary view shows it and offers its PDF; an older report (none) keeps the view below.
+  const sumPaths = summaryReportPaths(record.share_id, selected?.pdf_path ?? record.pdf_url);
+  const sumKey = sumPaths ? assetUrl('report-asset', sumPaths.html, PORTAL_TOKEN) : '';
+  const [sumDoc, setSumDoc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sumKey) { setSumDoc(null); return; }
+    let alive = true;
+    setSumDoc(null);
+    loadFirstReport([sumKey], url => fetch(url))
+      .then(t => { if (alive) setSumDoc(t ? withTokenInHtml(t, PORTAL_TOKEN) : null); })
+      .catch(() => { if (alive) setSumDoc(null); });
+    return () => { alive = false; };
+  }, [sumKey]);
+  const sumPdfHref = sumDoc && sumPaths ? assetUrl('report-asset', sumPaths.pdf, PORTAL_TOKEN) : null;
+
   // Live ToC sidebar: the report HTML carries sec-* anchors; we render it in a same-origin srcDoc
   // iframe, so the left rail can scroll the parent page to any section. onSections reports which
   // anchors actually exist so the rail only lists real sections.
@@ -279,11 +295,14 @@ function ReportTab({ anomalies, record, onTabChange }: { anomalies: Anomaly[]; r
               ))}
             </select>
           )}
-          {(selected?.pdf_path || pdfHref(record)) ? <a href={selected?.pdf_path ? assetUrl('report-asset', selected.pdf_path, PORTAL_TOKEN) : pdfHref(record)!} target="_blank" rel="noreferrer" style={{ background: 'none', color: C.ink, border: `1px solid ${C.line}`, fontSize: 11, fontWeight: 600, padding: '8px 14px', borderRadius: 8, textDecoration: 'none', fontFamily: MONO, letterSpacing: '0.08em' }}>⤓ PRINT / PDF</a> : null}
+          {(selected?.pdf_path || pdfHref(record)) ? <a href={selected?.pdf_path ? assetUrl('report-asset', selected.pdf_path, PORTAL_TOKEN) : pdfHref(record)!} target="_blank" rel="noreferrer" style={{ background: 'none', color: C.ink, border: `1px solid ${C.line}`, fontSize: 11, fontWeight: 600, padding: '8px 14px', borderRadius: 8, textDecoration: 'none', fontFamily: MONO, letterSpacing: '0.08em' }}>⤓ FULL PDF</a> : null}
+          {sumPdfHref ? <a href={sumPdfHref} target="_blank" rel="noreferrer" style={{ background: 'none', color: C.ink, border: `1px solid ${C.line}`, fontSize: 11, fontWeight: 600, padding: '8px 14px', borderRadius: 8, textDecoration: 'none', fontFamily: MONO, letterSpacing: '0.08em', marginLeft: 8 }}>⤓ SUMMARY PDF</a> : null}
         </div>
 
         <div style={{ padding: '0 24px 90px', background: '#fff' }}>
-          {view === 'summary' ? (
+          {view === 'summary' && sumDoc ? (
+            <FullReportFrame doc={sumDoc} title="Summary Report" />
+          ) : view === 'summary' ? (
             <>
               <WhatMatters anomalies={anomalies} C={C} onOpen={() => onTabChange('home')} />
               <ReportSummary anomalies={anomalies} C={C} />

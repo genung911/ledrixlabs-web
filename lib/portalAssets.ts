@@ -83,6 +83,23 @@ export function defaultReportHtmlPaths(shareId: string | null | undefined, pdfUr
 }
 
 /**
+ * THE SUMMARY REPORT (ledrix-app ap8, owner 2026-12-20: every inspection gets a Full and a Summary report). It is stored
+ * beside the Full report in the same version folder — `<shareId>/reports/<version>/summary.html|pdf` — so it is found
+ * from the Full report's pdf path (`pdf_url`, or a history row's `pdf_path`). Null when that path is not a versioned
+ * report (older records have no Summary) or the share id is not one plain segment.
+ */
+export function summaryReportPaths(shareId: string | null | undefined, reportPdf: string | null | undefined): { html: string; pdf: string } | null {
+  const id = String(shareId ?? '');
+  if (!plainSegment(id)) return null;
+  const pdf = pdfObjectPath(reportPdf, id);
+  const parts = pdf ? pdf.split('/') : [];
+  if (parts.length === 4 && parts[0] === id && parts[1] === 'reports' && plainSegment(parts[2]) && parts[3] === 'report.pdf') {
+    return { html: `${id}/reports/${parts[2]}/summary.html`, pdf: `${id}/reports/${parts[2]}/summary.pdf` };
+  }
+  return null;
+}
+
+/**
  * Fetch each URL in order and return the first that yields a real report (an OK response whose
  * body is long enough to be one — the portal's existing test), or null when none does. A failed
  * or empty candidate falls through to the next; nothing is retried.

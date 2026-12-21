@@ -17,5 +17,5 @@ export type ReportGroup = { systemId: string; label: string; glyph: string; coun
 export declare function groupReportFindings(findings: readonly Record<string, any>[], opts?: { systemOrderIds?: readonly string[] | null }): ReportGroup[];
 export declare function renderSealedReportHtml(a: {
   inspectionId: string; record: SealedRecord; revision: { version: number; digest: string } | null; shareToken?: string;
-  photoUrl: (uri: string) => string | null | Promise<string | null>; pack?: Record<string, unknown>;
+  photoUrl: (uri: string) => string | null | Promise<string | null>; pack?: Record<string, unknown>; variant?: 'full' | 'summary';
 }): Promise<string>;
