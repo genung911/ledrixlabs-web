@@ -52,7 +52,7 @@ export function parseSeverity(raw: unknown): Severity | null {
 export type FindingStatus = 'proposed' | 'confirmed' | 'rejected' | 'processing';
 
 export function normalizeFindingStatus(raw: unknown): FindingStatus {
-  if (raw == null || raw === '') return 'confirmed';
+  if (raw == null || raw === '') return 'proposed';   // missing = awaiting the inspector, never confirmed (ledrix-app sc4, 2026-12-20)
   if (raw === 'confirmed' || raw === 'rejected' || raw === 'proposed' || raw === 'processing') return raw;
   return 'proposed';
 }

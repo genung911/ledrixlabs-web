@@ -52,7 +52,7 @@ const str = (v: string | null | undefined) => (v ?? '').trim();
 /** No priority yet: an unconfirmed photo draft with no Ledrix suggestion — its severity is only the column's
  *  placeholder. The same test as model.isPriorityUnset (and the phone's cardDefinition), kept here import-free. */
 export function priorityUnset(row: EditableRow): boolean {
-  const confirmed = row.status == null || row.status === '' || row.status === 'confirmed';
+  const confirmed = row.status === 'confirmed';   // a missing status is awaiting you, not confirmed (ledrix-app sc4, 2026-12-20)
   return row.source === 'document_photo' && !confirmed && !str(row.ai_severity);
 }
 

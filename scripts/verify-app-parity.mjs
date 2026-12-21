@@ -107,8 +107,9 @@ const excluded = /const FINDING_TIERS = SEVERITIES_IN_ORDER\.filter\(sv => sv !=
 ok('the priorities offered are the phone\'s (every tier but the one its editor leaves out)',
   !!excluded && JSON.stringify([...R.PICKABLE_PRIORITIES]) === JSON.stringify(TIERS.filter(t => t !== excluded)),
   `${JSON.stringify(R.PICKABLE_PRIORITIES)}; phone leaves out ${excluded}`);
-// A server row as the phone would hold it after a pull (syncRecordMapping: status null → 'confirmed'; ai_severity → ai.severity).
-const asPhone = row => ({ source: row.source ?? undefined, status: row.status == null || row.status === '' ? 'confirmed' : row.status,
+// A server row as the phone would hold it after a pull (a new row with no status is 'proposed' — anomaliesStore
+// withStoredDefaults, sc4 2026-12-20; ai_severity → ai.severity).
+const asPhone = row => ({ source: row.source ?? undefined, status: row.status == null || row.status === '' ? 'proposed' : row.status,
   aiOriginalState: row.ai_severity ? { severity: row.ai_severity } : undefined });
 const rows = [];
 for (const source of ['document_photo', 'capture', 'voice', null])

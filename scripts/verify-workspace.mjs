@@ -82,7 +82,7 @@ console.log('model');
 
   ok('unknown status is a proposal, never confirmed', M.normalizeFindingStatus('weird') === 'proposed');
   ok('legacy inferred is a proposal', M.normalizeFindingStatus('inferred') === 'proposed');
-  ok('missing status is legacy confirmed', M.normalizeFindingStatus(null) === 'confirmed');
+  ok('missing status is awaiting the inspector, never confirmed (ledrix-app sc4, 2026-12-20)', M.normalizeFindingStatus(null) === 'proposed');
 
   ok('no profile → refused', M.decideAccess(null).ok === false);
   const insp1 = M.decideAccess({ id: 'u', full_name: 'A', company_id: 'c', role: 'inspector' });
@@ -104,8 +104,8 @@ console.log('model');
   // 2026-10-26 (ledrix-app cardDefinition.isPriorityUnset): an unconfirmed photo-only draft has no priority —
   // its severity column is a placeholder. Derived from synced columns, the same answer as the phone.
   ok('priority: an unconfirmed photo-only draft is NOT SET', M.isPriorityUnset({ source: 'document_photo', status: 'proposed' }) === true);
-  ok('priority: a confirmed photo-only finding is graded', M.isPriorityUnset({ source: 'document_photo', status: 'confirmed' }) === false
-    && M.isPriorityUnset({ source: 'document_photo', status: null }) === false);
+  ok('priority: a confirmed photo-only finding is graded', M.isPriorityUnset({ source: 'document_photo', status: 'confirmed' }) === false);
+  ok('priority: a photo-only finding with no status is awaiting you, so NOT SET (sc4)', M.isPriorityUnset({ source: 'document_photo', status: null }) === true);
   ok('priority: a worded proposal keeps its stated priority', M.isPriorityUnset({ source: 'text_chat', status: 'proposed' }) === false);
   ok('priority: the inspection page passes it to the pill', /<PriorityPill severity=\{r\.severity\} unset=\{isPriorityUnset\(r\)\} suggested=\{isPrioritySuggested\(r\)\} \/>/.test(read('app/app/inspections/[id]/page.tsx')));
   // 2026-11-01: Ledrix's recommended priority (ai_severity) is a priority, tagged LEDRIX SUGGESTS until decided.
