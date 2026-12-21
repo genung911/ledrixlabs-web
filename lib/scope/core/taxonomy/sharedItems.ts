@@ -127,6 +127,17 @@ export function carryRoomOf(prev: SharedIndex | null | undefined, ix: SharedInde
   return rooms.find(r => before.some(b => b.linkId === r.linkId)) ?? rooms[0] ?? null;
 }
 
+/** ANOTHER SYSTEM'S ITEM ON THIS SYSTEM PAGE (owner 2026-12-21, Exterior listing Windows & Doors' items "From Windows &
+ *  Doors": "maybe we can remove these all together" — "We can change [the system] on the camera itself"): true when the row is
+ *  an item another section owns and this page only shows it. A system page lists only its own items; the item is checked
+ *  and counted on its own page, and a finding seen from here is filed to its system from the camera. (Rooms are unchanged.) */
+export function fromOtherSection(ix: SharedIndex | null | undefined, rowId: string, pageId: string | null | undefined): boolean {
+  if (!ix || !rowId || !pageId) return false;
+  const own = ix.owner.get(base(rowId));
+  const page = ix.topOf.get(pageId) ?? ix.topOf.get(base(pageId)) ?? pageId;
+  return !!own && base(page) !== base(own.sysId) && page !== own.sysId;
+}
+
 /** The line under a row: "From Interior" on a page that shows another section's item, "Shown in Kitchen · Bathroom" on
  *  the item's own page when other sections show it, else null. `pageId` is the page's section (or any node in it). */
 export function sharedLine(ix: SharedIndex | null | undefined, rowId: string, pageId: string | null | undefined): string | null {
