@@ -310,6 +310,20 @@ export const shotRole = (systemId: string, shotId: string) => `${baseOf(systemId
  *  type, and the outdoor unit and its plate are read before anyone confirms that. Its answer is kept only when THIS read
  *  answers each parent so that the follow-up's own predicate holds (the one predicate rule, specPredicateHolds). */
 export type ShotCondition = { key: string; includes?: readonly string[]; unlisted?: readonly string[]; exact?: true };
+/** A FOLLOW-UP'S CONDITION IN WORDS (2026-12-22, fix 7: the read printed "(only if you answer plumb_wh_type|type as )" —
+ *  a condition with no listed values came out half-empty, so 27 of the garage photo's 99 questions read as if they could
+ *  never apply). The same three cases specPredicateHolds tests: listed values ("as "Tank" or "Heat Pump""); `unlisted`
+ *  values (any answer EXCEPT those: "as anything but "Electric Baseboard" or …"); neither (any real answer: the key alone,
+ *  "only if you answer plumb_wh_type|type"). A condition repeated on one question is said once. */
+/** A condition that holds on any real answer (no listed values either way). Beside a specific one on the same key it says
+ *  nothing more, so the prompt leaves it out ("found_type|type and found_type|type as "crawlspace"" read as two rules). */
+export const isAnyAnswer = (w: ShotCondition): boolean => !(w.includes ?? []).length && !(w.unlisted ?? []).length;
+export function conditionWords(w: ShotCondition): string {
+  const inc = w.includes ?? [];
+  if (inc.length) return `${w.key} as ${inc.map(c => JSON.stringify(c)).join(' or ')}`;
+  if (w.unlisted?.length) return `${w.key} as anything but ${w.unlisted.map(c => JSON.stringify(c)).join(' or ')}`;
+  return w.key;
+}
 /** `collects` (2026-11-09): a WHOLE-HOUSE field one house holds several values of — carpet in the bedrooms, tile in the
  *  bath, hardwood in the living room. It stays asked after its first answer; `have` is what it already holds (confirmed,
  *  or proposed by an earlier photo), and the read may only ADD a value not in it, one answer per value. */
@@ -585,7 +599,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
   const own = ctx.questions.filter(q => q.system === ctx.systemId || q.here);
   const other = ctx.questions.filter(q => q.system !== ctx.systemId && !q.here);
   const cond = (x: ShotQuestion) => (x.when?.length
-    ? ` (only if you answer ${x.when.map(w => `${w.key} as ${(w.includes ?? []).map(c => JSON.stringify(c)).join(' or ')}`).join(' and ')})`
+    ? ` (only if you answer ${[...new Set(x.when.filter(w => !isAnyAnswer(w) || !x.when!.some(o => o.key === w.key && !isAnyAnswer(o))).map(conditionWords))].join(' and ')})`
     : '');
   const gather = (x: ShotQuestion) => (x.collects
     ? ` (a house has several — one answer for EACH one this photo shows${x.collects.have.length ? `; already recorded: ${x.collects.have.map(h => JSON.stringify(h)).join(', ')} — answer only others` : ''})`
