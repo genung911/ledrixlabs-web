@@ -6,6 +6,8 @@
 // advisories picker — each passed in by the page, every edit an op through `onOps`.
 import { useMemo } from 'react';
 import { AdvisoriesEditor } from './AdvisoriesEditor';
+import { WatchFeaturesEditor } from './WatchFeaturesEditor';
+import type { WatchFeature } from '@/lib/templates/watchFeatures';
 import { advisoryOps, suggestOps } from '@/lib/templates/advisoryModel';
 import type { Advisory } from '@/lib/templates/reportAdvisories';
 import type { InspectionTemplate } from '@/lib/templateBuilder/core/InspectionTemplate';
@@ -205,6 +207,12 @@ export function ReportSection({ tree, onGo, onOps, disabled }: { tree: Inspectio
         {!advisories.length && <p className="mb-2 text-xs text-muted">This template has no list of its own, so inspectors are offered all of Ledrix’s advisories as suggestions. Picking any makes this template’s own list.</p>}
         <AdvisoriesEditor value={advisories} onChange={l => { onOps(advisoryOps(l)); }} suggest={tree.suggestAdvisories !== false}
           onSuggest={on => { onOps(suggestOps(on)); }} disabled={disabled} />
+      </Card>
+      {/* 2026-12-22 (owner, mockup 92dp4jmYi5MFrjqyawLAuL: "On the website with the template"). */}
+      <Card title="Things Ledrix watches for">
+        <WatchFeaturesEditor value={(Array.isArray(tree.watchFeatures) ? tree.watchFeatures : []) as WatchFeature[]}
+          sections={tree.systems.filter(s => !(s as { space?: boolean }).space).map(s => ({ id: s.id, label: String(s.label ?? s.id).toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase()) }))}
+          onChange={l => { onOps([{ op: 'setTemplateField', field: 'watchFeatures', value: l.length ? l.map(f => ({ ...f })) : null }]); }} disabled={disabled} />
       </Card>
     </div>
   );

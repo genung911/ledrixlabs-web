@@ -543,6 +543,11 @@ export type ShotContext = {
    *  answered type field (WATCH_FIELDS). The read names one only when the thing itself is plainly in the photo
    *  ("watch_seen"); it becomes a "Ledrix saw something new" card (watchSightings). Lean prompt only. */
   watch?: readonly WatchEntry[];
+  /** THINGS THE COMPANY WATCHES FOR (owner 2026-12-22, mockup 92dp4jmYi5MFrjqyawLAuL): what the template does not hold but
+   *  the company wants to hear about — a sauna, a pool, an EV charger (knowledge/watchFeatures.featuresToWatch). The read names
+   *  the ones the photo plainly shows ("feature_seen"); each becomes a Review step (featureSightings): Inspect it / Add
+   *  limitation / Not there — never added by itself, never a finding. From the template alone, so it rides the cached form. */
+  features?: readonly { id: string; label: string }[];
 };
 /** One answered equipment-type field and the kinds it has NOT recorded (never an absence choice). */
 export type WatchEntry = { field: string; label: string; recorded: string; kinds: readonly string[] };
@@ -559,6 +564,12 @@ export const MAX_PHOTO_ONLY = 8;
 /** At most this many left-out sections listed per read (~10 tokens a line), and named per photo. */
 export const MAX_LEFT_OUT = 10;
 export const MAX_ABSENT_SEEN = 2;
+/** Things the company watches for: at most this many named by one read. */
+export const MAX_FEATURE_SEEN = 2;
+/** The company's things-to-watch-for lines ("feature_seen"). '' when there are none. */
+export function featureLines(features: readonly { id: string; label: string }[] | undefined): string {
+  return features?.length ? `\nThings this company watches for, not on this inspection (for "feature_seen" — the thing itself plainly in the photo):\n${features.map(f => `- ${f.id} — ${f.label}`).join('\n')}\n` : '';
+}
 /** At most this many GFCI / AFCI breakers kept per photo. */
 export const MAX_PROTECTION = 6;
 /** The panel photo's GFCI / AFCI ask (owner 2026-12-21): the same rule as the coverage read's (protectionAreas.PROTECTION_ASK),
@@ -667,6 +678,9 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (generic || ctx.leftOut?.length ? '5h. "absent_seen": only if sections this job leaves out are listed — the ids of the listed ' +
       `sections whose equipment this photo PLAINLY shows (the thing itself — a fireplace, a heat pump), at most ${MAX_ABSENT_SEEN}; ` +
       'else []. It only offers to add the section — never a condition or a problem.\n' : '') +
+    (generic || ctx.features?.length ? '5i. "feature_seen": only if things this company watches for are listed — each listed thing this photo PLAINLY ' +
+      `shows (the thing itself — a sauna, a pool, an EV charger; never one you only suspect), with a few words on where, at most ${MAX_FEATURE_SEEN}; ` +
+      'else []. It only tells the inspector it is there — never a condition or a problem.\n' : '') +
     (generic || ctx.photoOnly?.length ? '5g. "shows": only if required photos are listed — the ids of the listed items this photo PLAINLY shows ' +
       `(the thing itself is in the frame), at most ${MAX_SHOWS}; else []. It only files the photo — never a condition or a problem.\n` : '') +
     (generic || ctx.protection ? PROTECTION_RULE_READ(generic) : '') +
@@ -697,6 +711,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (generic || ctx.houseNumber ? ',"house_number":"…"|null' : '')
     + (generic || ctx.photoOnly?.length ? ',"shows":["…"]' : '')
     + (generic || ctx.leftOut?.length ? ',"absent_seen":["…"]' : '')
+    + (generic || ctx.features?.length ? ',"feature_seen":[{"id":"…","where":"…"}]' : '')
     + (generic || ctx.protection ? ',"protection":[{"type":"GFCI"|"AFCI","seen":"breaker","area":"…"|null}]' : '')
     + (generic || ctx.countUnits ? ',"units_in_view":0|null' : '') + (generic || ctx.roomEquipment?.length ? ',"in_room":["…"]' : '') + (ctx.placeRoom ? ',"room":"…"|null,"through":["…"]' : '') + '}';
   // HEAD and BODY (2026-12-17): the photo's own line, and everything else — the read sends the body first, cached, then the
@@ -711,6 +726,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
     (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
     (ctx.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${ctx.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '') +
+    featureLines(ctx.features) +
     (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
     (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '');
@@ -739,7 +755,7 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
   const extra = ctx.questions.filter(q => !inForm.has(q.key));
   const outright = open.filter(q => !q.when?.length && !!inForm.get(q.key)?.when?.length).map(q => q.key);
   const have = open.filter(q => q.collects?.have.length).map(q => `- ${q.key}: ${q.collects!.have.map(h => JSON.stringify(h)).join(', ')} — answer only others`);
-  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], photoOnly: undefined, leftOut: undefined, reading: null, protection: undefined }, g).body
+  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], photoOnly: undefined, leftOut: undefined, features: undefined, reading: null, protection: undefined }, g).body
     .split('\n').filter(l => l.startsWith('- ')) : [];
   const head = `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n`;
   const tail = head +
@@ -770,12 +786,12 @@ export const LEAN_RULES = [
   '3. Known traps: never an age from looks, only from a printed date. Joists, framing, foundation walls and sheathing only when the member itself is visible, not behind insulation or in shadow. A location is the space this photo shows, and only when the item itself is in the photo, never from where a pipe or wire leads. A pipe, vent or duct passing through answers only for the appliance it is traced or labelled to; one pipe never answers for two appliances.',
   '4. You do not judge condition: never report damage, wear or defects.',
   '5. Each answer\'s "seen": a short phrase, 3 to 10 words, on what you read or see and where ("data plate, lower front panel").',
-  '6. The extra fields, only when the photo\'s lines below ask for them, else empty or null: "in_room" (keys of the listed room equipment standing in this space, not seen through a doorway); "room" and "through" (the listed room this photo was taken in, and rooms seen through an opening, when plainly shown); "units_in_view"; "house_number" (legible digits only); "shot" (the listed helpful shot this photo IS); "shows" (listed required items in the frame); "absent_seen" (listed left-out sections whose equipment is in the frame); "protection" (breakers plainly marked GFCI or AFCI, with the area words their label prints); "reading" (a legible instrument display); "seen" (listed equipment to look for, plainly in view); "watch_seen" (a watched kind below whose equipment itself is plainly in the photo, with a few words on where — never one you only suspect).',
+  '6. The extra fields, only when the photo\'s lines below ask for them, else empty or null: "in_room" (keys of the listed room equipment standing in this space, not seen through a doorway); "room" and "through" (the listed room this photo was taken in, and rooms seen through an opening, when plainly shown); "units_in_view"; "house_number" (legible digits only); "shot" (the listed helpful shot this photo IS); "shows" (listed required items in the frame); "absent_seen" (listed left-out sections whose equipment is in the frame); "protection" (breakers plainly marked GFCI or AFCI, with the area words their label prints); "reading" (a legible instrument display); "seen" (listed equipment to look for, plainly in view); "feature_seen" (a listed thing this company watches for, itself plainly in the photo, with a few words on where — never one you only suspect); "watch_seen" (a watched kind below whose equipment itself is plainly in the photo, with a few words on where — never one you only suspect).',
 ].join('\n');
 const LEAN_JSON = 'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…"}],"cant_tell":[{"key":"…","need":"…","in_view":true}],'
   + '"noticed":[{"node":"…","finding":"…","note":"…"}],"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null,'
   + '"house_number":"…"|null,"shows":["…"],"absent_seen":["…"],"protection":[{"type":"GFCI"|"AFCI","seen":"breaker","area":"…"|null}],'
-  + '"units_in_view":0|null,"in_room":["…"],"room":"…"|null,"through":["…"],"watch_seen":[{"field":"…","kind":"…","where":"…"}]}';
+  + '"units_in_view":0|null,"in_room":["…"],"room":"…"|null,"through":["…"],"feature_seen":[{"id":"…","where":"…"}],"watch_seen":[{"field":"…","kind":"…","where":"…"}]}';
 /** The lean form: system → item → fields. Each item named once (ShotQuestion.item, else its label up to " — "). */
 export function leanForm(qs: readonly ShotQuestion[], g: ReadGuards = {}, sectionName: (id: string) => string = id => id): string {
   const order = (cs: readonly string[], key = '') => (!g.guards ? cs
@@ -819,7 +835,12 @@ export function buildLeanShotPrompt(full: ShotContext, ctx: ShotContext, g: Read
   const flue = full.questions.some(x => FLUE_QUESTION.test(x.key)) ? `\n${FLUE_RULE_READ.trim()}` : '';
   const finds = ctx.items.length > 0 || !!ctx.otherItems?.length;
   const system = `${LEAN_RULES}${flue}${finds ? '\n7. "noticed": at most ' + MAX_NOTICED + ' problems that are CLEARLY visible, each one of the listed quick findings for one listed item, with a short note of what and where. Most photos have none.' : ''}\n${LEAN_JSON}`;
-  const body = leanForm(full.questions, g, opts.sectionName);
+  // THE TEMPLATE'S OWN LISTS (2026-12-22): the left-out sections ("absent_seen") and the things the company watches for
+  // ("feature_seen") are the same for every photo of the job, so they ride the cached body — the lean form alone had dropped
+  // the left-out sections, so a lean read could never offer a fireplace the job left out.
+  const body = leanForm(full.questions, g, opts.sectionName)
+    + (full.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${full.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '')
+    + featureLines(full.features);
   const tail = cached.tail.replace(/\nOPEN for this photo[^\n]*\n[^\n]*\n/, `\nAlready answered — leave these out: ${answered.length ? answered.join(', ') : '(none)'}\n`)
     + watchLines(ctx.watch);
   return { system, body, tail };
@@ -858,6 +879,8 @@ export type ShotRead = {
   through?: string[];
   /** Watched kinds the photo plainly shows (ctx.watch only): a listed field and one of ITS listed kinds, at most 2. */
   watchSeen?: { field: string; kind: string; where: string }[];
+  /** Things the company watches for that the photo plainly shows (ctx.features only): listed ids, each once, at most 2. */
+  featureSeen?: { id: string; where: string }[];
 };
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -971,7 +994,15 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
     watchSeen.push({ field: entry.field, kind, where: String(w?.where ?? '').trim().slice(0, 80) });
     if (watchSeen.length >= MAX_WATCH_SEEN) break;
   }
-  return { ...(watchSeen.length ? { watchSeen } : {}), answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), ...(protection.length ? { protection } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+  const featureSeen: { id: string; where: string }[] = [];
+  const listedFeatures = new Set((ctx.features ?? []).map(f => f.id));
+  for (const f of listedFeatures.size && Array.isArray(raw?.feature_seen) ? raw.feature_seen : []) {
+    const id = String(typeof f === 'string' ? f : f?.id ?? '').trim();
+    if (!listedFeatures.has(id) || featureSeen.some(x => x.id === id)) continue;
+    featureSeen.push({ id, where: String(typeof f === 'string' ? '' : f?.where ?? '').trim().slice(0, 80) });
+    if (featureSeen.length >= MAX_FEATURE_SEEN) break;
+  }
+  return { ...(watchSeen.length ? { watchSeen } : {}), ...(featureSeen.length ? { featureSeen } : {}), answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), ...(protection.length ? { protection } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
     ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 

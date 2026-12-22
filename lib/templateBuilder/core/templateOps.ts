@@ -88,6 +88,29 @@ function checkShortcuts(v: unknown): string | null {
   return null;
 }
 
+/** THINGS LEDRIX WATCHES FOR (owner 2026-12-22, mockup 92dp4jmYi5MFrjqyawLAuL — "On the website with the template"): a
+ *  company's list (knowledge/watchFeatures.WatchFeature) — the same rules as watchFeatures.checkWatchFeatureList, written
+ *  here because this file is shared with the website as it is. */
+function checkWatchFeatures(v: unknown): string | null {
+  if (!Array.isArray(v)) return 'must be a list';
+  if (v.length > 60) return 'at most 60 things to watch for';
+  const ids = new Set<string>();
+  for (const f of v) {
+    if (!obj(f)) return 'each thing to watch for must be an object';
+    const e = onlyKeys(f, ['id', 'label', 'mode', 'section', 'text', 'also'])
+      ?? (typeof f.id === 'string' && /^[a-z0-9][a-z0-9_]{0,59}$/.test(f.id) ? null : 'a watch id must be a lowercase slug')
+      ?? (ids.has(f.id as string) ? `two things share the id "${f.id}"` : null)
+      ?? (nonEmpty(f.label) && 'a watch label must be non-empty text') ?? (String(f.label).length > 60 ? 'a watch label is too long' : null)
+      ?? oneOf('inspect', 'limitation', 'off')(f.mode)
+      ?? (f.section != null && (typeof f.section !== 'string' || f.section.length > 80) ? 'a watch section must be a section id' : null)
+      ?? (typeof f.text === 'string' && f.text.length <= 1000 ? null : 'a watch limitation must be text under 1000 characters')
+      ?? (f.also != null && (!Array.isArray(f.also) || f.also.length > 10 || f.also.some((w: unknown) => typeof w !== 'string' || w.length > 40)) ? 'a watch\u2019s other words must be a short list' : null);
+    if (e) return e;
+    ids.add(f.id as string);
+  }
+  return null;
+}
+
 /** A company's report advisories (reportAdvisories.Advisory). Ids are slugs that never start with "-" (the job's
  *  stored list uses "-<id>" for one taken off), unique; wording non-empty; a rule only of known keys with whole years,
  *  a range the right way round; mode suggest | always. */
@@ -214,6 +237,9 @@ export const TEMPLATE_FIELDS: Record<string, FieldSpec> = {
   // 2026-11-06 (owner, mockup A5vbGSBfvHNfPL4F2Fm5fu): "Should Ledrix suggest advisories to your inspector from the home's
   // details?" false = No (the list is only offered); absent = Yes.
   suggestAdvisories: { check: bool, class: 'policy', why: 'whether advisories are suggested or added from the home\'s details' },
+  // 2026-12-22 (owner, mockup 92dp4jmYi5MFrjqyawLAuL): what every photo is watched for that the template does not hold — each
+  // to inspect (into a section) or to note as a limitation, or off. Absent = Ledrix's list (knowledge/watchFeatures).
+  watchFeatures: { check: checkWatchFeatures, class: 'policy', why: 'what Ledrix watches photos for, and what Review offers' },
   // 2026-10-24: the building types (templates/structureTypes.ts) — validated as a whole by templateValidate
   structureTypes: { check: (v) => (Array.isArray(v) ? null : 'must be a list'), class: 'policy', why: 'which systems each kind of building starts with' },
   // Phase A (2026-10-25): the pinned Ledrix default requirement set, and company overrides of it (validated as a whole).
