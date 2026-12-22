@@ -41,6 +41,10 @@ export interface ProtectionArea {
   extra?: boolean;
   /** Where exactly it applies, said before the year: "At the sink". */
   at?: string;
+  /** OPTIONAL (owner 2026-12-22, fix 3, mockup 4dqhAvsyRe2oxinzYm153p "approved": "Some areas should be optional like crawl as no
+   *  power may be supplied"): may be answered None (no receptacles, no power); blank or None, it never counts. Absent → the
+   *  kind's default list (optionalArea), so a template saved before this keeps working. */
+  optional?: boolean;
 }
 export interface ProtectionDef { kind: ProtectionKind; areas: ProtectionArea[] }
 
@@ -79,6 +83,10 @@ export const DEFAULT_GFCI_AREAS: ProtectionArea[] = [
   { id: 'unfinished_basement', label: 'Unfinished basement', since: 1990, foundation: 'Basement' },
   { id: 'wet_bar', label: 'Wet bar', since: 1993, extra: true },
 ];
+/** The GFCI areas optional when a template does not say (fix 3): the laundry sink, the crawlspace, an unfinished basement. */
+export const OPTIONAL_GFCI_AREAS: readonly string[] = ['laundry', 'crawlspace', 'unfinished_basement'];
+export const optionalArea = (kind: ProtectionKind, a: ProtectionArea): boolean =>
+  typeof a.optional === 'boolean' ? a.optional : kind === 'gfci' && OPTIONAL_GFCI_AREAS.includes(a.id);
 export const DEFAULT_AFCI_AREAS: ProtectionArea[] = [
   { id: 'bedrooms', label: 'Bedrooms', since: 2002, rooms: ['space_bedroom'], perRoom: true },
   { id: 'living', label: 'Living areas', since: 2008 },
@@ -92,7 +100,8 @@ export interface JobRoom { spaceId: string; label: string }
 export function jobRoomsOf(systems: readonly { id: string; label?: string; space?: boolean; inScope?: boolean }[] | null | undefined): JobRoom[] {
   return (systems ?? []).filter(s => s?.space === true && s.inScope !== false).map(s => ({ spaceId: s.id, label: String(s.label ?? s.id) }));
 }
-export type Answer = 'Yes' | 'No' | '';
+/** 'None' (fix 3): an optional area with no receptacles or no power. */
+export type Answer = 'Yes' | 'No' | 'None' | '';
 export interface AreaRow {
   key: string; label: string; area: ProtectionArea;
   /** The room this row is (a room-based area), else null. */
@@ -100,6 +109,8 @@ export interface AreaRow {
   answer: Answer;
   /** Required when the house was built: true / false; null when the year built is unknown. */
   required: boolean | null;
+  /** May be left blank or answered None without counting (fix 3). */
+  optional: boolean;
 }
 
 const base = (id: string): string => String(id ?? '').split('~')[0];
@@ -109,7 +120,7 @@ const title = (s: string): string => {
 };
 export const answerOf = (v: unknown): Answer => {
   const s = String(v ?? '').trim().toLowerCase();
-  return s === 'yes' ? 'Yes' : s === 'no' ? 'No' : '';
+  return s === 'yes' ? 'Yes' : s === 'no' ? 'No' : s === 'none' ? 'None' : '';
 };
 export const parseAdded = (v: unknown): string[] => String(v ?? '').split(',').map(x => x.trim()).filter(Boolean);
 /** The year built as a number, or null. */
@@ -133,7 +144,7 @@ export function protectionRows(def: ProtectionDef, ctx: {
   const year = ctx.yearBuilt ?? null;
   const push = (key: string, label: string, area: ProtectionArea, spaceId: string | null) => {
     if (out.some(r => r.key === key)) return;
-    out.push({ key, label, area, spaceId, answer: answerOf(ctx.answer(key)), required: requiredWhenBuilt(area.since, year) });
+    out.push({ key, label, area, spaceId, answer: answerOf(ctx.answer(key)), required: requiredWhenBuilt(area.since, year), optional: optionalArea(def.kind, area) });
   };
   for (const a of def.areas) {
     const rooms = a.rooms?.length ? ctx.rooms.filter(r => a.rooms!.includes(base(r.spaceId))) : [];
@@ -164,11 +175,14 @@ export interface ProtectionSummary { state: 'empty' | 'all' | 'none' | 'partial'
   /** The page's line: "Partial · 6 of 8 protected", "None found", "3 of 8 protected · 5 to check". */
   head: string }
 export function protectionSummary(rows: readonly AreaRow[]): ProtectionSummary {
-  const total = rows.length, yes = rows.filter(r => r.answer === 'Yes').length, no = rows.filter(r => r.answer === 'No').length;
-  if (!total || yes + no === 0) return { state: 'empty', yes, no, total, text: '', head: total ? 'Not checked yet' : 'No areas listed' };
-  if (yes === total) return { state: 'all', yes, no, total, text: 'All protected', head: 'All protected' };
+  // An optional area counts only once it is answered Yes or No (fix 3): blank or None, it is not part of the house's answer.
+  const counted = rows.filter(r => !r.optional || r.answer === 'Yes' || r.answer === 'No');
+  const left = rows.length - counted.length;
+  const total = counted.length, yes = counted.filter(r => r.answer === 'Yes').length, no = counted.filter(r => r.answer === 'No').length;
+  if (!total || yes + no === 0) return { state: 'empty', yes, no, total, text: '', head: rows.length ? 'Not checked yet' : 'No areas listed' };
+  if (yes === total) return { state: 'all', yes, no, total, text: 'All protected', head: left ? `All required areas protected · ${yes} of ${total}` : 'All protected' };
   if (no === total) return { state: 'none', yes, no, total, text: 'None', head: 'None found' };
-  if (no > 0) return { state: 'partial', yes, no, total, text: `Partial · ${yes} of ${total}`, head: `Partial · ${yes} of ${total} protected` };
+  if (no > 0) return { state: 'partial', yes, no, total, text: `Partial · ${yes} of ${total}`, head: `Partial · ${yes} of ${total} ${left ? 'required' : 'protected'}` };
   return { state: 'some', yes, no, total, text: `${yes} of ${total} protected`, head: `${yes} of ${total} protected · ${total - yes - no} to check` };
 }
 
@@ -176,6 +190,7 @@ export function protectionSummary(rows: readonly AreaRow[]): ProtectionSummary {
  *  "Required since 2002 · not when built". */
 export function areaLine(row: AreaRow): string {
   const { since, at } = row.area;
+  if (row.optional) return row.answer === 'None' ? 'Optional · no receptacles here' : `Optional${at ? ` · ${at.toLowerCase()}` : ''}`;
   if (row.required === false) return at ? `${at} since ${since} · not required here` : `Required since ${since} · not when built`;
   return at ? `${at} · required since ${since}` : `Required since ${since}`;
 }

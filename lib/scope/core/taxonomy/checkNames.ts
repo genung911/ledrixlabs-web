@@ -49,3 +49,22 @@ export function checkName(item: Item, read: ReadField): { title: string; sub: st
   }
   return { title: item.label, sub: subOf(null) };
 }
+
+/** AN INFORMATION ROW'S TITLE (owner 2026-12-22, fix 1 — "Info item titles may need rewording"): the item, then the field,
+ *  never saying a word twice. The Idaho template's supply piping read "Visible Supply Piping — Material — Visible Supply
+ *  Piping — Material" (the item named "Visible Supply Piping — Material", its first field the same) and its water source
+ *  "Visible Supply Piping — Material — Water Source". The item's name is cut at its first " — " (what follows names a field);
+ *  a field that repeats the item's name drops it; a field that IS the item's name adds nothing. One field: the item alone,
+ *  unless the field is a plain kind word (Type, Material, Fuel, Location, Size) the item's name does not already say —
+ *  "Tubs / Showers — Type". PURE. */
+const KIND_WORDS = /^(type|material|fuel|location|size|style|kind)$/i;
+export function infoTitle(itemLabel: string, fieldLabel: string | null | undefined, fieldCount: number): string {
+  const item = String(itemLabel ?? '').trim();
+  const base = item.split(' — ')[0].trim() || item;
+  const low = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  let field = String(fieldLabel ?? '').trim();
+  if (field && low(field).startsWith(low(base))) field = field.slice(base.length).replace(/^[\s—–-]+/, '').trim();
+  if (!field || low(field) === low(base) || low(field) === low(item)) return fieldCount > 1 && item !== base ? item : base;
+  if (fieldCount > 1) return `${base} — ${field}`;
+  return KIND_WORDS.test(field) && !low(base).includes(low(field)) ? `${base} — ${field}` : item;
+}
