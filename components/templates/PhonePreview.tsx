@@ -1073,7 +1073,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             </div>
           );
         })()}
-        {/* "In each room · optional" removed (app 2026-12-21: "you can remove cross links on systems. Rooms stay as 'filters'"). */}
+        {/* The per-room list under the house's answer is removed (app 2026-12-21: "you can remove cross links on systems. Rooms stay as 'filters'"). */}
         {ax.method.length ? (
           <div className={`pv-sec${ax.condition || ax.attributes.length ? ' div' : ''}`}>{optionGrid(n, pickKey(n.id, METHOD_ATTR), 'METHOD', ax.method, false, null)}</div>
         ) : null}
