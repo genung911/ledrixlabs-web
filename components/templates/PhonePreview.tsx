@@ -154,6 +154,8 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
   const spaces = useMemo(() => shownSpaces(tree), [tree]);
 
   const [screen, setScreen] = useState<Screen>({ kind: 'landing' });
+  // SYSTEMS | ROOMS (app CoverageGrid, owner 2026-12-21: "Systems and rooms should look like that but by tabs").
+  const [scopeTab, setScopeTab] = useState<'systems' | 'rooms'>('systems');
   // A walk entered inside a system stays in it (app ScopeScreen walkScope, 2026-11-15); null = the whole inspection.
   const [walkScope, setWalkScope] = useState<string | null>(null);
   /** THE BAR CAMERA'S ROW (app 2026-11-15, owner: "it should follow selected row"): a tapped row name on a walk step. */
@@ -258,6 +260,8 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
 
   const flash = (id: string) => {
     setHl(id);
+    // A landing tile the builder points at sits on its own tab (Systems | Rooms): show that tab.
+    if (spaces.some(sp => sp.id === id)) setScopeTab('rooms'); else if (systems.some(sy => sy.id === id)) setScopeTab('systems');
     if (hlTimer.current) clearTimeout(hlTimer.current);
     hlTimer.current = setTimeout(() => setHl(null), HL_MS);
   };
@@ -432,8 +436,19 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         {systems.length === 0 ? <p className="pv-empty">No system starts in scope. Inspectors would add each one with Add system.</p> : null}
         {/* THE TILES (app CoverageGrid, 2026-11-13/14): four across, the icon in a square, the name below; Before you start
             pinned first; a unit tile counts what folded into it. */}
+        {/* SYSTEMS | ROOMS (app CoverageGrid 2026-12-21): a neutral two-segment control with counts where the Systems heading
+            sat, when the job has rooms; the grid below is the systems' tiles or the rooms', the same tile either way. */}
+        {spaces.length ? (
+          <div className="pv-seg" role="tablist">
+            {([['systems', 'Systems', tileSystems.length], ['rooms', 'Rooms', spaces.length]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={scopeTab === k} className={scopeTab === k ? 'on' : ''}
+                onClick={() => setScopeTab(k)} aria-label={`${label}, ${n}`}>{label}<em>{n}</em></button>
+            ))}
+          </div>
+        ) : null}
+        {!spaces.length || scopeTab === 'systems' ? (
         <div className="pv-tiles">
-          <div className="pv-areacap">Systems</div>
+          {spaces.length ? null : <div className="pv-areacap">Systems</div>}
           {tileSystems.map(sys => {
             const p = [sys, ...(fold.into === sys.id ? systems.filter(x => folded.includes(x.id)) : [])].map(progressOfSystem)
               .reduce((a, q) => ({ met: a.met + q.met, total: a.total + q.total }), { met: 0, total: 0 });
@@ -450,10 +465,9 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           })}
           <div className="pv-cell pv-add" aria-hidden="true"><span className="pv-sq"><Glyph d={G.plain} size={24} /></span><span className="pv-tl">Add system</span></div>
         </div>
-        {spaces.length ? (
+        ) : null}
+        {spaces.length && scopeTab === 'rooms' ? (
           <>
-            <div className="pv-bldg" style={{ marginTop: 18 }}><b>Spaces</b></div>
-            <div className="pv-bmeta">Walk with the camera. Shows the systems&apos; items that live there.</div>
             <div className="pv-tiles">
               {spaces.map(sp => (
                 <button key={sp.id} type="button" data-pv-id={sp.id} className={`pv-cell${hl === sp.id ? ' pv-hit' : ''}`} onClick={() => openSystem(sp)} aria-label={`${sp.label}, room. Open`}>
@@ -461,6 +475,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
                   <span className="pv-tl">{displayLabel(sp.label)}</span>
                 </button>
               ))}
+              <div className="pv-cell pv-add" aria-hidden="true"><span className="pv-sq"><Glyph d={G.plain} size={24} /></span><span className="pv-tl">Add room</span></div>
             </div>
           </>
         ) : null}
@@ -1364,6 +1379,11 @@ const CSS_TEXT = `
 .ldx-pv .pv-bar6 i{display:block;height:5px;background:#EAF1FB}
 .ldx-pv .pv-n{color:#eef3f5;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .ldx-pv .pv-n small{color:#7c878e;font-size:13px;font-weight:700}
+.ldx-pv .pv-seg{display:flex;margin-top:16px;padding:3px;border-radius:12px;background:#141b21;border:1px solid rgba(38,50,62,.55)}
+.ldx-pv .pv-seg button{flex:1;min-height:34px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;border:0;background:none;color:#8a959c;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ldx-pv .pv-seg button.on{background:#2a343c;color:#eef3f5}
+.ldx-pv .pv-seg em{font-style:normal;font-weight:400;color:#6f7b82;font-variant-numeric:tabular-nums}
+.ldx-pv .pv-seg button.on em{color:#a9b4bb}
 .ldx-pv .pv-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin-top:14px}
 .ldx-pv .pv-areacap{grid-column:1/-1;color:#6f8088;font-size:9.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:-4px}
 .ldx-pv .pv-pair{display:flex;gap:7px}.ldx-pv .pv-sq.pv-ready{border-color:rgba(79,216,138,.6)}
