@@ -53,7 +53,7 @@ import { checkName } from '@/lib/scope/core/taxonomy/checkNames';
 import { readingPointsFor, shortLabel } from '@/lib/scope/core/taxonomy/conditionReadings';
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
-import { sharedIndex, sharedLine, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
+import { sharedIndex, sharedLine } from '@/lib/scope/core/taxonomy/sharedItems';
 import { protectionOf, protectionRows, jobRoomsOf, shortOf } from '@/lib/scope/core/taxonomy/protectionAreas';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
@@ -1053,9 +1053,8 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
           </div>
         ) : null}
         {ax.condition ? <div className="pv-sec">{conditionRow(n)}</div> : null}
-        {/* THE HOUSE'S ANSWER, THEN EACH ROOM'S OPTIONAL ONE (app ScopeRowList, owner 2026-12-21 fifteenth, "Go": "Truth is
-            always systems"): the item's own page asks the house's answer — the answer of record — and lists each room that
-            shows the item under it, optional. A template has no answers: each room reads "optional". */}
+        {/* THE HOUSE'S ANSWER (app ScopeRowList, owner 2026-12-21 fifteenth, "Go": "Truth is always systems"): the item's own
+            page asks the house's answer — the answer of record. Since 2026-12-21 no room list under it (no cross-links). */}
         {gridAttrs.map((a, i) => (
           <div key={a.id} className={`pv-sec${ax.condition || i > 0 ? ' div' : ''}`}>
             {optionGrid(n, pickKey(n.id, a.id), named ? a.label.toUpperCase() : 'MATERIAL / TYPE', previewOffered(n, a.id, a.values, picks), !!a.multi, named ? `Add ${a.label.toLowerCase()}` : 'Add a material')}
@@ -1074,14 +1073,7 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             </div>
           );
         })()}
-        {!protectionOf(n as { protection?: unknown }) && roomsOfItem(shared, n.id).length && !roomLinkOn(shared, sysId, n.id) ? (
-          <div className="pv-sec div">
-            <div className="pv-cap">In each room · optional</div>
-            {roomsOfItem(shared, n.id).map(r => (
-              <div key={r.linkId} className="pv-roomrow"><span>{r.room}</span><b>optional</b></div>
-            ))}
-          </div>
-        ) : null}
+        {/* "In each room · optional" removed (app 2026-12-21: "you can remove cross links on systems. Rooms stay as 'filters'"). */}
         {ax.method.length ? (
           <div className={`pv-sec${ax.condition || ax.attributes.length ? ' div' : ''}`}>{optionGrid(n, pickKey(n.id, METHOD_ATTR), 'METHOD', ax.method, false, null)}</div>
         ) : null}

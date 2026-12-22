@@ -48,12 +48,16 @@ export interface SharedIndex {
   byLink: Map<string, RoomLink>;
   /** item base id → the sections that are NOT rooms that link it (Exterior's GFCI): the item's own answer is shown there. */
   outside: Map<string, string[]>;
+  /** The rooms (space sections), by id. */
+  rooms?: Set<string>;
 }
 
 export function sharedIndex(systems: readonly Node[] | null | undefined): SharedIndex {
   const shownIn = new Map<string, string[]>(), owner = new Map<string, { sysId: string; label: string }>(), topOf = new Map<string, string>();
   const roomLinks = new Map<string, RoomLink[]>(), byLink = new Map<string, RoomLink>(), outside = new Map<string, string[]>();
+  const rooms = new Set<string>();
   for (const sys of systems ?? []) {
+    if (sys.space === true) rooms.add(sys.id);
     const label = sectionWords(sys.label, sys.id);
     const walk = (n: Node) => {
       topOf.set(n.id, sys.id);
@@ -74,7 +78,7 @@ export function sharedIndex(systems: readonly Node[] | null | undefined): Shared
     };
     walk(sys);
   }
-  return { shownIn, owner, topOf, roomLinks, byLink, outside };
+  return { shownIn, owner, topOf, roomLinks, byLink, outside, rooms };
 }
 
 /** Does each room keep its own answer for this item? Two or more rooms show it (owner 2026-12-15). */
@@ -153,13 +157,16 @@ export function fromOtherSection(ix: SharedIndex | null | undefined, rowId: stri
   return !!own && base(page) !== base(own.sysId) && page !== own.sysId;
 }
 
-/** The line under a row: "From Interior" on a page that shows another section's item, "Shown in Kitchen · Bathroom" on
- *  the item's own page when other sections show it, else null. `pageId` is the page's section (or any node in it). */
+/** The line under a row ON A ROOM'S PAGE: "From Interior" (or the room's own optional answer), else null. `pageId` is the
+ *  page's section (or any node in it).
+ *  NO CROSS-LINKS ON A SYSTEM PAGE (owner 2026-12-21: "you can remove cross links on systems. Rooms stay as 'filters'"): the
+ *  item's own page no longer says "Shown in Kitchen · Bathroom" — null there. A room's page is unchanged. */
 export function sharedLine(ix: SharedIndex | null | undefined, rowId: string, pageId: string | null | undefined): string | null {
   if (!ix || !rowId) return null;
   const b = base(rowId);
   const own = ix.owner.get(b);
   const page = pageId ? (ix.topOf.get(pageId) ?? ix.topOf.get(base(pageId)) ?? pageId) : null;
+  if (!page || !(ix.rooms?.has(page) ?? false)) return null;
   if (own && page && base(page) !== base(own.sysId) && page !== own.sysId) {
     // A ROOM'S OWN ANSWER (owner 2026-12-15): the details are this room's (optional since 2026-12-21), the condition the item's.
     const mine = (ix.roomLinks?.get(b)?.length ?? 0) >= 2 ? (ix.roomLinks.get(b) ?? []).find(r => r.spaceId === page) : undefined;
