@@ -5475,13 +5475,11 @@
           "children": [
             {
               "id": "elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "label": "GFCI Protection",
               "kind": "component",
               "keywords": [
                 "gfci",
-                "afci",
                 "ground fault",
-                "arc fault",
                 "kitchen gfci",
                 "counter outlet",
                 "gfci counter",
@@ -5490,24 +5488,14 @@
                 "bath outlet",
                 "ground fault bathroom",
                 "vanity outlet",
-                "receptacle",
                 "garage gfci",
                 "garage outlet",
-                "ground fault garage"
+                "ground fault garage",
+                "exterior gfci",
+                "test reset",
+                "gfci breaker"
               ],
               "trimmed": [],
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "GFCI / AFCI Protection",
-                  "values": [
-                    "GFCI + AFCI",
-                    "GFCI Protected",
-                    "AFCI Protected",
-                    "Partial Protection"
-                  ]
-                }
-              ],
               "condition": true,
               "limitations": [
                 "Not Tested"
@@ -5515,7 +5503,127 @@
               "walkZone": "interior",
               "walkZones": [
                 "interior"
-              ]
+              ],
+              "protection": {
+                "kind": "gfci",
+                "areas": [
+                  {
+                    "id": "kitchen",
+                    "label": "Kitchen counters",
+                    "since": 1987,
+                    "rooms": [
+                      "space_kitchen"
+                    ]
+                  },
+                  {
+                    "id": "bathroom",
+                    "label": "Bathrooms",
+                    "since": 1975,
+                    "rooms": [
+                      "space_bathroom"
+                    ],
+                    "perRoom": true
+                  },
+                  {
+                    "id": "laundry",
+                    "label": "Laundry",
+                    "since": 2005,
+                    "rooms": [
+                      "space_laundry"
+                    ],
+                    "at": "At the sink"
+                  },
+                  {
+                    "id": "garage",
+                    "label": "Garage",
+                    "since": 1978,
+                    "rooms": [
+                      "space_garage"
+                    ]
+                  },
+                  {
+                    "id": "exterior",
+                    "label": "Exterior",
+                    "since": 1973
+                  },
+                  {
+                    "id": "crawlspace",
+                    "label": "Crawlspace",
+                    "since": 1990,
+                    "foundation": "Crawlspace"
+                  },
+                  {
+                    "id": "unfinished_basement",
+                    "label": "Unfinished basement",
+                    "since": 1990,
+                    "foundation": "Basement"
+                  },
+                  {
+                    "id": "wet_bar",
+                    "label": "Wet bar",
+                    "since": 1993,
+                    "extra": true
+                  }
+                ]
+              }
+            },
+            {
+              "id": "elec_afci",
+              "label": "AFCI Protection",
+              "kind": "component",
+              "keywords": [
+                "afci",
+                "arc fault",
+                "arc-fault",
+                "afci breaker",
+                "combination afci",
+                "dual function breaker",
+                "bedroom circuit"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Not Tested"
+              ],
+              "walkZone": "interior",
+              "walkZones": [
+                "interior"
+              ],
+              "protection": {
+                "kind": "afci",
+                "areas": [
+                  {
+                    "id": "bedrooms",
+                    "label": "Bedrooms",
+                    "since": 2002,
+                    "rooms": [
+                      "space_bedroom"
+                    ],
+                    "perRoom": true
+                  },
+                  {
+                    "id": "living",
+                    "label": "Living areas",
+                    "since": 2008
+                  },
+                  {
+                    "id": "kitchen",
+                    "label": "Kitchen",
+                    "since": 2014,
+                    "rooms": [
+                      "space_kitchen"
+                    ]
+                  },
+                  {
+                    "id": "laundry",
+                    "label": "Laundry",
+                    "since": 2014,
+                    "rooms": [
+                      "space_laundry"
+                    ]
+                  }
+                ]
+              }
             },
             {
               "id": "elec_receptacles",
@@ -10733,7 +10841,7 @@
           "children": [
             {
               "id": "space_garage__link_elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "label": "GFCI Protection",
               "kind": "component",
               "pointsTo": {
                 "systemId": "electrical_wiring",
@@ -11074,11 +11182,20 @@
             },
             {
               "id": "space_kitchen__link_elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "label": "GFCI Protection",
               "kind": "component",
               "pointsTo": {
                 "systemId": "electrical_wiring",
                 "nodeId": "elec_grounding"
+              }
+            },
+            {
+              "id": "space_kitchen__link_elec_afci",
+              "label": "AFCI Protection",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_afci"
               }
             },
             {
@@ -11196,11 +11313,20 @@
           "children": [
             {
               "id": "space_laundry__link_elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "label": "GFCI Protection",
               "kind": "component",
               "pointsTo": {
                 "systemId": "electrical_wiring",
                 "nodeId": "elec_grounding"
+              }
+            },
+            {
+              "id": "space_laundry__link_elec_afci",
+              "label": "AFCI Protection",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_afci"
               }
             },
             {
@@ -11351,7 +11477,7 @@
             },
             {
               "id": "space_bathroom__link_elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "label": "GFCI Protection",
               "kind": "component",
               "pointsTo": {
                 "systemId": "electrical_wiring",
@@ -11535,12 +11661,12 @@
               }
             },
             {
-              "id": "space_bedroom__link_elec_grounding",
-              "label": "GFCI / AFCI Protection",
+              "id": "space_bedroom__link_elec_afci",
+              "label": "AFCI Protection",
               "kind": "component",
               "pointsTo": {
                 "systemId": "electrical_wiring",
-                "nodeId": "elec_grounding"
+                "nodeId": "elec_afci"
               }
             }
           ]

@@ -108,7 +108,9 @@ export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
     { id: 'service', label: 'Service drop & meter', hint: 'Where the wires reach the house, the meter, and the conduit or mast.', answers: ['elec_service|spec', 'elec_entrance|spec', 'elec_entrance|attachment', 'elec_svc_drop|spec', 'elec_svc_mast|spec', 'elec_meter|spec'] },
     { id: 'panel_label', label: 'Panel, door open', hint: 'The panel with its door open: the label and the circuit directory.', repeat: { base: 'Panel', next: 'Next panel' }, smallPrint: true, answers: ['elec_panel|brand', 'elec_panel|protection', 'elec_panel|role', 'elec_panel|fed_from', 'elec_panel|location', 'elec_main|spec', 'elec_deadfront|spec', 'elec_panel|location'], documents: ['elec_panel'] },
     { id: 'panel_open', label: 'Panel, cover off', hint: 'The wiring with the cover off, wide enough to show the room.', repeat: { base: 'Panel, cover off', next: 'Next panel, cover off' }, answers: ['elec_wiring|type', 'elec_wiring|method', 'elec_bonding|spec'], documents: ['elec_panel'] },
-    { id: 'grounding', label: 'Grounding electrode', hint: 'The ground rod clamp, or the clamp on the water pipe.', answers: ['elec_grounding|spec', 'elec_bonding|spec'] },
+    // 2026-12-21 (GFCI / AFCI split): the electrode answers bonding only. `elec_grounding` is GFCI Protection (an id kept from
+    // before), never the grounding electrode — and its answer is derived from its areas, never read off a photo.
+    { id: 'grounding', label: 'Grounding electrode', hint: 'The ground rod clamp, or the clamp on the water pipe.', answers: ['elec_bonding|spec'] },
   ],
   plumbing: [
     { id: 'under_sink', label: 'Under the kitchen sink', hint: 'The supply lines and the drain, with the cabinet doors open.', answers: ['plumb_supply|spec', 'plumb_drain|spec'] },
