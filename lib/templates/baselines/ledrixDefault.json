@@ -8364,20 +8364,28 @@
                 "sectional door",
                 "roll-up door",
                 "tilt-up door",
-                "bay door"
+                "bay door",
+                "one-piece door"
               ],
               "attributes": [
                 {
                   "id": "spec",
-                  "label": "Vehicle Door",
+                  "label": "Type",
                   "values": [
-                    "Sectional — Insulated",
-                    "Sectional — Non-Insulated",
+                    "Sectional",
                     "Roll-Up",
-                    "Tilt-Up",
-                    "Wood",
-                    "Steel"
-                  ]
+                    "One-Piece / Tilt-Up"
+                  ],
+                  "legacyBareKey": true
+                },
+                {
+                  "id": "insulation",
+                  "label": "Insulation",
+                  "values": [
+                    "Insulated",
+                    "Non-Insulated"
+                  ],
+                  "optional": true
                 }
               ],
               "condition": true,
@@ -8390,8 +8398,7 @@
                 "field": "spec",
                 "noun": "garage door",
                 "words": {
-                  "Sectional — Insulated": "Insulated sectional",
-                  "Sectional — Non-Insulated": "Sectional"
+                  "One-Piece / Tilt-Up": "One-piece"
                 }
               }
             },

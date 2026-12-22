@@ -176,7 +176,9 @@ const SPACE_TAG: Shot = { id: 'tag', label: 'Appliance tag', hint: 'The rating l
   documents: ['kit_range', 'kit_oven', 'kit_fridge', 'kit_dishwasher', 'kit_hood', 'kit_microwave', 'kit_disposal', 'laundry_washer', 'laundry_dryer'] };
 Object.assign(SYSTEM_SHOTS, {
   space_garage: [
-    { id: 'garage_view', roomView: true, label: 'Garage view', hint: 'Wide, from the house door: the floor, the walls and ceiling, and the vehicle door.', answers: ['ext_garage_door|spec', 'gar_door|spec', 'gar_drain|spec'], documents: ['gar_floor', 'gar_firewall', 'ext_garage_door'] },
+    // + the door's Insulation (2026-12-21, "Separate"): the inside face shows the panels and any insulation. A
+    // company's Operation (Idaho) is asked of Garage and Exterior photos as their own (ALSO_ASKED_HERE).
+    { id: 'garage_view', roomView: true, label: 'Garage view', hint: 'Wide, from the house door: the floor, the walls and ceiling, and the vehicle door.', answers: ['ext_garage_door|spec', 'gar_door|spec', 'gar_door|insulation', 'gar_drain|spec'], documents: ['gar_floor', 'gar_firewall', 'ext_garage_door'] },
     { id: 'opener', label: 'Opener & photo-eyes', hint: 'The opener on the ceiling, and a photo-eye at the bottom of the door track.', documents: ['gar_opener'], answers: ['gar_opener|spec'] },
     { id: 'house_door', label: 'Door to the house', hint: 'The door into the house, closed: the door, its hinges and a self-closer if it has one.', documents: ['gar_firedoor'] },
   ],
@@ -350,17 +352,31 @@ export const COLLECTING_FIELDS: ReadonlySet<string> = new Set([
 // Keys are `node|attr` of the item's library id; a section is its base id; `space_*` is every room.
 const PLUMBING_HERE = ['plumb_main|location', 'plumb_main|spec', 'plumb_gas_shutoff|main_location', 'plumb_gas_shutoff|spec', 'plumb_gas|spec'];
 const WIRING_HERE = ['elec_wiring|method', 'elec_wiring|type'];
-const WINDOWS_DOORS_HERE = ['ext_windows|spec', 'win_glazing|spec', 'int_windows|spec', 'ext_doors|spec', 'gar_door|spec', 'gar_door|operation'];
+const WINDOWS_DOORS_HERE = ['ext_windows|spec', 'win_glazing|spec', 'int_windows|spec', 'ext_doors|spec'];
+// THE GARAGE DOOR ONLY WHERE IT IS (owner 2026-12-21, "Limit"): Garage (the room) and Exterior photos; windows everywhere.
+// Its Type and Insulation since the split ("Separate", scripts/split-garage-door.mjs; no Material), and its Operation.
+const GARAGE_DOOR_HERE = ['gar_door|spec', 'gar_door|insulation', 'gar_door|operation'];
 const SMOKE_HERE = ['elec_smoke|spec'];
 export const ALSO_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
-  space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE],
+  space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE],
   foundation: [...PLUMBING_HERE, ...WIRING_HERE],
-  exterior: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE],
+  // + the hose bibs (owner 2026-12-21: "exterior can look for plumbing in the exterior image reads"; the pressure is a
+  // reading — READING_HERE).
+  exterior: [...PLUMBING_HERE, 'plumb_hosebibs|spec', ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE],
   electrical: WIRING_HERE,
   attic: WIRING_HERE,
   interior: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],
   space_: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],   // every other room
 };
+/** A READING A SECTION'S PHOTOS MAY CARRY (owner 2026-12-21: "exterior doesn't need to have a plumbing spot in the scope for
+ *  when an inspector wants to put water pressure in, since exterior can look for plumbing in the exterior image reads"): an
+ *  Exterior photo with no reading of its own may propose the Water Pressure — only off a pressure gauge whose face is legible
+ *  in the photo (no gauge, no reading). Confirmed like any photo reading (systemPhotos.confirmShotReading). */
+export const READING_HERE: Readonly<Record<string, NonNullable<Shot['reading']>>> = {
+  exterior: { system: 'plumbing', point: 'water_pressure', accepts: 'only a pressure gauge on a hose bib whose needle and numbers are legible in this photo' },
+};
+export const readingHere = (sectionId: string): NonNullable<Shot['reading']> | null => READING_HERE[baseOf(sectionId)] ?? null;
+
 /** Is this question (`node|attr`, any instance) asked of this section's photos as their own? */
 export function askedHere(sectionId: string, key: string): boolean {
   const sec = baseOf(sectionId);
