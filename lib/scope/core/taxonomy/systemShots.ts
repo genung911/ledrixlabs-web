@@ -124,7 +124,8 @@ export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
   roofing: [
     { id: 'roof', label: 'Roof plane', hint: 'A roof plane, from the ladder, the ground or a drone.', repeat: { base: 'Roof plane', next: 'Next roof plane' }, answers: ['roof_material|type', 'roof_material|layer_count', 'roof_flashing|spec', 'roof_boots|spec', 'roof_skylights|spec', 'roof_scuppers|spec', 'attic_exhaust|spec'], documents: ['roof_material'] },   // 2026-11-13: Remaining Life is the inspector's estimate, never read off a photo
     { id: 'roof_edge', label: 'Roof edge at an eave', hint: 'Close on the edge: the layers of shingle and the drip edge.', answers: ['roof_material|layer_count', 'roof_dripedge|spec', 'attic_intake|spec'] },
-    { id: 'gutters', label: 'Gutter & downspout', hint: 'A gutter run and where a downspout comes down.', answers: ['roof_gutters|material', 'roof_downspouts|spec'] },
+    // Gutter material left the template (owner 2026-12-21: "I don't think we need material for gutters"); the downspouts stay.
+    { id: 'gutters', label: 'Gutter & downspout', hint: 'A gutter run and where a downspout comes down.', answers: ['roof_downspouts|spec'], documents: ['roof_gutters'] },
   ],
   exterior: [
     { id: 'front', label: 'Front of the house', hint: 'The whole front: siding, walkway, porch, windows.', answers: ['ext_siding|spec', 'ext_walkways|spec', 'ext_doors|spec', 'ext_trim|spec', 'ext_railings|spec', 'ext_ext_stairs|spec', 'elec_ext_lighting|spec'], documents: ['ext_siding'] },
@@ -357,17 +358,53 @@ const WINDOWS_DOORS_HERE = ['ext_windows|spec', 'win_glazing|spec', 'int_windows
 // Its Type and Insulation since the split ("Separate", scripts/split-garage-door.mjs; no Material), and its Operation.
 const GARAGE_DOOR_HERE = ['gar_door|spec', 'gar_door|insulation', 'gar_door|operation'];
 const SMOKE_HERE = ['elec_smoke|spec'];
+// THE TOP TEN (owner 2026-12-21, all approved — scratchpad crossmap_proposal.md, from the server read ledger and the 1366
+// sheets): the strongest pairings were never in the map (attic → sheathing: 18 proposed / 6 confirmed / 0 rejected).
+const WATER_HEATER_HERE = ['plumb_wh_type|type', 'plumb_wh_type|fuel'];
+// Expansion tank and TPR (owner 2026-12-21, E): asked of Water Heater photos (its own) and Garage photos.
+const WH_PARTS_HERE = ['plumb_wh_expansion|spec', 'plumb_wh_tpr|spec'];
 export const ALSO_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
-  space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE],
-  foundation: [...PLUMBING_HERE, ...WIRING_HERE],
-  // + the hose bibs (owner 2026-12-21: "exterior can look for plumbing in the exterior image reads"; the pressure is a
-  // reading — READING_HERE).
-  exterior: [...PLUMBING_HERE, 'plumb_hosebibs|spec', ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE],
+  // 4 · the attic hatch in the garage ceiling; 8 · the water heater and the furnace standing in the garage.
+  space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE, 'attic_access|spec', ...WATER_HEATER_HERE,
+    'plumb_wh_type|enclosure', 'hvac_heating|fuel_source', ...WH_PARTS_HERE],
+  // 5 · drain and supply pipe; 6 · duct type and distribution.
+  foundation: [...PLUMBING_HERE, ...WIRING_HERE, 'plumb_drain|spec', 'plumb_supply|spec', 'hvac_ducts|type', 'hvac_distribution|spec'],
+  // The water pressure off a gauge (owner 2026-12-21: "exterior can look for plumbing in the exterior image reads") is a
+  // reading — READING_HERE. Hose Bibs answer nothing from a photo: a condition check, not an info check (owner, same day).
+  // 2 · service entrance; 3 · roof type; 7 · the condenser and its disconnect.
+  exterior: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE, 'elec_entrance|spec',
+    'elec_entrance|attachment', 'roof_material|type', 'hvac_cooling|spec', 'hvac_disconnect|spec'],
   electrical: WIRING_HERE,
-  attic: WIRING_HERE,
-  interior: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],
+  // 1 · the roof sheathing from below; 9 · what passes through — the furnace flue, the ducts (rule 1e: only the appliance the
+  // pipe is plainly traced to or labelled for).
+  attic: [...WIRING_HERE, 'roof_sheath|spec', 'hvac_flue|spec', 'hvac_ducts|type'],
+  // 8 · side by side: a furnace photo shows the water heater, and the other way round.
+  heating: WATER_HEATER_HERE,
+  water_heater: ['hvac_heating|fuel_source'],
+  // 10 · the fireplace in the living room.
+  interior: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE, 'fp_type|spec', 'fp_type|fuel', 'fp_gas_logs|spec'],
   space_: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],   // every other room
 };
+/** NEVER FROM THESE PHOTOS (owner 2026-12-21, C: "Keep garage floors off interior"): a garage's slab, drywall and ceiling are
+ *  not the house's interior finishes — 7 garage slabs were confirmed into Interior Floors as "Concrete". */
+export const NEVER_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
+  space_garage: ['int_flooring|spec', 'int_walls|spec', 'int_ceilings|spec'],
+};
+export function neverAskedHere(sectionId: string, key: string): boolean {
+  const [node, attr] = String(key).split('|');
+  return !!NEVER_ASKED_HERE[baseOf(sectionId)]?.includes(`${baseOf(String(node ?? ''))}|${attr ?? ''}`);
+}
+/** WHAT A QUESTION IS NOT (owner 2026-12-21, D — the wrong-item answers in the ledger): a few words on the question's line,
+ *  from the template alone (so the cached form stays the same for every photo). Observation, not inference. */
+export const QUESTION_NOTES: Readonly<Record<string, string>> = {
+  'int_walls|spec': 'the wall surface itself — never a kitchen backsplash or a tub / shower surround',
+  'laundry_drain|spec': "the laundry's own pan or floor drain — never a water heater's pan",
+  'plumb_gas|spec': 'the gas supply pipe — a flexible connector at an appliance (yellow or stainless) is not the supply and never CSST',
+  'elec_panel|location': 'where the breaker panel itself is — never the meter or the meter base',
+  'plumb_wh_expansion|spec': '"None" only when the top of the water heater and its cold-water line are plainly in view',
+  'plumb_wh_tpr|spec': 'the pipe from the relief valve on the tank; "None" only when that valve is plainly in view with no pipe on it',
+};
+const noteOf = (key: string): string => { const [node, attr] = String(key).split('|'); const n = QUESTION_NOTES[`${baseOf(String(node ?? ''))}|${attr ?? ''}`]; return n ? ` (${n})` : ''; };
 /** A READING A SECTION'S PHOTOS MAY CARRY (owner 2026-12-21: "exterior doesn't need to have a plumbing spot in the scope for
  *  when an inspector wants to put water pressure in, since exterior can look for plumbing in the exterior image reads"): an
  *  Exterior photo with no reading of its own may propose the Water Pressure — only off a pressure gauge whose face is legible
@@ -554,10 +591,10 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     ? ` (a house has several — one answer for EACH one this photo shows${x.collects.have.length ? `; already recorded: ${x.collects.have.map(h => JSON.stringify(h)).join(', ')} — answer only others` : ''})`
     : '');
   const q = (x: ShotQuestion) => x.dimensions
-    ? `- ${x.key} — ${x.label}${gather(x)}: the size printed on it — often along the frame, sideways or upside down — as WIDTHxHEIGHTxDEPTH in inches (e.g. "16x25x1")`
+    ? `- ${x.key} — ${x.label}${noteOf(x.key)}${gather(x)}: the size printed on it — often along the frame, sideways or upside down — as WIDTHxHEIGHTxDEPTH in inches (e.g. "16x25x1")`
     : x.year
     ? `- ${x.key} — ${x.label}${cond(x)}: the 4-digit YEAR the unit was made, only from a manufacture date printed on its plate or label (e.g. "2023" for "DATE OF MANUFACTURE JAN 2023"); never from the serial number, never from how it looks`
-    : `- ${x.key} — ${x.label}${cond(x)}${gather(x)}: ${order(x.choices, x.key).map(c => JSON.stringify(c)).join(' | ')}`;
+    : `- ${x.key} — ${x.label}${noteOf(x.key)}${cond(x)}${gather(x)}: ${order(x.choices, x.key).map(c => JSON.stringify(c)).join(' | ')}`;
   const finds = ctx.items.length > 0 || !!ctx.otherItems?.length;
   const system =
     'You read ONE photo a licensed home inspector took, and fill in a form from what the photo SHOWS. You never guess.\n' +
@@ -580,6 +617,11 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     '1d. A Location question is answered only when the item itself is plainly in this photo: its location is the space the ' +
     'photo shows — the room its line names, or a space the picture plainly shows (a garage\'s vehicle door, a crawlspace\'s ' +
     'dirt floor). Never from where a pipe or wire leads.\n' +
+    // ONE PIPE, ONE APPLIANCE (owner 2026-12-21, the map's pass-throughs: a B-vent in the attic is the same pipe for the furnace,
+    // the water heater and a gas fireplace).
+    '1e. A vent, flue, duct or pipe passing through (an attic, a crawlspace, a wall) answers a question only for the appliance ' +
+    'it is plainly traced to or labelled for; one pipe never answers for two appliances. Otherwise put it in cant_tell with ' +
+    'in_view true.\n' +
     '2. Never answer an age from how something looks. Only from a printed date.\n' +
     // THE FLUE IS NOT THE DRAIN (owner 2026-12-15: "Ledrix suggested pvc and used the same pipe for the drain and the
     // flue"): asked only when a flue or vent question is on the form.

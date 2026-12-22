@@ -95,7 +95,12 @@ export function whatsHereQuestions(tpl: InspectionTemplate | null | undefined, p
   // Details, never a question on this page, so it neither makes an item a follow-up nor drops it — the item's own
   // applicability already takes it away when the house fact rules it out.
   const ownPreds = (base: string) => predicatesOf(ruleOf.get(base) as any).filter(p => !(isSpecPredicate(p) && isHouseKey(p.specNodeId)));
-  const gated = new Set(rules.filter(n => ownPreds(n.id).length > 0).map(n => n.id));
+  // AN ITEM THAT WAITS ONLY ON A UTILITY IS NOT A FOLLOW-UP (2026-12-21, found with the owner's Hose Bibs: "Hose bib or
+  // exterior faucet should be in plumbing"): Hose Bibs, Sinks / Faucets, Toilets, Tubs / Showers, Water Pressure and the
+  // Dishwasher wait on "water on" and nothing else, so no question here was their parent — and every one of their Details was
+  // dropped from every page and every photo read. The utility takes such an item away through its own applicability (as it
+  // does a describing question's, below); here it is asked like any ungated item.
+  const gated = new Set(rules.filter(n => ownPreds(n.id).some(p => !isUtilityPredicate(p))).map(n => n.id));
   const out: WhatsHereQuestion[] = [];
   const later: WhatsHereQuestion[] = [];
   const desc: WhatsHereQuestion[] = [];

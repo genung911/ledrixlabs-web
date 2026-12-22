@@ -1,7 +1,7 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.21.3",
+  "packVersion": "2026.12.21.5",
   "revision": 288,
   "locale": "en-US",
   "severityVocabulary": [
@@ -5326,11 +5326,7 @@
               ],
               "optional": true
             }
-          ],
-          "nameFrom": {
-            "field": "spec",
-            "noun": "hose bibs"
-          }
+          ]
         },
         {
           "id": "plumb_gas",
@@ -9620,18 +9616,15 @@
                 "Galvanized Steel",
                 "Copper",
                 "Wood"
-              ]
+              ],
+              "optional": true
             }
           ],
           "walkZone": "exterior",
           "walkZones": [
             "roof",
             "exterior"
-          ],
-          "nameFrom": {
-            "field": "material",
-            "noun": "gutters"
-          }
+          ]
         },
         {
           "id": "roof_downspouts",
@@ -9666,13 +9659,6 @@
                 "Underground",
                 "To Grade"
               ]
-            }
-          ],
-          "requires": [
-            {
-              "specNodeId": "roof_gutters",
-              "includes": [],
-              "unlisted": []
             }
           ]
         },

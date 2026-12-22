@@ -3431,23 +3431,7 @@
               "walkZone": "exterior",
               "walkZones": [
                 "exterior"
-              ],
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "Hose Bib Type",
-                  "values": [
-                    "Frost-free",
-                    "Standard",
-                    "Anti-siphon"
-                  ],
-                  "optional": true
-                }
-              ],
-              "nameFrom": {
-                "field": "spec",
-                "noun": "hose bibs"
-              }
+              ]
             },
             {
               "id": "kit_supplydrain",
@@ -6202,28 +6186,11 @@
               ],
               "trimmed": [],
               "condition": true,
-              "attributes": [
-                {
-                  "id": "material",
-                  "label": "Material",
-                  "values": [
-                    "Aluminum",
-                    "Vinyl",
-                    "Galvanized Steel",
-                    "Copper",
-                    "Wood"
-                  ]
-                }
-              ],
               "walkZone": "exterior",
               "walkZones": [
                 "roof",
                 "exterior"
-              ],
-              "nameFrom": {
-                "field": "material",
-                "noun": "gutters"
-              }
+              ]
             },
             {
               "id": "roof_downspouts",
