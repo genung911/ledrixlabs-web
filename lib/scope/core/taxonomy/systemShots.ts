@@ -672,6 +672,8 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
   return { system, body, tail };
 }
 
+/** A breaker's marking as the read said it (never a finding's type). */
+export type BreakerKind = 'GFCI' | 'AFCI';
 export type ShotRead = {
   /** The helpful shot this photo plainly is (a section photo only; one of ctx.placeable), else null. */
   shot?: string | null;
@@ -690,7 +692,7 @@ export type ShotRead = {
   absentSeen?: string[];
   /** GFCI / AFCI breakers the photo plainly shows (ctx.protection only) — breakers only, as the read said them; parsed for
    *  the areas by protectionSightings (protectionAreas.protectionSeen — the coverage read's own rules); each a proposed "Yes". */
-  protection?: { type: 'GFCI' | 'AFCI'; seen: 'breaker'; area: string | null }[];
+  protection?: { type: BreakerKind; seen: 'breaker'; area: string | null }[];
   reading: { point: string; value: number; unit: string } | null;
   /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
   houseNumber?: string | null;
@@ -786,7 +788,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   // (Kept free of imports beyond its two: several guards load this module alone.)
   const protection = ctx.protection ? (Array.isArray(raw?.protection) ? raw.protection : [])
     .filter((x: any) => String(x?.seen ?? '').trim().toLowerCase() === 'breaker' && /^(gfci|afci)$/i.test(String(x?.type ?? '').trim()))
-    .map((x: any) => ({ type: String(x.type).trim().toUpperCase() as 'GFCI' | 'AFCI', seen: 'breaker' as const, area: String(x?.area ?? '').trim() || null }))
+    .map((x: any) => ({ type: String(x.type).trim().toUpperCase() as BreakerKind, seen: 'breaker' as const, area: String(x?.area ?? '').trim() || null }))
     .slice(0, MAX_PROTECTION) : [];
   let reading: ShotRead['reading'] = null;
   const rv = raw?.reading;
