@@ -54,6 +54,7 @@ import { readingPointsFor, shortLabel } from '@/lib/scope/core/taxonomy/conditio
 import { hvacFold, COMBINED_LABEL, BACKUP_LABEL, unitTileLabel, dualFuelOrder } from '@/lib/scope/core/taxonomy/hvacUnits';
 import { HOUSE_FACTS, START_FACT_IDS } from '@/lib/scope/core/taxonomy/houseFacts';
 import { sharedIndex, sharedLine, roomsOfItem, roomLinkOn } from '@/lib/scope/core/taxonomy/sharedItems';
+import { protectionOf, protectionRows, jobRoomsOf, shortOf } from '@/lib/scope/core/taxonomy/protectionAreas';
 import { COLOR_ICONS, COLOR_SVGS } from './colorIcons';
 import { groupIconFor, itemIconFor } from './groupIcons';
 
@@ -1060,7 +1061,20 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
             {optionGrid(n, pickKey(n.id, a.id), named ? a.label.toUpperCase() : 'MATERIAL / TYPE', previewOffered(n, a.id, a.values, picks), !!a.multi, named ? `Add ${a.label.toLowerCase()}` : 'Add a material')}
           </div>
         ))}
-        {roomsOfItem(shared, n.id).length && !roomLinkOn(shared, sysId, n.id) ? (
+        {/* GFCI / AFCI AREA BY AREA (app ScopeRowList + ProtectionAreasCard, 2026-12-21): the item's areas with their code
+            years, each Yes / No on the job; the item's answer is derived from them. In place of the "In each room" list. */}
+        {(() => {
+          const def = protectionOf(n as { protection?: unknown });
+          if (!def) return null;
+          const rows = protectionRows(def, { rooms: jobRoomsOf(tree.systems as never), answer: () => '' });
+          return (
+            <div className="pv-sec div">
+              <div className="pv-cap">{`${shortOf(def.kind)} · each area · All protected${def.kind === 'afci' ? ' · None found' : ''}`}</div>
+              {rows.map(r => <div key={r.key} className="pv-roomrow"><span>{r.label}</span><b>{`since ${r.area.since} · Yes / No`}</b></div>)}
+            </div>
+          );
+        })()}
+        {!protectionOf(n as { protection?: unknown }) && roomsOfItem(shared, n.id).length && !roomLinkOn(shared, sysId, n.id) ? (
           <div className="pv-sec div">
             <div className="pv-cap">In each room · optional</div>
             {roomsOfItem(shared, n.id).map(r => (

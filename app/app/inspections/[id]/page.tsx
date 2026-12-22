@@ -14,6 +14,7 @@ import { CheckRequestsCard } from '@/components/workspace/CheckRequestsCard';
 import { UnitChangeCard } from '@/components/workspace/UnitChangeCard';
 import { draftOf, missingForConfirm } from '@/lib/findings/rules';
 import { FindingEditor, phoneHolderOf, useEditLock } from '@/components/workspace/FindingEditor';
+import { ProtectionAreas } from '@/components/workspace/ProtectionAreas';
 import dynamic from 'next/dynamic';
 import PACK from '@/lib/scope/core/taxonomy/ledrix.core.json';
 // Loaded only when Scope is opened: it carries the Ledrix core pack the checklist's keys are decided from.
@@ -418,6 +419,11 @@ function EvidencePanel({ finding, team, names, lock, onSaved }: {
   return (
     <Card title="Finding" className="xl:sticky xl:top-6">
       <FindingEditor finding={finding} team={team} names={names} lock={lock} onSaved={onSaved} photos={photos} />
+      {/* A finding on GFCI or AFCI Protection (app DECISIONS 2026-12-21): the item's areas, the same Yes / No as Scope. Renders
+          nothing for any other item. */}
+      {finding.node_id && finding.inspection_id ? (
+        <div className="mt-4"><ProtectionAreas inspectionId={finding.inspection_id} nodeId={String(finding.node_id).split('::')[0]} team={team} lock={lock} /></div>
+      ) : null}
     </Card>
   );
 }

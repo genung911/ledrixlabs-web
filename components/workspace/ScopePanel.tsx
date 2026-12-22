@@ -13,6 +13,7 @@ import { buildScope, gatesOfTemplate, locateItem, otherBuildingsOf, type OtherBu
 import { loadHouseFacts, loadTemplate, loadUtilities, loadValues, putValue } from '@/lib/scope/api';
 import { CONDITION_OK, joinSpecPicks, limitationReasonOf, nextConditionValues } from '@/lib/scope/core/taxonomy/scopeRules';
 import type { TemplateNode } from '@/lib/scope/core/templates/InspectionTemplate';
+import { ProtectionAreas } from './ProtectionAreas';
 
 type Counts = { findings: Record<string, number>; photos: Record<string, number> };
 type Props = { inspectionId: string; team: TeamLike; names: Record<string, string>; lock: EditLock; counts: Counts; onOpenFindings: () => void; onOpenPhotos: () => void;
@@ -289,6 +290,11 @@ export function ScopePanel({ inspectionId, team, names, lock, counts, onOpenFind
             </ul>
           </section>
         )}
+
+        {/* GFCI / AFCI AREA BY AREA (app DECISIONS 2026-12-21): each area Yes / No, the item's answer derived from them. */}
+        {allRows.filter(({ row }) => !!row.node.protection).map(({ row }) => (
+          <ProtectionAreas key={`prot:${row.node.id}`} inspectionId={inspectionId} nodeId={row.node.id} team={team} lock={lock} onChanged={() => { void load(); }} />
+        ))}
 
         {conditions.length > 0 && (
           <section aria-label="Condition">

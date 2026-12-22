@@ -20,6 +20,10 @@ import ledrixPack from './core/taxonomy/ledrix.core.json';
 import { resolveApplicability, type ApplicabilityNode } from './core/taxonomy/applicability';
 import { houseSpecValue, isHouseKey } from './core/taxonomy/houseFacts';
 import type { TemplateNode } from './core/templates/InspectionTemplate';
+import {
+  addedAreasKey, areaAnswerKey, areaLine, jobRoomsOf, parseAdded, protectionNodes, protectionOf, protectionOffers, protectionReportValue,
+  protectionRows, protectionSummary, shortOf, yearOf, type AreaRow, type ProtectionArea, type ProtectionKind, type ProtectionSummary,
+} from './core/taxonomy/protectionAreas';
 
 export type ValueKind = 'condition' | 'spec';
 export type ServerValue = { structure_id: string; node_key: string; kind: ValueKind; section_key: string | null;
@@ -253,3 +257,40 @@ export function locateItem(view: { systems: ScopeSystem[] }, nodeId: string): { 
   const sys = view.systems.find(s => holds(s.node));
   return sys ? { systemId: sys.node.id, rowId: null } : null;
 }
+
+// ── GFCI / AFCI, AREA BY AREA (ledrix-app DECISIONS 2026-12-21 "GFCI and AFCI split", mockup BYGkjqoABYQkN3awbf2Gcw) ─────────
+// The same per-area answers the phone keeps (`<item>::area:<key>` Yes / No, `<item>::areas_added`), under the phone's own
+// rules (./core/taxonomy/protectionAreas.ts, copied byte for byte). The item's answer is derived from them, never picked.
+export type ProtectionAreaView = AreaRow & { line: string; seq: number | null; storeKey: string };
+export type ProtectionView = {
+  node: TemplateNode; kind: ProtectionKind; short: 'GFCI' | 'AFCI'; section: string | null;
+  rows: ProtectionAreaView[]; summary: ProtectionSummary; offers: ProtectionArea[];
+  added: { key: string; list: string[]; seq: number | null };
+  /** The report's line ("Partial — not found at Half Bathroom"), as the report prints it. */
+  report: string | null;
+};
+export function protectionViewOf(template: { systems?: TemplateNode[] } | null, values: ValueMap, nodeId: string,
+  house: HouseFacts = { extras: null, inMain: true }): ProtectionView | null {
+  const systems = template?.systems ?? [];
+  const node = protectionNodes(systems as never).find(n => n.id === nodeId) as TemplateNode | undefined;
+  const def = protectionOf(node as { protection?: unknown } | undefined);
+  if (!node || !def) return null;
+  const sectionOf = sectionsOfTemplate(systems);
+  const addedKey = addedAreasKey(node.id);
+  const added = parseAdded(specValue(values, addedKey));
+  const rows = protectionRows(def, {
+    rooms: jobRoomsOf(systems as never), foundation: specValue(values, 'found_type::type') ?? '', added,
+    yearBuilt: yearOf(houseSpecValue(house.extras, 'house::built', house.inMain)),
+    answer: key => specValue(values, areaAnswerKey(node.id, key)),
+  });
+  const view = rows.map(r => {
+    const storeKey = areaAnswerKey(node.id, r.key);
+    return { ...r, line: areaLine(r), storeKey, seq: values.get(valueId('spec', storeKey))?.seq ?? null };
+  });
+  return { node, kind: def.kind, short: shortOf(def.kind), section: sectionOf(node.id), rows: view, summary: protectionSummary(rows),
+    offers: protectionOffers(def, rows), added: { key: addedKey, list: added, seq: values.get(valueId('spec', addedKey))?.seq ?? null },
+    report: protectionReportValue(rows) };
+}
+/** Every protection item of the job (GFCI, AFCI), in template order. */
+export const protectionIdsOf = (template: { systems?: TemplateNode[] } | null): string[] =>
+  protectionNodes((template?.systems ?? []) as never).map(n => n.id);
