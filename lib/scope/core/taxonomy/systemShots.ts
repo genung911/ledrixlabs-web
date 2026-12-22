@@ -339,7 +339,9 @@ export type ShotQuestion = { key: string; system: string; label: string; choices
    *  shut off is in one. Wiring yes. Window and doors can look in interior, exterior, garage"): another system's question
    *  this photo's section is asked as its own — a room's linked item, or ALSO_ASKED_HERE. Listed with the section's own
    *  questions, never in the long "Other systems'" block; still never a can't-tell (that stays the item's own section's). */
-  here?: true };
+  here?: true;
+  /** The item's and the field's own names (2026-12-22, Design B): the lean form names each item once, its fields under it. */
+  item?: string; field?: string };
 /** A year a unit can have been made in, as the read's answer (a printed date: "JAN 2023", "2023", "01/2023"). */
 export function madeYearOf(value: unknown, nowYear: number = new Date().getFullYear()): string | null {
   const m = /\b((?:19|20)\d{2})\b/.exec(String(value ?? ''));
@@ -537,7 +539,17 @@ export type ShotContext = {
    *  GFCI or AFCI and the area words their labels print (protectionAreas.protectionSeen — breakers only). Each proposes "Yes"
    *  for that area (protectionSightings), never a No, never a finding. Per photo: it rides the tail. */
   protection?: boolean;
+  /** THE WATCH LIST (2026-12-22, Design B — owner "Plus watch list"): equipment types this house has NOT recorded, per
+   *  answered type field (WATCH_FIELDS). The read names one only when the thing itself is plainly in the photo
+   *  ("watch_seen"); it becomes a "Ledrix saw something new" card (watchSightings). Lean prompt only. */
+  watch?: readonly WatchEntry[];
 };
+/** One answered equipment-type field and the kinds it has NOT recorded (never an absence choice). */
+export type WatchEntry = { field: string; label: string; recorded: string; kinds: readonly string[] };
+/** The single-select equipment-type fields watched for another kind (owner 2026-12-22: a house recorded as Split System may
+ *  still have a mini-split head — "doesn't mean the house doesn't have a mini split"). */
+export const WATCH_FIELDS: readonly string[] = ['hvac_heating|fuel_source', 'hvac_cooling|spec', 'plumb_wh_type|type', 'fp_type|spec'];
+export const MAX_WATCH_SEEN = 2;
 
 /** At most this many sightings per photo. */
 export const MAX_SEEN = 3;
@@ -744,6 +756,75 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
   return { system, body, tail };
 }
 
+// ── DESIGN B: THE LEAN PROMPT (owner 2026-12-22, "Design B" · "Plus watch list" · "Approved") ────────────────────────────────
+// The 1366 side-by-side (63 photos, both prompts, the same routing): today's prompt 58 right / 9 wrong, 24 empty reads; this
+// one 80 / 8, 19 empty, a quarter smaller, the same speed. NO NARROWING (owner: "I don't want to narrow the prompt"): every
+// question the cached read asks is on the form — grouped by system and item, each item named once; the tail lists what is
+// already ANSWERED instead of every open key; one short rule set keeps the real traps; and a WATCH line names the equipment
+// kinds this house has not recorded. The same JSON keys as buildShotPrompt (plus "watch_seen"), so validateShotRead reads
+// it unchanged. Behind the reader switch `leanPrompt` (photoReaderSettings), off by default.
+export const LEAN_RULES = [
+  'You read ONE photo a licensed home inspector took at this house, and fill in its inspection form from what the photo shows.',
+  '1. First decide which of the form\'s items this photo shows (the equipment or part itself is in the frame). Answer only those items\' fields and ignore every other item: no cant_tell for an item the photo does not show.',
+  '2. Answer a field with one of its listed choices, copied exactly, when the photo shows it: printed text (a data plate, label or stamp, in any orientation) or an unmistakable look. When the item is in the photo but a field cannot be told (too far, covered, too dark), put it in cant_tell with the photo that would settle it (under 60 characters) and "in_view": true.',
+  '3. Known traps: never an age from looks, only from a printed date. Joists, framing, foundation walls and sheathing only when the member itself is visible, not behind insulation or in shadow. A location is the space this photo shows, and only when the item itself is in the photo, never from where a pipe or wire leads. A pipe, vent or duct passing through answers only for the appliance it is traced or labelled to; one pipe never answers for two appliances.',
+  '4. You do not judge condition: never report damage, wear or defects.',
+  '5. Each answer\'s "seen": a short phrase, 3 to 10 words, on what you read or see and where ("data plate, lower front panel").',
+  '6. The extra fields, only when the photo\'s lines below ask for them, else empty or null: "in_room" (keys of the listed room equipment standing in this space, not seen through a doorway); "room" and "through" (the listed room this photo was taken in, and rooms seen through an opening, when plainly shown); "units_in_view"; "house_number" (legible digits only); "shot" (the listed helpful shot this photo IS); "shows" (listed required items in the frame); "absent_seen" (listed left-out sections whose equipment is in the frame); "protection" (breakers plainly marked GFCI or AFCI, with the area words their label prints); "reading" (a legible instrument display); "seen" (listed equipment to look for, plainly in view); "watch_seen" (a watched kind below whose equipment itself is plainly in the photo, with a few words on where — never one you only suspect).',
+].join('\n');
+const LEAN_JSON = 'Return JSON: {"answers":[{"key":"…","value":"…","seen":"…"}],"cant_tell":[{"key":"…","need":"…","in_view":true}],'
+  + '"noticed":[{"node":"…","finding":"…","note":"…"}],"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null,'
+  + '"house_number":"…"|null,"shows":["…"],"absent_seen":["…"],"protection":[{"type":"GFCI"|"AFCI","seen":"breaker","area":"…"|null}],'
+  + '"units_in_view":0|null,"in_room":["…"],"room":"…"|null,"through":["…"],"watch_seen":[{"field":"…","kind":"…","where":"…"}]}';
+/** The lean form: system → item → fields. Each item named once (ShotQuestion.item, else its label up to " — "). */
+export function leanForm(qs: readonly ShotQuestion[], g: ReadGuards = {}, sectionName: (id: string) => string = id => id): string {
+  const order = (cs: readonly string[], key = '') => (!g.guards ? cs
+    : shuffled(cs, g.orderSeed ? seededRand(`${g.orderSeed}|${key}`) : (g.rand ?? Math.random)));
+  const bySys = new Map<string, Map<string, { name: string; lines: string[] }>>();
+  for (const q of qs) {
+    const [node, attr] = q.key.split('|');
+    const itemName = q.item ?? String(q.label).split(' — ')[0];
+    const fieldName = q.field && q.field !== itemName ? q.field : null;
+    const conds = q.when?.length ? [...new Set(q.when.filter(w => !isAnyAnswer(w) || !q.when!.some(o => o.key === w.key && !isAnyAnswer(o))).map(conditionWords))].join(' and ') : '';
+    const kind = q.dimensions ? 'the size printed on it, as WIDTHxHEIGHTxDEPTH in inches (e.g. "16x25x1")'
+      : q.year ? 'the 4-digit year printed on its plate or label' : order(q.choices, q.key).map(c => JSON.stringify(c)).join(' | ');
+    const several = q.collects ? ' (a house has several: one answer for each this photo shows)' : '';
+    if (!bySys.has(q.system)) bySys.set(q.system, new Map());
+    const items = bySys.get(q.system)!;
+    if (!items.has(node)) items.set(node, { name: itemName, lines: [] });
+    items.get(node)!.lines.push(`    ${attr}${fieldName ? ` (${fieldName})` : ''}${noteOf(q.key)}${conds ? ` — only if you answer ${conds}` : ''}${several}: ${kind}`);
+  }
+  const out = ['The form, by system and item ("item_id — Name", its fields under it). An answer\'s key is item_id|field.'];
+  for (const [sid, items] of bySys) {
+    out.push(`\n${String(sectionName(sid) || sid).toUpperCase()}`);
+    for (const [node, it] of items) { out.push(`  ${node} — ${it.name}`); out.push(...it.lines); }
+  }
+  return out.join('\n') + '\n';
+}
+/** The watch line: per answered type field, the kinds it has not recorded. '' when there is nothing to watch for. */
+export function watchLines(watch: readonly WatchEntry[] | undefined): string {
+  const w = (watch ?? []).filter(e => e.kinds.length);
+  if (!w.length) return '';
+  return `\nWatch for — equipment this house has NOT recorded (for "watch_seen", only when the equipment itself is plainly in the photo):\n`
+    + w.map(e => `- ${e.field} — ${e.label} (on record: ${e.recorded}): ${e.kinds.map(k => JSON.stringify(k)).join(' | ')}`).join('\n') + '\n';
+}
+/** THE LEAN READ — the same { system, body, tail } as buildCachedShotPrompt, from the same blank form (`full`) and the photo's
+ *  open questions (`ctx`): the body is the whole form grouped (cached, the same for every photo of the section), the tail
+ *  says what is already answered and carries every per-photo line the cached tail carries, plus the watch line. */
+export function buildLeanShotPrompt(full: ShotContext, ctx: ShotContext, g: ReadGuards = {},
+  opts: { sectionName?: (id: string) => string } = {}): { system: string; body: string; tail: string } {
+  const cached = buildCachedShotPrompt(full, ctx, g);
+  const open = new Set(ctx.questions.map(q => q.key));
+  const answered = full.questions.map(q => q.key).filter(k => !open.has(k));
+  const flue = full.questions.some(x => FLUE_QUESTION.test(x.key)) ? `\n${FLUE_RULE_READ.trim()}` : '';
+  const finds = ctx.items.length > 0 || !!ctx.otherItems?.length;
+  const system = `${LEAN_RULES}${flue}${finds ? '\n7. "noticed": at most ' + MAX_NOTICED + ' problems that are CLEARLY visible, each one of the listed quick findings for one listed item, with a short note of what and where. Most photos have none.' : ''}\n${LEAN_JSON}`;
+  const body = leanForm(full.questions, g, opts.sectionName);
+  const tail = cached.tail.replace(/\nOPEN for this photo[^\n]*\n[^\n]*\n/, `\nAlready answered — leave these out: ${answered.length ? answered.join(', ') : '(none)'}\n`)
+    + watchLines(ctx.watch);
+  return { system, body, tail };
+}
+
 /** A breaker's marking as the read said it (never a finding's type). */
 export type BreakerKind = 'GFCI' | 'AFCI';
 export type ShotRead = {
@@ -775,6 +856,8 @@ export type ShotRead = {
   /** The room the photo was taken in, and the rooms seen through openings (ctx.placeRoom only): ROOM_NAMES. */
   room?: string | null;
   through?: string[];
+  /** Watched kinds the photo plainly shows (ctx.watch only): a listed field and one of ITS listed kinds, at most 2. */
+  watchSeen?: { field: string; kind: string; where: string }[];
 };
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -879,7 +962,16 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const roomName = (v: unknown) => ROOM_NAMES.find(r => norm(r) === norm(v)) ?? null;
   const room = ctx.placeRoom ? roomName(raw?.room) : null;
   const through = ctx.placeRoom ? [...new Set((Array.isArray(raw?.through) ? raw.through : []).map(roomName).filter((r: string | null): r is string => !!r && r !== room))].slice(0, 3) as string[] : [];
-  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), ...(protection.length ? { protection } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+  // THE WATCH LIST (Design B): only a listed field, only one of ITS listed (unrecorded) kinds, each once, at most 2.
+  const watchSeen: { field: string; kind: string; where: string }[] = [];
+  for (const w of ctx.watch?.length && Array.isArray(raw?.watch_seen) ? raw.watch_seen : []) {
+    const entry = ctx.watch!.find(e => e.field === String(w?.field ?? '').trim());
+    const kind = entry?.kinds.find(k => norm(k) === norm(w?.kind));
+    if (!entry || !kind || watchSeen.some(x => x.field === entry.field && x.kind === kind)) continue;
+    watchSeen.push({ field: entry.field, kind, where: String(w?.where ?? '').trim().slice(0, 80) });
+    if (watchSeen.length >= MAX_WATCH_SEEN) break;
+  }
+  return { ...(watchSeen.length ? { watchSeen } : {}), answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), ...(protection.length ? { protection } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
     ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 
