@@ -317,7 +317,12 @@ export type ShotCondition = { key: string; includes?: readonly string[]; unliste
 export type ShotQuestion = { key: string; system: string; label: string; choices: readonly string[]; dimensions?: boolean; year?: boolean; when?: readonly ShotCondition[]; collects?: { have: readonly string[] }
   /** A SECOND LOOK (owner 2026-12-15, "Launch fix"): the field holds Ledrix's own answer, asked again. `was` is that answer —
    *  never written into the prompt (no anchoring); only the read's caller compares against it. */
-  recheck?: { was: string } };
+  recheck?: { was: string };
+  /** ASKED HERE AS THIS SECTION'S OWN (owner 2026-12-21: "Plumbing should look in garage and foundation, usually a water
+   *  shut off is in one. Wiring yes. Window and doors can look in interior, exterior, garage"): another system's question
+   *  this photo's section is asked as its own — a room's linked item, or ALSO_ASKED_HERE. Listed with the section's own
+   *  questions, never in the long "Other systems'" block; still never a can't-tell (that stays the item's own section's). */
+  here?: true };
 /** A year a unit can have been made in, as the read's answer (a printed date: "JAN 2023", "2023", "01/2023"). */
 export function madeYearOf(value: unknown, nowYear: number = new Date().getFullYear()): string | null {
   const m = /\b((?:19|20)\d{2})\b/.exec(String(value ?? ''));
@@ -335,6 +340,36 @@ export const COLLECTING_FIELDS: ReadonlySet<string> = new Set([
   // A house with two returns has two filter sizes (owner's test 2026-11-09: 20x20x1 and 14x14x1).
   'hvac_filter|size',
 ]);
+// ── QUESTIONS A SECTION'S PHOTOS ARE ASKED AS THEIR OWN (owner 2026-12-21, build 1366 Giantsbane: "Plumbing should look in
+// garage and foundation, usually a water shut off is in one. Wiring yes. Window and doors can look in interior, exterior,
+// garage") ── On 1366 every one of these questions WAS on the read's form, open — and the reads were silent: a trade's photo
+// lists its own few questions, then ~100 lines under "Other systems' questions — answer only if this photo plainly shows
+// them", and a room's photo listed NOTHING as its own ("Questions for GARAGE: (none open)": a room owns no items, so even
+// its own Garage Vehicle Door sat in the long block). The gas meter, the open panel, the slider window and the sectional
+// door were all read and none was answered. A room's linked items and these keys are now listed as the section's own.
+// Keys are `node|attr` of the item's library id; a section is its base id; `space_*` is every room.
+const PLUMBING_HERE = ['plumb_main|location', 'plumb_main|spec', 'plumb_gas_shutoff|main_location', 'plumb_gas_shutoff|spec', 'plumb_gas|spec'];
+const WIRING_HERE = ['elec_wiring|method', 'elec_wiring|type'];
+const WINDOWS_DOORS_HERE = ['ext_windows|spec', 'win_glazing|spec', 'int_windows|spec', 'ext_doors|spec', 'gar_door|spec', 'gar_door|operation'];
+const SMOKE_HERE = ['elec_smoke|spec'];
+export const ALSO_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
+  space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE],
+  foundation: [...PLUMBING_HERE, ...WIRING_HERE],
+  exterior: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE],
+  electrical: WIRING_HERE,
+  attic: WIRING_HERE,
+  interior: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],
+  space_: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],   // every other room
+};
+/** Is this question (`node|attr`, any instance) asked of this section's photos as their own? */
+export function askedHere(sectionId: string, key: string): boolean {
+  const sec = baseOf(sectionId);
+  const [node, attr] = String(key).split('|');
+  const k = `${baseOf(String(node ?? '')).replace(/~i\d+$/, '')}|${attr ?? ''}`;
+  const list = ALSO_ASKED_HERE[sec] ?? (sec.startsWith('space_') ? ALSO_ASKED_HERE.space_ : undefined);
+  return !!list?.includes(k);
+}
+
 /** A condition item of the shot's system and its own quick findings (findingIntents with a controlled id). */
 export type ShotItem = { nodeId: string; label: string; intents: readonly { id: string; label: string }[];
   /** Another trade's item (CROSS_TRADE): the system it files under. */
@@ -347,7 +382,44 @@ export const ROOM_EQUIPMENT: readonly { key: string; label: string }[] = [
   { key: 'water_main', label: 'Main water shut-off valve' },
   { key: 'fireplace', label: 'Fireplace or stove' },
   { key: 'attic', label: 'Attic hatch or pull-down stair' },
+  // 2026-12-21 (owner, build 1366: "Somehow we should be able to use wider photos for locations"): the crawl space's access.
+  { key: 'crawl', label: 'Crawl space access (a hatch or door into the crawl space)' },
 ];
+// ── WHERE IT IS, FROM THE ROOM IT STANDS IN (owner 2026-12-21, build 1366: "Somehow we should be able to use wider photos for
+// locations"; the garage's wide shot showed the water heater, the furnace and the attic hatch, and no Location was filled) ──
+// A room photo's "in_room" names the equipment standing IN the room; each such item's Location question, when it is open,
+// is proposed as the room — only when exactly one of its choices names that room. Observation, not inference: never an
+// item seen through a doorway, never a room the photo is not filed in.
+export const LOCATION_OF: Readonly<Record<string, readonly string[]>> = {
+  water_heater: ['plumb_wh_type|location'],
+  furnace: ['hvac_heating|location'],
+  panel: ['elec_panel|location'],
+  water_main: ['plumb_main|location'],
+  attic: ['attic_access|location'],
+  crawl: ['found_cs_access|location'],
+};
+const words = (x: string) => String(x ?? '').toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !['room', 'the', 'and'].includes(w));
+/** The one choice that names this room ("Garage" → "Garage"; "Laundry" → "Laundry Room"), else null. */
+export function choiceForRoom(room: string | null | undefined, choices: readonly string[]): string | null {
+  const rw = words(String(room ?? ''));
+  if (!rw.length) return null;
+  const hits = choices.filter(c => { const cw = words(c); return cw.length > 0 && rw.some(w => cw.includes(w)); });
+  return hits.length === 1 ? hits[0] : null;
+}
+/** The Location answers a room photo's "in_room" proposes: open questions only (in `questions`), one per item, never one
+ *  the read already answered. */
+export function locationsFromRoom(inRoom: readonly string[] | null | undefined, room: string | null | undefined,
+  questions: readonly ShotQuestion[], answered: ReadonlySet<string> = new Set()): { key: string; value: string; seen: string }[] {
+  const out: { key: string; value: string; seen: string }[] = [];
+  for (const k of inRoom ?? []) for (const key of LOCATION_OF[k] ?? []) {
+    const q = questions.find(x => x.key === key || x.key.replace(/~i\d+\|/, '|') === key);
+    if (!q || answered.has(q.key) || out.some(o => o.key === q.key)) continue;
+    const v = choiceForRoom(room, q.choices);
+    const label = ROOM_EQUIPMENT.find(e => e.key === k)?.label.split(' (')[0] ?? k;
+    if (v) out.push({ key: q.key, value: v, seen: `${label} stands in this photo of the ${String(room)}` });
+  }
+  return out;
+}
 /** THE ROOMS A PHOTO CAN NAME (owner 2026-12-15, "Can 3 be used when it can and not forced? So no photo instructions for
  *  the inspector"; Labs): an inside photo's read also says which room it was taken in and the rooms seen through a doorway
  *  — only when the picture plainly shows it. One of these names or nothing: never free text. */
@@ -394,6 +466,10 @@ export type ShotContext = {
    *  (coverageDiscoveryService) — never added by itself, never a condition or a finding. From the template alone, so it
    *  rides the cached form. */
   leftOut?: readonly { id: string; label: string }[];
+  /** GFCI / AFCI BREAKERS (owner 2026-12-21, after the GFCI / AFCI split): a panel photo also lists the breakers plainly marked
+   *  GFCI or AFCI and the area words their labels print (protectionAreas.protectionSeen — breakers only). Each proposes "Yes"
+   *  for that area (protectionSightings), never a No, never a finding. Per photo: it rides the tail. */
+  protection?: boolean;
 };
 
 /** At most this many sightings per photo. */
@@ -404,6 +480,13 @@ export const MAX_PHOTO_ONLY = 8;
 /** At most this many left-out sections listed per read (~10 tokens a line), and named per photo. */
 export const MAX_LEFT_OUT = 10;
 export const MAX_ABSENT_SEEN = 2;
+/** At most this many GFCI / AFCI breakers kept per photo. */
+export const MAX_PROTECTION = 6;
+/** The panel photo's GFCI / AFCI ask (owner 2026-12-21): the same rule as the coverage read's (protectionAreas.PROTECTION_ASK),
+ *  breakers only — Ledrix may propose Yes for the area a breaker's label names, never a No. */
+const PROTECTION_RULE_READ = (generic: boolean) => '5i. "protection": ' + (generic ? 'ONLY when the photo\'s line below asks for it — ' : '') +
+  'each breaker plainly marked GFCI or AFCI (a test button or a printed marking), with the area words its label prints ' +
+  '("Bedrooms", "Kitchen") or null; never a receptacle, never a breaker you only suspect; else [].\n';
 
 export const MAX_NOTICED = 2;
 
@@ -446,8 +529,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
   generic = false): { system: string; user: string; head: string; body: string } {
   const order = (cs: readonly string[], key = '') => (!g.guards ? cs
     : shuffled(cs, g.orderSeed ? seededRand(`${g.orderSeed}|${key}`) : (g.rand ?? Math.random)));
-  const own = ctx.questions.filter(q => q.system === ctx.systemId);
-  const other = ctx.questions.filter(q => q.system !== ctx.systemId);
+  const own = ctx.questions.filter(q => q.system === ctx.systemId || q.here);
+  const other = ctx.questions.filter(q => q.system !== ctx.systemId && !q.here);
   const cond = (x: ShotQuestion) => (x.when?.length
     ? ` (only if you answer ${x.when.map(w => `${w.key} as ${(w.includes ?? []).map(c => JSON.stringify(c)).join(' or ')}`).join(' and ')})`
     : '');
@@ -472,6 +555,15 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     // never only of a second look: the prompt still says nothing about which fields already hold an answer.
     '1b. A cant_tell entry says "in_view": true when the photo shows WHERE the thing is (its part of the house is in the ' +
     'frame) but its answer cannot be told — covered, hidden, too dark or too far; false when the photo does not show it.\n' +
+    // CAN'T TELL MEANS CAN'T TELL (owner 2026-12-21, build 1366: floor joists behind insulation read as Dimensional Lumber —
+    // they were I-joists; a dark crawlspace wall read as Concrete Block — it was poured).
+    '1c. A structural member or surface (joists, framing, a foundation wall, sheathing, a subfloor) is answered only when that ' +
+    'member itself is plainly visible — its face, edge or web, lit and in frame. Covered by insulation, in shadow, far off or ' +
+    'half out of frame: put it in cant_tell with in_view true. Never answer it from what surrounds it or what is usual.\n' +
+    // WHERE IT IS (owner 2026-12-21: "Somehow we should be able to use wider photos for locations").
+    '1d. A Location question is answered only when the item itself is plainly in this photo: its location is the space the ' +
+    'photo shows — the room its line names, or a space the picture plainly shows (a garage\'s vehicle door, a crawlspace\'s ' +
+    'dirt floor). Never from where a pipe or wire leads.\n' +
     '2. Never answer an age from how something looks. Only from a printed date.\n' +
     // THE FLUE IS NOT THE DRAIN (owner 2026-12-15: "Ledrix suggested pvc and used the same pipe for the drain and the
     // flue"): asked only when a flue or vent question is on the form.
@@ -493,6 +585,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
       'else []. It only offers to add the section — never a condition or a problem.\n' : '') +
     (generic || ctx.photoOnly?.length ? '5g. "shows": only if required photos are listed — the ids of the listed items this photo PLAINLY shows ' +
       `(the thing itself is in the frame), at most ${MAX_SHOWS}; else []. It only files the photo — never a condition or a problem.\n` : '') +
+    (generic || ctx.protection ? PROTECTION_RULE_READ(generic) : '') +
     (generic ? '5d. "units_in_view": ONLY when the photo\'s line below asks for it — how many separate units of the kind it ' +
       'names this photo shows: whole units, each plainly visible. Ducts, coils, plenums, an expansion tank, pipes, vents and other ' +
       'equipment are not units. Null when you cannot tell, or when the line does not ask.\n' +
@@ -520,6 +613,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     (finds ? '"noticed":[{"node":"…","finding":"…","note":"…"}],' : '') + '"seen":[{"node":"…","note":"…"}],"reading":{"value":0,"unit":"…"}|null,"shot":"…"|null' + (generic || ctx.houseNumber ? ',"house_number":"…"|null' : '')
     + (generic || ctx.photoOnly?.length ? ',"shows":["…"]' : '')
     + (generic || ctx.leftOut?.length ? ',"absent_seen":["…"]' : '')
+    + (generic || ctx.protection ? ',"protection":[{"type":"GFCI"|"AFCI","seen":"breaker","area":"…"|null}]' : '')
     + (generic || ctx.countUnits ? ',"units_in_view":0|null' : '') + (generic || ctx.roomEquipment?.length ? ',"in_room":["…"]' : '') + (ctx.placeRoom ? ',"room":"…"|null,"through":["…"]' : '') + '}';
   // HEAD and BODY (2026-12-17): the photo's own line, and everything else — the read sends the body first, cached, then the
   // head and the photo (systemPhotos). `user` stays head + body for every other caller.
@@ -553,7 +647,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
 const photoOnlyLines = (items: readonly { nodeId: string; label: string }[]): string =>
   `\nRequired photos (for "shows" — the company needs a photo of each):\n${items.slice(0, MAX_PHOTO_ONLY).map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n`;
 export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: ReadGuards = {}): { system: string; body: string; tail: string } {
-  const stable: ShotContext = { ...full, reading: null, place: null, countUnits: undefined, roomEquipment: undefined, houseNumber: undefined, photoOnly: undefined,
+  const stable: ShotContext = { ...full, reading: null, place: null, countUnits: undefined, roomEquipment: undefined, houseNumber: undefined, photoOnly: undefined, protection: undefined,
     placeRoom: ctx.placeRoom, questions: full.questions.map(q => (q.collects ? { ...q, collects: { have: [] } } : q)) };
   const { system, body } = buildShotPrompt(stable, g, true);
   const inForm = new Map(full.questions.map(q => [q.key, q]));
@@ -561,7 +655,7 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
   const extra = ctx.questions.filter(q => !inForm.has(q.key));
   const outright = open.filter(q => !q.when?.length && !!inForm.get(q.key)?.when?.length).map(q => q.key);
   const have = open.filter(q => q.collects?.have.length).map(q => `- ${q.key}: ${q.collects!.have.map(h => JSON.stringify(h)).join(', ')} — answer only others`);
-  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], photoOnly: undefined, leftOut: undefined, reading: null }, g).body
+  const extraLines = extra.length ? buildShotPrompt({ ...ctx, questions: extra, items: [], otherItems: [], placeable: [], sightable: [], photoOnly: undefined, leftOut: undefined, reading: null, protection: undefined }, g).body
     .split('\n').filter(l => l.startsWith('- ')) : [];
   const head = `Photo: "${ctx.shot.label}" for ${ctx.systemLabel}${ctx.place ? ` — the inspector named it "${ctx.place}"` : ''}. ${ctx.shot.hint}\n`;
   const tail = head +
@@ -573,7 +667,8 @@ export function buildCachedShotPrompt(full: ShotContext, ctx: ShotContext, g: Re
     (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
     (ctx.houseNumber ? `\nhouse_number: read it if plainly legible.\n` : '') +
     (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
-    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '');
+    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
+    (ctx.protection ? `\nprotection: list the GFCI / AFCI breakers.\n` : '');
   return { system, body, tail };
 }
 
@@ -593,6 +688,9 @@ export type ShotRead = {
   shows?: string[];
   /** Left-out sections the photo plainly shows (ctx.leftOut only) — each a Possible addition; nothing else. */
   absentSeen?: string[];
+  /** GFCI / AFCI breakers the photo plainly shows (ctx.protection only) — breakers only, as the read said them; parsed for
+   *  the areas by protectionSightings (protectionAreas.protectionSeen — the coverage read's own rules); each a proposed "Yes". */
+  protection?: { type: 'GFCI' | 'AFCI'; seen: 'breaker'; area: string | null }[];
   reading: { point: string; value: number; unit: string } | null;
   /** The street number read on the house (ctx.houseNumber only): 1–6 digits, an optional letter. */
   houseNumber?: string | null;
@@ -684,6 +782,12 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const shows = [...new Set((Array.isArray(raw?.shows) ? raw.shows : []).map((x: any) => String(x ?? '').trim()).filter((id: string) => listedPhotoOnly.has(id)))].slice(0, MAX_SHOWS) as string[];
   const listedLeftOut = new Set((ctx.leftOut ?? []).slice(0, MAX_LEFT_OUT).map(x => x.id));
   const absentSeen = [...new Set((Array.isArray(raw?.absent_seen) ? raw.absent_seen : []).map((x: any) => String(x ?? '').trim()).filter((id: string) => listedLeftOut.has(id)))].slice(0, MAX_ABSENT_SEEN) as string[];
+  // Breakers only: a receptacle needs the room it was photographed in, which a panel photo is not (protectionSightings).
+  // (Kept free of imports beyond its two: several guards load this module alone.)
+  const protection = ctx.protection ? (Array.isArray(raw?.protection) ? raw.protection : [])
+    .filter((x: any) => String(x?.seen ?? '').trim().toLowerCase() === 'breaker' && /^(gfci|afci)$/i.test(String(x?.type ?? '').trim()))
+    .map((x: any) => ({ type: String(x.type).trim().toUpperCase() as 'GFCI' | 'AFCI', seen: 'breaker' as const, area: String(x?.area ?? '').trim() || null }))
+    .slice(0, MAX_PROTECTION) : [];
   let reading: ShotRead['reading'] = null;
   const rv = raw?.reading;
   if (ctx.reading && rv && Number.isFinite(Number(rv.value))) {
@@ -701,7 +805,7 @@ export function validateShotRead(raw: any, ctx: ShotContext, g: ReadGuards = {})
   const roomName = (v: unknown) => ROOM_NAMES.find(r => norm(r) === norm(v)) ?? null;
   const room = ctx.placeRoom ? roomName(raw?.room) : null;
   const through = ctx.placeRoom ? [...new Set((Array.isArray(raw?.through) ? raw.through : []).map(roomName).filter((r: string | null): r is string => !!r && r !== room))].slice(0, 3) as string[] : [];
-  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
+  return { answers, cantTell, ...(unconfirmed.length ? { unconfirmed } : {}), noticed, ...(sightings.length ? { seen: sightings } : {}), ...(shows.length ? { shows } : {}), ...(absentSeen.length ? { absentSeen } : {}), ...(protection.length ? { protection } : {}), reading, shot, ...(houseNumber ? { houseNumber } : {}),
     ...(unitsInView ? { unitsInView } : {}), ...(inRoom.length ? { inRoom } : {}), ...(room ? { room } : {}), ...(through.length ? { through } : {}) };
 }
 
@@ -775,10 +879,10 @@ export type ShotSort = { shot: string | null; useful: boolean; issue: boolean; u
   /** With the guards: the open questions (keys) this photo could plausibly answer — the full read asks only these. */
   relevant?: string[] };
 export function buildSortPrompt(ctx: ShotContext, g: ReadGuards = {}): { system: string; user: string } {
-  const own = ctx.questions.filter(q => q.system === ctx.systemId).map(q => q.label);
+  const own = ctx.questions.filter(q => q.system === ctx.systemId || q.here).map(q => q.label);
   // Other systems' open questions too, by name (owner's test 2026-11-09: an attic ductwork photo taken in Cooling, and a
   // thermostat photo, were sorted as "nothing new" — their questions live in Heating).
-  const others = ctx.questions.filter(q => q.system !== ctx.systemId).map(q => q.label);
+  const others = ctx.questions.filter(q => q.system !== ctx.systemId && !q.here).map(q => q.label);
   const system =
     'You sort ONE photo a home inspector took. Answer only what the photo plainly shows; never guess.\n' +
     'Return JSON: {"shot":"<id>"|null,"useful":true|false,"issue":true|false,"unusable":true|false' + (lookFor(ctx).length ? ',"sees":true|false' : '') + '}\n' +
@@ -819,6 +923,25 @@ export function narrowQuestions(ctx: ShotContext, relevant: readonly string[] | 
   for (const q of ctx.questions) if (keep.has(q.key)) for (const w of q.when ?? []) keep.add(w.key);
   return { ...ctx, questions: ctx.questions.filter(q => keep.has(q.key)) };
 }
+// ── A READ AGAIN FOR NEW QUESTIONS (owner 2026-12-21, build 1366 Giantsbane: "Yes need a read again") ── the furnace photos
+// were read while Heating's Type still waited in the review, so Filter Type, Filter location and Thermostat location (asked
+// once the Type holds) were never on their form; the water heater's Vent Material the same. A photo keeps what it was asked
+// of its own section; a question that appears there later is asked of it once, by itself.
+/** What a photo is asked as its own: its section's open questions, those asked there as its own (`here`), and — for a section
+ *  it showed while the job left it out (`absent_seen`), now added — that section's. `node|attr`, in order. */
+export function askedKeysOf(ctx: Pick<ShotContext, 'questions' | 'systemId'>, sectionsItShowed: readonly string[] = []): string[] {
+  const extra = new Set(sectionsItShowed.map(baseOf));
+  return [...new Set(ctx.questions.filter(q => q.system === ctx.systemId || q.here || extra.has(baseOf(q.system))).map(q => q.key))];
+}
+/** The read for new questions: only these keys (each follow-up's parent rides along), and nothing else asked of the photo. */
+export function onlyTheseQuestions(ctx: ShotContext, keys: readonly string[]): ShotContext {
+  const want = new Set(keys);
+  const parents = new Set(ctx.questions.filter(q => want.has(q.key)).flatMap(q => (q.when ?? []).map(w => w.key)));
+  return { ...ctx, questions: ctx.questions.filter(q => want.has(q.key) || parents.has(q.key)),
+    placeable: [], sightable: undefined, photoOnly: undefined, leftOut: undefined, reading: null, countUnits: undefined, roomEquipment: undefined,
+    houseNumber: undefined, placeRoom: undefined, protection: undefined };
+}
+
 /** Whether a sorted photo gets the full read: it is a helpful shot, can answer something, or shows a problem — never when
  *  it is unusable (unless it is a helpful shot: the inspector can still see it was found). */
 // A problem alone no longer earns a full read (owner 2026-11-19: photos fill in, they do not find) — only a shot, an answer
