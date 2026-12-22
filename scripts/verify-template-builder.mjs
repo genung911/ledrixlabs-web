@@ -1037,7 +1037,9 @@ async function runTypes(files) {
         && ids(bw.every) === 'kit_circuits|laundry_dryer' && !bw.brought.length
         // RE-ANCHORED 2026-11-14 (app x44): Receptacles and Exterior Lighting carry a photo detail now
         // RE-ANCHORED 2026-12-21 (app 1d5f240e6, owner "Go"): + Ceiling Fans beside Lighting / Fixtures
-        && ids(dev?.materials) === 'elec_grounding|elec_receptacles|elec_ext_lighting' && ids(dev?.every) === 'int_lighting|elec_ceiling_fans');
+        // RE-ANCHORED 2026-12-21 (app sixteenth, GFCI / AFCI split): GFCI Protection asks no field now (its answer comes from its
+        // areas) and AFCI Protection is new beside it — both are checks every home gets
+        && ids(dev?.materials) === 'elec_receptacles|elec_ext_lighting' && ids(dev?.every) === 'elec_grounding|elec_afci|int_lighting|elec_ceiling_fans');
       // A list where one material question decides most of the system is still not a type (several(k)): Plumbing's Supply alone.
       const sup1 = clone(fresh); const plS = sup1.systems.find(x => x.id === 'plumbing'); plS.children = plS.children.filter(c => c.id === 'plumbing__supply');
       r('types: a material question that decides most of a system is still a material list, not type chips (Plumbing Supply on its own)',
@@ -1186,7 +1188,8 @@ async function runTypes(files) {
     // 2026-11-11 (app build 792, owner: "Move those to the photos details page like all the others"): no item is askIn any
     // more — the seven look-to-answer items are asked in Details too. Any item still marked askIn is never asked here.
     r('details: the preview asks what the phone’s Details asks — the checklist answers and every spec with choices, the former look-to-answer items included',
-      ['hvac_heating|fuel_source', 'hvac_flue|spec', 'plumb_wh_type|capacity', 'elec_panel|brand', 'int_flooring|spec', 'elec_smoke|spec', 'elec_grounding|spec'].every(k => dk.has(k))
+      // RE-ANCHORED 2026-12-21 (app sixteenth): − elec_grounding|spec — GFCI's answer is derived from its areas, never asked in Details.
+      ['hvac_heating|fuel_source', 'hvac_flue|spec', 'plumb_wh_type|capacity', 'elec_panel|brand', 'int_flooring|spec', 'elec_smoke|spec'].every(k => dk.has(k)) && !dk.has('elec_grounding|spec')
       && askIn.length === 0 && ![...dk].some(k => askIn.includes(k.split('|')[0])));
   } catch (e) {
     r(`types scenario completed (${e?.message})`, false);

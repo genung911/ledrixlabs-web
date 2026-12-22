@@ -92,6 +92,9 @@ export type TemplateNode = {
    *  items in `without` (app 2026-12-21, templates/startRooms.ts — Primary / Hall / Half Bathroom, Primary Bedroom + Bedroom). */
   startLabel?: string;
   startCopies?: Array<{ label: string; without?: string[] }>;
+  /** GFCI / AFCI area by area (app 2026-12-21, sixteenth; app taxonomy/protectionAreas.ts): the item's kind and its areas, each
+   *  with the code year it was first required — company data. Each area is answered Yes / No on the job. */
+  protection?: { kind: 'gfci' | 'afci'; areas: Array<{ id: string; label: string; since: number; rooms?: string[]; perRoom?: boolean; foundation?: string; extra?: boolean; at?: string }> };
   /** Company requirements on this item (app Phase A, 2026-10-25, requirementsContract.ts). Not read at runtime yet. */
   requirements?: import('./requirementsContract').RequirementDef[];
   /** Equipment component catalog entry this item or group was picked from (app equipmentCatalog.ts). Provenance only. */
