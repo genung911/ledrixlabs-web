@@ -76,7 +76,7 @@ export type Shot = {
 /** Systems by template base id. A system with no entry has no Photos tile. */
 export const SYSTEM_SHOTS: Record<string, readonly Shot[]> = {
   heating: [
-    { id: 'furnace_wide', counts: 'furnace', label: 'Furnace wide', hint: 'The whole unit, with the pipes leaving it and the ductwork attached.', answers: ['hvac_heating|fuel_source', 'hvac_heating|fuel', 'hvac_flue|spec', 'hvac_combustion_air|spec', 'hvac_ducts|type', 'hvac_ducts|insulation', 'hvac_distribution|spec', 'hvac_furnace_pvc_vent|spec', 'hvac_furnace_draft_hood|spec', 'hvac_heating|location'] },
+    { id: 'furnace_wide', counts: 'furnace', label: 'Furnace wide', hint: 'The whole unit, with the pipes leaving it and the ductwork attached.', answers: ['hvac_heating|fuel_source', 'hvac_heating|fuel', 'hvac_flue|spec', 'hvac_combustion_air|spec', 'hvac_ducts|type', 'hvac_distribution|spec', 'hvac_furnace_pvc_vent|spec', 'hvac_furnace_draft_hood|spec', 'hvac_heating|location'] },
     // THE INSPECTOR'S SEQUENCE (owner 2026-11-15: "Furnace, wide shot, inside doors, burner, ID tag, filter, temp") — the
     // Shoot strip follows this order. Inside and burner document the items the reader can notice problems on.
     { id: 'inside', label: 'Inside, doors off', hint: 'Both doors off: the cabinet, blower, wiring, and any staining, rust or water.', documents: ['hvac_cabinet', 'hvac_evap_blower', 'hvac_heat_exchanger', 'hvac_furnace_condensate'] },
@@ -398,8 +398,16 @@ export const ALSO_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
 export const NEVER_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
   space_garage: ['int_flooring|spec', 'int_walls|spec', 'int_ceilings|spec'],
 };
+/** ONLY FROM THESE PHOTOS (owner 2026-12-23: "Interior ductwork does not need to be insulated. Can this be asked in places like
+ *  crawlspace, basement and attic since most ductwork is in those spots") — a bare plenum over a furnace in a hall closet read as
+ *  "Uninsulated". A crawlspace and a basement are Foundation's photos. The inspector can still answer it by hand. */
+export const ONLY_ASKED_FROM: Readonly<Record<string, readonly string[]>> = {
+  'hvac_ducts|insulation': ['foundation', 'attic'],
+};
 export function neverAskedHere(sectionId: string, key: string): boolean {
   const [node, attr] = String(key).split('|');
+  const only = ONLY_ASKED_FROM[`${baseOf(String(node ?? ''))}|${attr ?? ''}`];
+  if (only && !only.includes(baseOf(sectionId))) return true;
   return !!NEVER_ASKED_HERE[baseOf(sectionId)]?.includes(`${baseOf(String(node ?? ''))}|${attr ?? ''}`);
 }
 /** WHAT A QUESTION IS NOT (owner 2026-12-21, D — the wrong-item answers in the ledger): a few words on the question's line,
