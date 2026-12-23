@@ -1025,7 +1025,11 @@ export function PhonePreview({ tree, selection, onSelect, address = 'Sample insp
         <div key={n.id} data-pv-id={n.id} className={`pv-leaf${hl === n.id ? ' pv-hit' : ''}`}>
           <div className="pv-ct"><Glyph d={G.link} size={14} color="#6aa8f0" />{n.label}</div>
           <div className="pv-shared">{sharedLine(shared, n.pointsTo.nodeId, sysId) ?? `From ${tSys ? tSys.label : 'another system'}`}</div>
-          <div className="pv-guide">Recorded under {tSys ? tSys.label : 'another system'}{target ? ` › ${target.node.label}` : ''}.</div>
+          {/* A PHOTO LINE (app 2026-12-22, ScopeRowList photoLine): another section's item on a section page — its camera takes a
+              Finding or Limitation photo; no Satisfactory here, it is rated in its own section. A room's link stays the room's. */}
+          <div className="pv-guide">{index.shown[sysId] && !(index.allSystems[sysId] as { space?: boolean } | undefined)?.space
+            ? `Rated in ${tSys ? tSys.label : 'another system'} — its camera takes a Finding or Limitation photo here.`
+            : `Recorded under ${tSys ? tSys.label : 'another system'}${target ? ` › ${target.node.label}` : ''}.`}</div>
           {reachable && target ? (
             <button type="button" className="pv-linkbtn" onClick={() => { const at = stepIndexOf(steps, target.node.id); go(at >= 0 ? { kind: 'step', key: steps[at].key } : { kind: 'system', systemId: target.systemId }); flash(target.node.id); emit({ systemId: target.systemId, nodeId: target.node.id }); }}>
               Open in {tSys ? tSys.label : 'its system'}
