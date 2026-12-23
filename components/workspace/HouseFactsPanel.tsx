@@ -14,9 +14,6 @@ import { valueId, valueMapOf, type ServerValue, type ValueMap } from '@/lib/scop
 import { loadFactsRow, saveFactColumn, saveFactColumns } from '@/lib/houseFacts/api';
 import { blockedBy, blockedSentence, factsView, nextAnswer, picksOf, NONE_ANSWER, WEATHER_OPTIONS, GROUND_OPTIONS, OCCUPANCY_OPTIONS, UTILITY_STATE_OPTIONS, visitHasGas, type FactView, type FactsRow } from '@/lib/houseFacts/model';
 import type { TemplateNode } from '@/lib/scope/core/templates/InspectionTemplate';
-import { conditionValues } from '@/lib/scope/model';
-import { sectionsOfTemplate } from '@/lib/scope/core/taxonomy/scopeRules';
-import { applianceItems, applianceStates, applianceTap, appliancesDisplay, type ApplianceState } from '@/lib/scope/core/taxonomy/appliancesHere';
 
 type Props = { inspectionId: string; lock: EditLock; canEdit: boolean; findings: Record<string, number>;
   /** The menu's count follows what is still unanswered. */
@@ -53,12 +50,10 @@ export function HouseFactsPanel({ inspectionId, lock, canEdit, findings, onLeft,
   useEffect(() => { void load(); }, [load]);
 
   const views = useMemo(() => (state.kind === 'ready' && state.row ? factsView(state.systems, state.values, state.row) : []), [state]);
-  // APPLIANCES COUNT AS A QUESTION (w22, 2026-11-23 — the phone's BeforeYouStart): answered once `appliances_asked` is
-  // stamped, by the phone's Continue or by closing the Appliances row here.
-  const applianceCount = state.kind === 'ready' ? applianceItems(state.systems).length : 0;
-  const appliancesAnswered = state.kind === 'ready' && !!state.row?.appliances_asked?.trim();
-  const asked = views.length + (applianceCount ? 1 : 0);
-  const left = views.filter(v => !v.value).length + (applianceCount && !appliancesAnswered ? 1 : 0);
+  // "WHICH APPLIANCES ARE HERE?" REMOVED (owner 2026-12-22: "Can you remove where that list exists?") — the phone's Before you
+  // start dropped it on 2026-12-10 (asks six); an appliance not here is marked on its own row in Scope.
+  const asked = views.length;
+  const left = views.filter(v => !v.value).length;
   useEffect(() => { if (state.kind === 'ready') onLeft?.(left); }, [left, state.kind]);   // eslint-disable-line react-hooks/exhaustive-deps
   // The walk's last Continue: once the saved answer lands and nothing is left, the Guided / On my own choice.
   const [finishing, setFinishing] = useState(false);
@@ -151,68 +146,6 @@ export function HouseFactsPanel({ inspectionId, lock, canEdit, findings, onLeft,
     } finally { setBusy(false); }
   };
 
-  // "WHICH APPLIANCES ARE HERE?" (2026-11-15, the phone's Option A — appliancesHere.ts): each appliance not here carries its
-  // row's "Not Present" limitation, saved the way the Scope panel saves a row; recorded work is never overwritten.
-  const appliances = applianceStates(applianceItems(state.systems), id => conditionValues(state.values, id), id => findings[id] ?? 0);
-  const applianceSectionOf = sectionsOfTemplate(state.systems);
-  const tapAppliance = async (st: ApplianceState) => {
-    const next = applianceTap(st, conditionValues(state.values, st.item.id));
-    if (!next) { if (st.locked) setNote({ tone: 'warn', text: `${st.item.label} has ${st.locked}, so it stays on the checklist.` }); return; }
-    setBusy(true); setNote(null);
-    try {
-      const lease = await lock.ensure();
-      if (!lease) return;
-      const key = st.item.id, section = applianceSectionOf(key);
-      const value = { label: st.item.label, values: next };
-      const r = await putValue(inspectionId, { key, kind: 'condition', section, value, baseSeq: state.values.get(valueId('condition', key))?.seq ?? null });
-      if (r.kind === 'saved') setState(s => {
-        if (s.kind !== 'ready') return s;
-        const m = new Map(s.values);
-        m.set(valueId('condition', key), { structure_id: 'main', node_key: key, kind: 'condition', section_key: section, value, updated_by: null, updated_at: new Date().toISOString(), seq: r.seq } as ServerValue);
-        return { ...s, values: m };
-      });
-      else if (r.kind === 'refused' && r.reason === 'changed') { await load(); setNote({ tone: 'warn', text: `${st.item.label} changed on a phone first. Theirs is showing now.` }); }
-      else if (r.kind === 'refused') setNote({ tone: 'bad', text: r.reason === 'not_your_section' ? 'This section belongs to someone else on the team. Only they or the lead can change it.' : 'The server didn’t take that change. Reload and try again.' });
-      else setNote({ tone: 'bad', text: r.message });
-    } finally { setBusy(false); }
-  };
-  /** Closing the opened Appliances row answers the question, as Continue does on the phone: what is lit is here, each one
-   *  off is already marked Not present on its row. Stamped once; an answered job is left alone. */
-  const stampAppliances = async () => {
-    if (appliancesAnswered || !applianceCount) return;
-    setBusy(true);
-    try {
-      const lease = await lock.ensure(); if (!lease) return;
-      const r = await saveFactColumn(row, 'appliances_asked', new Date().toISOString(), lease);
-      if (r.kind === 'saved' || r.kind === 'changed') setState(s => s.kind === 'ready' ? { ...s, row: r.row } : s);
-      else if (r.kind === 'locked') { lock.lost(); setNote({ tone: 'warn', text: 'Your phone has this job open. Use “Edit here instead” to change it here.' }); }
-      else setNote({ tone: 'bad', text: r.message });
-    } finally { setBusy(false); }
-  };
-  const appliancesOpen = open === 'appliances';
-  const appliancesRow = appliances.length ? (
-    <div className={`border-t border-hairline ${appliancesOpen ? 'bg-accent/10' : ''}`}>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
-        <span className="text-sm text-body">Appliances</span>
-        <span className={`order-3 col-span-2 min-w-0 text-sm font-semibold sm:order-none sm:col-span-1 ${appliancesAnswered ? 'text-ink' : 'text-amber-700 dark:text-amber-400'}`}>{appliancesAnswered ? appliancesDisplay(appliances) : 'Not answered'}</span>
-        {editable ? <button type="button" onClick={() => { if (appliancesOpen) { setOpen(null); void stampAppliances(); } else setOpen('appliances'); }} className="text-sm font-semibold text-accent-ink hover:underline">{appliancesOpen ? 'Close' : appliancesAnswered ? 'Change' : 'Answer'}</button> : <span />}
-      </div>
-      {appliancesOpen ? (
-        <div className="px-4 pb-4">
-          <p className="mb-2.5 text-sm text-body">Which appliances are here? Tap off any that aren’t. Each one off is marked Not present on its row.</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Appliances">
-            {appliances.map(st => (
-              <button key={st.item.id} type="button" aria-pressed={st.here} disabled={busy || !!st.locked} onClick={() => void tapAppliance(st)}
-                title={st.locked ? `Has ${st.locked}, so it stays` : undefined}
-                className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-60 ${st.here ? 'border-accent bg-accent font-semibold text-white' : 'border-dashed border-hairline bg-surface text-muted line-through'}`}>
-                {st.here ? `✓ ${st.item.label}` : st.item.label}{st.locked ? ` · has ${st.locked}` : ''}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  ) : null;
 
   const groups = [...new Set(views.map(v => v.group))];
   const chip = (on: boolean, extra = '') => `rounded-full border px-3.5 py-1.5 text-sm ${on ? 'border-accent bg-accent font-semibold text-white' : `border-hairline bg-surface text-ink hover:bg-ink/5 ${extra}`}`;
@@ -265,7 +198,6 @@ export function HouseFactsPanel({ inspectionId, lock, canEdit, findings, onLeft,
   const walkLeft = () => {
     const ids = views.filter(v => !v.value).map(v => v.fact.id);
     if (ids.length) openAt(ids, 0);
-    else if (left > 0) setOpen('appliances');   // only the appliances are left: open their row
     else if (onStart) setChoosing(true);
   };
   const leaveWalk = (finished: boolean) => { setWalk(null); setOpen(null); if (finished) setFinishing(true); };
@@ -358,8 +290,6 @@ export function HouseFactsPanel({ inspectionId, lock, canEdit, findings, onLeft,
                 <span className={`flex max-w-[18rem] items-center gap-1.5 truncate text-right ${v.display ? 'text-body' : 'text-amber-700 dark:text-amber-400'}`}>{v.display || 'Not answered'}<span aria-hidden className="text-muted">›</span></span>
               </button>
             ))}
-            {/* The appliances close the equipment questions, as on the phone. */}
-            {g === 'EQUIPMENT TYPES' ? appliancesRow : null}
           </div>
         </div>
       ))}
