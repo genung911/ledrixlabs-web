@@ -3256,6 +3256,93 @@
               "limitations": [
                 "Not Tested"
               ]
+            },
+            {
+              "id": "found_cs_sump",
+              "label": "Sump Pump & Pit (Crawl)",
+              "kind": "component",
+              "keywords": [
+                "sump pump crawl",
+                "crawl sump",
+                "sump pit",
+                "pump crawl",
+                "drainage pump"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Present — Not Tested"
+              ],
+              "dependsOnSpec": {
+                "nodeId": "found_type::type",
+                "includes": [
+                  "crawlspace",
+                  "pier & beam"
+                ]
+              },
+              "attributes": [
+                {
+                  "id": "spec",
+                  "label": "Sump Pump",
+                  "values": [
+                    "Submersible",
+                    "Pedestal",
+                    "Battery backup"
+                  ],
+                  "optional": true
+                }
+              ],
+              "nameFrom": {
+                "field": "spec",
+                "noun": "sump pump",
+                "words": {
+                  "Battery backup": "Battery-backup"
+                }
+              }
+            },
+            {
+              "id": "found_bsmt_sump",
+              "label": "Basement Sump Pump",
+              "kind": "component",
+              "keywords": [
+                "basement sump",
+                "sump pump basement",
+                "ejector pump",
+                "drain tile"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Present — Not Tested"
+              ],
+              "dependsOnSpec": {
+                "nodeId": "found_type::type",
+                "includes": [
+                  "basement"
+                ]
+              }
+            },
+            {
+              "id": "gar_drain",
+              "label": "Garage Floor Drain",
+              "kind": "component",
+              "keywords": [
+                "floor drain",
+                "garage drain",
+                "trench drain"
+              ],
+              "condition": true,
+              "attributes": [
+                {
+                  "id": "spec",
+                  "label": "Floor Drain",
+                  "values": [
+                    "Present",
+                    "None"
+                  ],
+                  "optional": true
+                }
+              ]
             }
           ],
           "trimmed": []
@@ -3923,12 +4010,6 @@
                   "Cylinders": "Cylinder"
                 }
               }
-            },
-            {
-              "id": "plumbing_older_oil_fired_water_heater",
-              "label": "Oil-Fired Water Heater",
-              "kind": "component",
-              "keywords": []
             }
           ],
           "trimmed": []
@@ -4254,6 +4335,12 @@
               "limitations": [
                 "Not Tested"
               ]
+            },
+            {
+              "id": "plumbing_older_oil_fired_water_heater",
+              "label": "Oil-Fired Water Heater",
+              "kind": "component",
+              "keywords": []
             }
           ]
         },
@@ -6854,46 +6941,12 @@
               }
             },
             {
-              "id": "found_cs_sump",
+              "id": "foundation__link_found_cs_sump",
               "label": "Sump Pump & Pit (Crawl)",
               "kind": "component",
-              "keywords": [
-                "sump pump crawl",
-                "crawl sump",
-                "sump pit",
-                "pump crawl",
-                "drainage pump"
-              ],
-              "trimmed": [],
-              "condition": true,
-              "limitations": [
-                "Present — Not Tested"
-              ],
-              "dependsOnSpec": {
-                "nodeId": "found_type::type",
-                "includes": [
-                  "crawlspace",
-                  "pier & beam"
-                ]
-              },
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "Sump Pump",
-                  "values": [
-                    "Submersible",
-                    "Pedestal",
-                    "Battery backup"
-                  ],
-                  "optional": true
-                }
-              ],
-              "nameFrom": {
-                "field": "spec",
-                "noun": "sump pump",
-                "words": {
-                  "Battery backup": "Battery-backup"
-                }
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "found_cs_sump"
               }
             }
           ],
@@ -6908,25 +6961,12 @@
           "kind": "subsystem",
           "children": [
             {
-              "id": "found_bsmt_sump",
+              "id": "foundation__link_found_bsmt_sump",
               "label": "Basement Sump Pump",
               "kind": "component",
-              "keywords": [
-                "basement sump",
-                "sump pump basement",
-                "ejector pump",
-                "drain tile"
-              ],
-              "trimmed": [],
-              "condition": true,
-              "limitations": [
-                "Present — Not Tested"
-              ],
-              "dependsOnSpec": {
-                "nodeId": "found_type::type",
-                "includes": [
-                  "basement"
-                ]
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "found_bsmt_sump"
               }
             },
             {
@@ -7163,26 +7203,13 @@
               "condition": true
             },
             {
-              "id": "gar_drain",
+              "id": "foundation__link_gar_drain",
               "label": "Garage Floor Drain",
               "kind": "component",
-              "keywords": [
-                "floor drain",
-                "garage drain",
-                "trench drain"
-              ],
-              "condition": true,
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "Floor Drain",
-                  "values": [
-                    "Present",
-                    "None"
-                  ],
-                  "optional": true
-                }
-              ]
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "gar_drain"
+              }
             }
           ],
           "walkZone": "garage",
@@ -7933,43 +7960,13 @@
               }
             },
             {
-              "id": "ext_dryer",
+              "id": "exterior__link_ext_dryer",
               "label": "Dryer Vent",
               "kind": "component",
-              "keywords": [
-                "dryer vent",
-                "dryer exhaust",
-                "lint",
-                "dryer termination",
-                "screened dryer vent",
-                "exhaust duct",
-                "vent termination",
-                "foil vent",
-                "vinyl vent"
-              ],
-              "trimmed": [],
-              "condition": true,
-              "limitations": [
-                "Not Located",
-                "Not Visible"
-              ],
-              "walkZone": "exterior",
-              "walkZones": [
-                "exterior",
-                "interior"
-              ],
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "Termination",
-                  "values": [
-                    "Louvered hood",
-                    "Flap",
-                    "Screen"
-                  ],
-                  "optional": true
-                }
-              ]
+              "pointsTo": {
+                "systemId": "appliances",
+                "nodeId": "ext_dryer"
+              }
             }
           ],
           "trimmed": []
@@ -8911,35 +8908,13 @@
               ]
             },
             {
-              "id": "attic_fan_term",
+              "id": "attic__link_attic_fan_term",
               "label": "Bath / Kitchen Fan Termination",
               "kind": "component",
-              "keywords": [
-                "fan termination",
-                "bath fan vent",
-                "exhaust to attic",
-                "duct to soffit",
-                "fan dumps in attic",
-                "terminates exterior",
-                "ducting"
-              ],
-              "trimmed": [],
-              "condition": true,
-              "limitations": [
-                "Not Visible"
-              ],
-              "attributes": [
-                {
-                  "id": "spec",
-                  "label": "Fan Termination",
-                  "values": [
-                    "To exterior",
-                    "Into attic",
-                    "Not visible"
-                  ],
-                  "optional": true
-                }
-              ]
+              "pointsTo": {
+                "systemId": "interior",
+                "nodeId": "attic_fan_term"
+              }
             }
           ],
           "trimmed": []
@@ -9689,6 +9664,37 @@
               ],
               "limitations": [
                 "Not Determined"
+              ]
+            },
+            {
+              "id": "attic_fan_term",
+              "label": "Bath / Kitchen Fan Termination",
+              "kind": "component",
+              "keywords": [
+                "fan termination",
+                "bath fan vent",
+                "exhaust to attic",
+                "duct to soffit",
+                "fan dumps in attic",
+                "terminates exterior",
+                "ducting"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Not Visible"
+              ],
+              "attributes": [
+                {
+                  "id": "spec",
+                  "label": "Fan Termination",
+                  "values": [
+                    "To exterior",
+                    "Into attic",
+                    "Not visible"
+                  ],
+                  "optional": true
+                }
               ]
             }
           ]
@@ -10774,6 +10780,52 @@
               }
             }
           ]
+        },
+        {
+          "id": "appliances__dryer_vent",
+          "label": "Dryer Vent",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "ext_dryer",
+              "label": "Dryer Vent",
+              "kind": "component",
+              "keywords": [
+                "dryer vent",
+                "dryer exhaust",
+                "lint",
+                "dryer termination",
+                "screened dryer vent",
+                "exhaust duct",
+                "vent termination",
+                "foil vent",
+                "vinyl vent"
+              ],
+              "trimmed": [],
+              "condition": true,
+              "limitations": [
+                "Not Located",
+                "Not Visible"
+              ],
+              "walkZone": "exterior",
+              "walkZones": [
+                "exterior",
+                "interior"
+              ],
+              "attributes": [
+                {
+                  "id": "spec",
+                  "label": "Termination",
+                  "values": [
+                    "Louvered hood",
+                    "Flap",
+                    "Screen"
+                  ],
+                  "optional": true
+                }
+              ]
+            }
+          ]
         }
       ],
       "locationAxis": "room",
@@ -10950,7 +11002,7 @@
               "label": "Garage Floor Drain",
               "kind": "component",
               "pointsTo": {
-                "systemId": "foundation",
+                "systemId": "plumbing",
                 "nodeId": "gar_drain"
               }
             },
@@ -11264,7 +11316,7 @@
               "label": "Dryer Vent",
               "kind": "component",
               "pointsTo": {
-                "systemId": "exterior",
+                "systemId": "appliances",
                 "nodeId": "ext_dryer"
               }
             },

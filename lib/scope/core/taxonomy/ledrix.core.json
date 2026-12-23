@@ -1,7 +1,7 @@
 {
   "packId": "ledrix.core",
   "schemaVersion": 3,
-  "packVersion": "2026.12.21.5",
+  "packVersion": "2026.12.22.1",
   "revision": 288,
   "locale": "en-US",
   "severityVocabulary": [
@@ -5905,37 +5905,6 @@
           ]
         },
         {
-          "id": "plumbing_older_oil_fired_water_heater",
-          "label": "Oil-Fired Water Heater",
-          "keywords": [],
-          "kind": "equipment",
-          "origin": "core",
-          "condition": true,
-          "requires": [
-            {
-              "specNodeId": "house::built",
-              "includes": [],
-              "before": 1980
-            },
-            {
-              "specNodeId": "plumb_wh_type::type",
-              "includes": [
-                "Tank",
-                "Tankless",
-                "Solar Assisted"
-              ],
-              "exact": true
-            },
-            {
-              "specNodeId": "plumb_wh_type::fuel",
-              "includes": [
-                "Oil"
-              ],
-              "exact": true
-            }
-          ]
-        },
-        {
           "id": "plumbing_multi_unit_shared_water_heater",
           "label": "Shared Water Heater",
           "keywords": [],
@@ -6446,6 +6415,132 @@
               "through": 1995
             }
           ]
+        },
+        {
+          "id": "found_cs_sump",
+          "label": "Sump Pump & Pit (Crawl)",
+          "keywords": [
+            "sump pump crawl",
+            "crawl sump",
+            "sump pit",
+            "pump crawl",
+            "drainage pump"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Present — Not Tested"
+          ],
+          "dependsOnSpec": {
+            "nodeId": "found_type::type",
+            "includes": [
+              "crawlspace",
+              "pier & beam",
+              "permanent foundation"
+            ]
+          },
+          "walkZone": "crawlspace",
+          "walkZones": [
+            "crawlspace"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ],
+          "attributes": [
+            {
+              "id": "spec",
+              "label": "Sump Pump",
+              "values": [
+                "Submersible",
+                "Pedestal",
+                "Battery backup"
+              ],
+              "optional": true
+            }
+          ],
+          "nameFrom": {
+            "field": "spec",
+            "noun": "sump pump",
+            "words": {
+              "Battery backup": "Battery-backup"
+            }
+          }
+        },
+        {
+          "id": "found_bsmt_sump",
+          "label": "Basement Sump Pump",
+          "keywords": [
+            "basement sump",
+            "sump pump basement",
+            "ejector pump",
+            "drain tile"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Present — Not Tested"
+          ],
+          "dependsOnSpec": {
+            "nodeId": "found_type::type",
+            "includes": [
+              "basement"
+            ]
+          },
+          "walkZone": "basement",
+          "walkZones": [
+            "basement"
+          ],
+          "requires": [
+            {
+              "specNodeId": "found_type::type",
+              "includes": [],
+              "unlisted": [],
+              "typeFirst": true
+            }
+          ]
+        },
+        {
+          "id": "gar_drain",
+          "label": "Garage Floor Drain",
+          "keywords": [
+            "floor drain",
+            "garage drain",
+            "trench drain"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "walkZone": "garage",
+          "walkZones": [
+            "garage"
+          ],
+          "requires": [
+            {
+              "specNodeId": "house::garage",
+              "includes": [
+                "Attached"
+              ],
+              "exact": true
+            }
+          ],
+          "attributes": [
+            {
+              "id": "spec",
+              "label": "Floor Drain",
+              "values": [
+                "Present",
+                "None"
+              ],
+              "optional": true
+            }
+          ]
         }
       ],
       "subsystems": [
@@ -6489,7 +6584,10 @@
             "plumb_drainage",
             "plumb_cleanout",
             "primary_bathroom_drain_traps",
-            "laundry_drain"
+            "laundry_drain",
+            "found_cs_sump",
+            "found_bsmt_sump",
+            "gar_drain"
           ]
         },
         {
@@ -6526,8 +6624,7 @@
             "plumb_gas_shutoff",
             "plumb_dryer_gas_shutoff",
             "plumb_gas_meter",
-            "plumb_propane_tank",
-            "plumbing_older_oil_fired_water_heater"
+            "plumb_propane_tank"
           ]
         },
         {
@@ -7743,6 +7840,37 @@
             }
           ],
           "layout": "row"
+        },
+        {
+          "id": "plumbing_older_oil_fired_water_heater",
+          "label": "Oil-Fired Water Heater",
+          "keywords": [],
+          "kind": "equipment",
+          "origin": "core",
+          "condition": true,
+          "requires": [
+            {
+              "specNodeId": "house::built",
+              "includes": [],
+              "before": 1980
+            },
+            {
+              "specNodeId": "plumb_wh_type::type",
+              "includes": [
+                "Tank",
+                "Tankless",
+                "Solar Assisted"
+              ],
+              "exact": true
+            },
+            {
+              "specNodeId": "plumb_wh_type::fuel",
+              "includes": [
+                "Oil"
+              ],
+              "exact": true
+            }
+          ]
         }
       ],
       "subsystems": [
@@ -7761,7 +7889,8 @@
             "wh_t_tankless_electric",
             "wh_t_heatpump",
             "wh_t_solar",
-            "plumb_wh_operation"
+            "plumb_wh_operation",
+            "plumbing_older_oil_fired_water_heater"
           ]
         },
         {
@@ -10824,96 +10953,6 @@
           ]
         },
         {
-          "id": "found_cs_sump",
-          "label": "Sump Pump & Pit (Crawl)",
-          "keywords": [
-            "sump pump crawl",
-            "crawl sump",
-            "sump pit",
-            "pump crawl",
-            "drainage pump"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Present — Not Tested"
-          ],
-          "dependsOnSpec": {
-            "nodeId": "found_type::type",
-            "includes": [
-              "crawlspace",
-              "pier & beam",
-              "permanent foundation"
-            ]
-          },
-          "walkZone": "crawlspace",
-          "walkZones": [
-            "crawlspace"
-          ],
-          "requires": [
-            {
-              "specNodeId": "found_type::type",
-              "includes": [],
-              "unlisted": [],
-              "typeFirst": true
-            }
-          ],
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Sump Pump",
-              "values": [
-                "Submersible",
-                "Pedestal",
-                "Battery backup"
-              ],
-              "optional": true
-            }
-          ],
-          "nameFrom": {
-            "field": "spec",
-            "noun": "sump pump",
-            "words": {
-              "Battery backup": "Battery-backup"
-            }
-          }
-        },
-        {
-          "id": "found_bsmt_sump",
-          "label": "Basement Sump Pump",
-          "keywords": [
-            "basement sump",
-            "sump pump basement",
-            "ejector pump",
-            "drain tile"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Present — Not Tested"
-          ],
-          "dependsOnSpec": {
-            "nodeId": "found_type::type",
-            "includes": [
-              "basement"
-            ]
-          },
-          "walkZone": "basement",
-          "walkZones": [
-            "basement"
-          ],
-          "requires": [
-            {
-              "specNodeId": "found_type::type",
-              "includes": [],
-              "unlisted": [],
-              "typeFirst": true
-            }
-          ]
-        },
-        {
           "id": "found_bsmt_walls",
           "label": "Basement Floor / Walls",
           "keywords": [
@@ -10979,42 +11018,6 @@
                 "Carport"
               ],
               "exact": true
-            }
-          ]
-        },
-        {
-          "id": "gar_drain",
-          "label": "Garage Floor Drain",
-          "keywords": [
-            "floor drain",
-            "garage drain",
-            "trench drain"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "walkZone": "garage",
-          "walkZones": [
-            "garage"
-          ],
-          "requires": [
-            {
-              "specNodeId": "house::garage",
-              "includes": [
-                "Attached"
-              ],
-              "exact": true
-            }
-          ],
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Floor Drain",
-              "values": [
-                "Present",
-                "None"
-              ],
-              "optional": true
             }
           ]
         },
@@ -11129,15 +11132,13 @@
             "found_cs_vent",
             "found_cs_piers",
             "found_cs_ins_type",
-            "found_cs_ins_cov",
-            "found_cs_sump"
+            "found_cs_ins_cov"
           ]
         },
         {
           "id": "foundation__basement",
           "name": "Basement",
           "nodeIds": [
-            "found_bsmt_sump",
             "found_bsmt_walls",
             "int_basement"
           ]
@@ -11156,8 +11157,7 @@
           "id": "foundation__garage_slab",
           "name": "Garage Slab",
           "nodeIds": [
-            "gar_floor",
-            "gar_drain"
+            "gar_floor"
           ]
         },
         {
@@ -11891,45 +11891,6 @@
           }
         },
         {
-          "id": "ext_dryer",
-          "label": "Dryer Vent",
-          "keywords": [
-            "dryer vent",
-            "dryer exhaust",
-            "lint",
-            "dryer termination",
-            "screened dryer vent",
-            "exhaust duct",
-            "vent termination",
-            "foil vent",
-            "vinyl vent"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Located",
-            "Not Visible"
-          ],
-          "walkZone": "exterior",
-          "walkZones": [
-            "exterior",
-            "interior"
-          ],
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Termination",
-              "values": [
-                "Louvered hood",
-                "Flap",
-                "Screen"
-              ],
-              "optional": true
-            }
-          ]
-        },
-        {
           "id": "exterior_multi_unit_fire_separation",
           "label": "Fire Separation Between Units",
           "keywords": [],
@@ -12191,13 +12152,6 @@
             "ext_railings",
             "ext_ledger",
             "ext_ext_stairs"
-          ]
-        },
-        {
-          "id": "exterior__penetrations",
-          "name": "Penetrations",
-          "nodeIds": [
-            "ext_dryer"
           ]
         },
         {
@@ -13255,44 +13209,6 @@
           ]
         },
         {
-          "id": "attic_fan_term",
-          "label": "Bath / Kitchen Fan Termination",
-          "keywords": [
-            "fan termination",
-            "bath fan vent",
-            "exhaust to attic",
-            "duct to soffit",
-            "fan dumps in attic",
-            "terminates exterior",
-            "ducting"
-          ],
-          "kind": "spec",
-          "origin": "core",
-          "condition": true,
-          "limitations": [
-            "Not Visible"
-          ],
-          "attributes": [
-            {
-              "id": "spec",
-              "label": "Fan Termination",
-              "values": [
-                "To exterior",
-                "Into attic",
-                "Not visible"
-              ],
-              "optional": true
-            }
-          ],
-          "requires": [
-            {
-              "specNodeId": "attic_access::spec",
-              "includes": [],
-              "unlisted": []
-            }
-          ]
-        },
-        {
           "id": "attic_moisture",
           "label": "Moisture / Staining",
           "keywords": [
@@ -13447,8 +13363,7 @@
           "nodeIds": [
             "attic_intake",
             "attic_exhaust",
-            "attic_powered",
-            "attic_fan_term"
+            "attic_powered"
           ]
         },
         {
@@ -14209,6 +14124,44 @@
             "new_construction"
           ],
           "condition": true
+        },
+        {
+          "id": "attic_fan_term",
+          "label": "Bath / Kitchen Fan Termination",
+          "keywords": [
+            "fan termination",
+            "bath fan vent",
+            "exhaust to attic",
+            "duct to soffit",
+            "fan dumps in attic",
+            "terminates exterior",
+            "ducting"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Visible"
+          ],
+          "attributes": [
+            {
+              "id": "spec",
+              "label": "Fan Termination",
+              "values": [
+                "To exterior",
+                "Into attic",
+                "Not visible"
+              ],
+              "optional": true
+            }
+          ],
+          "requires": [
+            {
+              "specNodeId": "attic_access::spec",
+              "includes": [],
+              "unlisted": []
+            }
+          ]
         }
       ],
       "subsystems": [
@@ -14272,7 +14225,8 @@
           "id": "interior__ventilation",
           "name": "Ventilation",
           "nodeIds": [
-            "primary_bathroom_exhaust_fan"
+            "primary_bathroom_exhaust_fan",
+            "attic_fan_term"
           ]
         },
         {
@@ -15661,6 +15615,13 @@
           "nodeIds": [
             "kit_hood"
           ]
+        },
+        {
+          "id": "appliances__dryer_vent",
+          "name": "Dryer Vent",
+          "nodeIds": [
+            "ext_dryer"
+          ]
         }
       ],
       "order": 20,
@@ -16046,6 +16007,45 @@
           "kind": "equipment",
           "origin": "core",
           "coverageRole": "vocabulary"
+        },
+        {
+          "id": "ext_dryer",
+          "label": "Dryer Vent",
+          "keywords": [
+            "dryer vent",
+            "dryer exhaust",
+            "lint",
+            "dryer termination",
+            "screened dryer vent",
+            "exhaust duct",
+            "vent termination",
+            "foil vent",
+            "vinyl vent"
+          ],
+          "kind": "spec",
+          "origin": "core",
+          "condition": true,
+          "limitations": [
+            "Not Located",
+            "Not Visible"
+          ],
+          "walkZone": "exterior",
+          "walkZones": [
+            "exterior",
+            "interior"
+          ],
+          "attributes": [
+            {
+              "id": "spec",
+              "label": "Termination",
+              "values": [
+                "Louvered hood",
+                "Flap",
+                "Screen"
+              ],
+              "optional": true
+            }
+          ]
         }
       ],
       "sectionType": "system",

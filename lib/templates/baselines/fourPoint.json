@@ -3077,6 +3077,78 @@
        "limitations": [
         "Not Tested"
        ]
+      },
+      {
+       "id": "found_cs_sump",
+       "label": "Sump Pump & Pit (Crawl)",
+       "kind": "component",
+       "keywords": [
+        "sump pump crawl",
+        "crawl sump",
+        "sump pit",
+        "pump crawl",
+        "drainage pump"
+       ],
+       "attributes": [
+        {
+         "id": "spec",
+         "label": "Sump Pump",
+         "values": [
+          "Submersible",
+          "Pedestal",
+          "Battery backup"
+         ],
+         "optional": true
+        }
+       ],
+       "condition": true,
+       "limitations": [
+        "Present — Not Tested"
+       ],
+       "nameFrom": {
+        "field": "spec",
+        "noun": "sump pump",
+        "words": {
+         "Battery backup": "Battery-backup"
+        }
+       }
+      },
+      {
+       "id": "found_bsmt_sump",
+       "label": "Basement Sump Pump",
+       "kind": "component",
+       "keywords": [
+        "basement sump",
+        "sump pump basement",
+        "ejector pump",
+        "drain tile"
+       ],
+       "condition": true,
+       "limitations": [
+        "Present — Not Tested"
+       ]
+      },
+      {
+       "id": "gar_drain",
+       "label": "Garage Floor Drain",
+       "kind": "component",
+       "keywords": [
+        "floor drain",
+        "garage drain",
+        "trench drain"
+       ],
+       "attributes": [
+        {
+         "id": "spec",
+         "label": "Floor Drain",
+         "values": [
+          "Present",
+          "None"
+         ],
+         "optional": true
+        }
+       ],
+       "condition": true
       }
      ]
     },
@@ -3255,11 +3327,7 @@
        "limitations": [
         "Winterized",
         "Not Tested"
-       ],
-       "nameFrom": {
-        "field": "spec",
-        "noun": "hose bibs"
-       }
+       ]
       },
       {
        "id": "kit_supplydrain",
@@ -3664,13 +3732,6 @@
        "condition": true
       },
       {
-       "id": "plumbing_older_oil_fired_water_heater",
-       "label": "Oil-Fired Water Heater",
-       "kind": "component",
-       "keywords": [],
-       "condition": true
-      },
-      {
        "id": "plumb_gas_meter",
        "label": "Gas Meter / Main Shutoff",
        "kind": "component",
@@ -4045,6 +4106,13 @@
        "limitations": [
         "Not Tested"
        ]
+      },
+      {
+       "id": "plumbing_older_oil_fired_water_heater",
+       "label": "Oil-Fired Water Heater",
+       "kind": "component",
+       "keywords": [],
+       "condition": true
       }
      ]
     },
@@ -5092,13 +5160,11 @@
      "children": [
       {
        "id": "elec_grounding",
-       "label": "GFCI / AFCI Protection",
+       "label": "GFCI Protection",
        "kind": "component",
        "keywords": [
         "gfci",
-        "afci",
         "ground fault",
-        "arc fault",
         "kitchen gfci",
         "counter outlet",
         "gfci counter",
@@ -5107,10 +5173,12 @@
         "bath outlet",
         "ground fault bathroom",
         "vanity outlet",
-        "receptacle",
         "garage gfci",
         "garage outlet",
-        "ground fault garage"
+        "ground fault garage",
+        "exterior gfci",
+        "test reset",
+        "gfci breaker"
        ],
        "attributes": [
         {
@@ -5121,8 +5189,27 @@
           "GFCI Protected",
           "AFCI Protected",
           "Partial Protection"
-         ]
+         ],
+         "optional": true
         }
+       ],
+       "condition": true,
+       "limitations": [
+        "Not Tested"
+       ]
+      },
+      {
+       "id": "elec_afci",
+       "label": "AFCI Protection",
+       "kind": "component",
+       "keywords": [
+        "afci",
+        "arc fault",
+        "arc-fault",
+        "afci breaker",
+        "combination afci",
+        "dual function breaker",
+        "bedroom circuit"
        ],
        "condition": true,
        "limitations": [
@@ -5688,14 +5775,11 @@
           "Galvanized Steel",
           "Copper",
           "Wood"
-         ]
+         ],
+         "optional": true
         }
        ],
-       "condition": true,
-       "nameFrom": {
-        "field": "material",
-        "noun": "gutters"
-       }
+       "condition": true
       },
       {
        "id": "roof_downspouts",
@@ -6420,41 +6504,6 @@
         "partial coverage"
        ],
        "condition": true
-      },
-      {
-       "id": "found_cs_sump",
-       "label": "Sump Pump & Pit (Crawl)",
-       "kind": "component",
-       "keywords": [
-        "sump pump crawl",
-        "crawl sump",
-        "sump pit",
-        "pump crawl",
-        "drainage pump"
-       ],
-       "attributes": [
-        {
-         "id": "spec",
-         "label": "Sump Pump",
-         "values": [
-          "Submersible",
-          "Pedestal",
-          "Battery backup"
-         ],
-         "optional": true
-        }
-       ],
-       "condition": true,
-       "limitations": [
-        "Present — Not Tested"
-       ],
-       "nameFrom": {
-        "field": "spec",
-        "noun": "sump pump",
-        "words": {
-         "Battery backup": "Battery-backup"
-        }
-       }
       }
      ]
     },
@@ -6463,21 +6512,6 @@
      "label": "Basement",
      "kind": "subsystem",
      "children": [
-      {
-       "id": "found_bsmt_sump",
-       "label": "Basement Sump Pump",
-       "kind": "component",
-       "keywords": [
-        "basement sump",
-        "sump pump basement",
-        "ejector pump",
-        "drain tile"
-       ],
-       "condition": true,
-       "limitations": [
-        "Present — Not Tested"
-       ]
-      },
       {
        "id": "found_bsmt_walls",
        "label": "Basement Floor / Walls",
@@ -6541,28 +6575,6 @@
         "floor slope",
         "slopes to door",
         "slab"
-       ],
-       "condition": true
-      },
-      {
-       "id": "gar_drain",
-       "label": "Garage Floor Drain",
-       "kind": "component",
-       "keywords": [
-        "floor drain",
-        "garage drain",
-        "trench drain"
-       ],
-       "attributes": [
-        {
-         "id": "spec",
-         "label": "Floor Drain",
-         "values": [
-          "Present",
-          "None"
-         ],
-         "optional": true
-        }
        ],
        "condition": true
       }
@@ -7142,46 +7154,6 @@
      ]
     },
     {
-     "id": "exterior__penetrations",
-     "label": "Penetrations",
-     "kind": "subsystem",
-     "children": [
-      {
-       "id": "ext_dryer",
-       "label": "Dryer Vent",
-       "kind": "component",
-       "keywords": [
-        "dryer vent",
-        "dryer exhaust",
-        "lint",
-        "dryer termination",
-        "screened dryer vent",
-        "exhaust duct",
-        "vent termination",
-        "foil vent",
-        "vinyl vent"
-       ],
-       "attributes": [
-        {
-         "id": "spec",
-         "label": "Termination",
-         "values": [
-          "Louvered hood",
-          "Flap",
-          "Screen"
-         ],
-         "optional": true
-        }
-       ],
-       "condition": true,
-       "limitations": [
-        "Not Located",
-        "Not Visible"
-       ]
-      }
-     ]
-    },
-    {
      "id": "exterior__special_homes",
      "label": "Special Homes",
      "kind": "subsystem",
@@ -7291,20 +7263,28 @@
         "sectional door",
         "roll-up door",
         "tilt-up door",
+        "one-piece door",
         "bay door"
        ],
        "attributes": [
         {
          "id": "spec",
-         "label": "Vehicle Door",
+         "label": "Type",
          "values": [
-          "Sectional — Insulated",
-          "Sectional — Non-Insulated",
+          "Sectional",
           "Roll-Up",
-          "Tilt-Up",
-          "Wood",
-          "Steel"
-         ]
+          "One-Piece / Tilt-Up"
+         ],
+         "legacyBareKey": true
+        },
+        {
+         "id": "insulation",
+         "label": "Insulation",
+         "values": [
+          "Insulated",
+          "Non-Insulated"
+         ],
+         "optional": true
         }
        ],
        "condition": true,
@@ -7312,8 +7292,7 @@
         "field": "spec",
         "noun": "garage door",
         "words": {
-         "Sectional — Insulated": "Insulated sectional",
-         "Sectional — Non-Insulated": "Sectional"
+         "One-Piece / Tilt-Up": "One-piece"
         }
        }
       },
@@ -7963,36 +7942,6 @@
        "condition": true,
        "limitations": [
         "Present — Not Tested"
-       ]
-      },
-      {
-       "id": "attic_fan_term",
-       "label": "Bath / Kitchen Fan Termination",
-       "kind": "component",
-       "keywords": [
-        "fan termination",
-        "bath fan vent",
-        "exhaust to attic",
-        "duct to soffit",
-        "fan dumps in attic",
-        "terminates exterior",
-        "ducting"
-       ],
-       "attributes": [
-        {
-         "id": "spec",
-         "label": "Fan Termination",
-         "values": [
-          "To exterior",
-          "Into attic",
-          "Not visible"
-         ],
-         "optional": true
-        }
-       ],
-       "condition": true,
-       "limitations": [
-        "Not Visible"
        ]
       }
      ]
@@ -8659,6 +8608,36 @@
        "condition": true,
        "limitations": [
         "Not Determined"
+       ]
+      },
+      {
+       "id": "attic_fan_term",
+       "label": "Bath / Kitchen Fan Termination",
+       "kind": "component",
+       "keywords": [
+        "fan termination",
+        "bath fan vent",
+        "exhaust to attic",
+        "duct to soffit",
+        "fan dumps in attic",
+        "terminates exterior",
+        "ducting"
+       ],
+       "attributes": [
+        {
+         "id": "spec",
+         "label": "Fan Termination",
+         "values": [
+          "To exterior",
+          "Into attic",
+          "Not visible"
+         ],
+         "optional": true
+        }
+       ],
+       "condition": true,
+       "limitations": [
+        "Not Visible"
        ]
       }
      ]
@@ -9647,6 +9626,46 @@
          "Over-range recirculating": "Over-range"
         }
        }
+      }
+     ]
+    },
+    {
+     "id": "appliances__dryer_vent",
+     "label": "Dryer Vent",
+     "kind": "subsystem",
+     "children": [
+      {
+       "id": "ext_dryer",
+       "label": "Dryer Vent",
+       "kind": "component",
+       "keywords": [
+        "dryer vent",
+        "dryer exhaust",
+        "lint",
+        "dryer termination",
+        "screened dryer vent",
+        "exhaust duct",
+        "vent termination",
+        "foil vent",
+        "vinyl vent"
+       ],
+       "attributes": [
+        {
+         "id": "spec",
+         "label": "Termination",
+         "values": [
+          "Louvered hood",
+          "Flap",
+          "Screen"
+         ],
+         "optional": true
+        }
+       ],
+       "condition": true,
+       "limitations": [
+        "Not Located",
+        "Not Visible"
+       ]
       }
      ]
     }

@@ -27,6 +27,9 @@ const TILE_NAME: Readonly<Record<string, string>> = {
   kit_disposal: 'Disposal', kit_hood: 'Range hood', kit_microwave: 'Microwave',
 };
 
+/** Items the Appliances section holds that are not appliances to mark here or not (2026-12-22, DECISIONS twelfth: the Dryer
+ *  Vent moved into Appliances, its trade's section — it is the dryer's vent, rated on its own row, never a tile here). */
+const NOT_A_TILE: ReadonlySet<string> = new Set(['ext_dryer']);
 export type ApplianceItem = { id: string; label: string };
 
 /** The appliance items this template has, in its order: the leaf items under the Appliances system. */
@@ -35,7 +38,7 @@ export function applianceItems(systems: readonly Node[] | null | undefined): App
   const walk = (n: Node) => {
     if (n.pointsTo) return;
     const kids = n.children ?? [];
-    if (!kids.length) { if (n.condition !== false) out.push({ id: n.id, label: TILE_NAME[n.id] ?? String(n.label ?? n.id) }); return; }
+    if (!kids.length) { if (n.condition !== false && !NOT_A_TILE.has(String(n.id).split('~i')[0])) out.push({ id: n.id, label: TILE_NAME[n.id] ?? String(n.label ?? n.id) }); return; }
     kids.forEach(walk);
   };
   for (const s of systems ?? []) if (String(s.id).split('~i')[0] === APPLIANCES_SYSTEM) (s.children ?? []).forEach(walk);
