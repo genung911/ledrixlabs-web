@@ -5273,6 +5273,22 @@
             }
           ],
           "trimmed": []
+        },
+        {
+          "id": "electrical__other_systems",
+          "label": "Other systems",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "electrical__link_elec_wiring",
+              "label": "Visible Wiring",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_wiring"
+              }
+            }
+          ]
         }
       ],
       "trimmed": [
@@ -7216,6 +7232,85 @@
           "walkZones": [
             "garage"
           ]
+        },
+        {
+          "id": "foundation__other_systems",
+          "label": "Other systems",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "foundation__link_plumb_main",
+              "label": "Main Shutoff",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_main"
+              }
+            },
+            {
+              "id": "foundation__link_plumb_gas_shutoff",
+              "label": "Gas Shutoffs",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_gas_shutoff"
+              }
+            },
+            {
+              "id": "foundation__link_plumb_gas",
+              "label": "Visible Gas Piping — Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_gas"
+              }
+            },
+            {
+              "id": "foundation__link_elec_wiring",
+              "label": "Visible Wiring",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_wiring"
+              }
+            },
+            {
+              "id": "foundation__link_plumb_drain",
+              "label": "Visible Drain Piping — Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_drain"
+              }
+            },
+            {
+              "id": "foundation__link_plumb_supply",
+              "label": "Visible Supply Piping — Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_supply"
+              }
+            },
+            {
+              "id": "foundation__link_hvac_ducts",
+              "label": "Ductwork",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "heating",
+                "nodeId": "hvac_ducts"
+              }
+            },
+            {
+              "id": "foundation__link_hvac_distribution",
+              "label": "Distribution",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "heating",
+                "nodeId": "hvac_distribution"
+              }
+            }
+          ]
         }
       ],
       "trimmed": [
@@ -7970,6 +8065,76 @@
             }
           ],
           "trimmed": []
+        },
+        {
+          "id": "exterior__other_systems",
+          "label": "Other systems",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "exterior__link_plumb_main",
+              "label": "Main Shutoff",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_main"
+              }
+            },
+            {
+              "id": "exterior__link_plumb_gas_shutoff",
+              "label": "Gas Shutoffs",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_gas_shutoff"
+              }
+            },
+            {
+              "id": "exterior__link_plumb_gas",
+              "label": "Visible Gas Piping — Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "plumbing",
+                "nodeId": "plumb_gas"
+              }
+            },
+            {
+              "id": "exterior__link_elec_entrance",
+              "label": "Service Entrance",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical",
+                "nodeId": "elec_entrance"
+              }
+            },
+            {
+              "id": "exterior__link_roof_material",
+              "label": "Roof Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "roofing",
+                "nodeId": "roof_material"
+              }
+            },
+            {
+              "id": "exterior__link_hvac_cooling",
+              "label": "AC System Type",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "cooling",
+                "nodeId": "hvac_cooling"
+              }
+            },
+            {
+              "id": "exterior__link_hvac_disconnect",
+              "label": "Service Disconnect",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "cooling",
+                "nodeId": "hvac_disconnect"
+              }
+            }
+          ]
         }
       ],
       "trimmed": [
@@ -8976,6 +9141,49 @@
               ]
             }
           ]
+        },
+        {
+          "id": "attic__other_systems",
+          "label": "Other systems",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "attic__link_elec_wiring",
+              "label": "Visible Wiring",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "electrical_wiring",
+                "nodeId": "elec_wiring"
+              }
+            },
+            {
+              "id": "attic__link_roof_sheath",
+              "label": "Sheathing / Decking",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "roofing",
+                "nodeId": "roof_sheath"
+              }
+            },
+            {
+              "id": "attic__link_hvac_flue",
+              "label": "Furnace Flue / Venting",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "heating",
+                "nodeId": "hvac_flue"
+              }
+            },
+            {
+              "id": "attic__link_hvac_ducts",
+              "label": "Ductwork",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "heating",
+                "nodeId": "hvac_ducts"
+              }
+            }
+          ]
         }
       ],
       "trimmed": [
@@ -9696,6 +9904,76 @@
                   "optional": true
                 }
               ]
+            }
+          ]
+        },
+        {
+          "id": "interior__other_systems",
+          "label": "Other systems",
+          "kind": "subsystem",
+          "children": [
+            {
+              "id": "interior__link_ext_windows",
+              "label": "Window Type",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "ext_windows"
+              }
+            },
+            {
+              "id": "interior__link_win_glazing",
+              "label": "Window Glazing",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "win_glazing"
+              }
+            },
+            {
+              "id": "interior__link_int_windows",
+              "label": "Window Operation",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "int_windows"
+              }
+            },
+            {
+              "id": "interior__link_ext_doors",
+              "label": "Door Material",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "windows_doors",
+                "nodeId": "ext_doors"
+              }
+            },
+            {
+              "id": "interior__link_elec_smoke",
+              "label": "Smoke & CO Detectors",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "safety",
+                "nodeId": "elec_smoke"
+              }
+            },
+            {
+              "id": "interior__link_fp_type",
+              "label": "Fireplace Type",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "fireplace",
+                "nodeId": "fp_type"
+              }
+            },
+            {
+              "id": "interior__link_fp_gas_logs",
+              "label": "Gas Logs",
+              "kind": "component",
+              "pointsTo": {
+                "systemId": "fireplace",
+                "nodeId": "fp_gas_logs"
+              }
             }
           ]
         }

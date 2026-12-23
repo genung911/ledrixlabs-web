@@ -368,7 +368,6 @@ export const COLLECTING_FIELDS: ReadonlySet<string> = new Set([
 // door were all read and none was answered. A room's linked items and these keys are now listed as the section's own.
 // Keys are `node|attr` of the item's library id; a section is its base id; `space_*` is every room.
 const PLUMBING_HERE = ['plumb_main|location', 'plumb_main|spec', 'plumb_gas_shutoff|main_location', 'plumb_gas_shutoff|spec', 'plumb_gas|spec'];
-const WIRING_HERE = ['elec_wiring|method', 'elec_wiring|type'];
 const WINDOWS_DOORS_HERE = ['ext_windows|spec', 'win_glazing|spec', 'int_windows|spec', 'ext_doors|spec'];
 // THE GARAGE DOOR ONLY WHERE IT IS (owner 2026-12-21, "Limit"): Garage (the room) and Exterior photos; windows everywhere.
 // Its Type and Insulation since the split ("Separate", scripts/split-garage-door.mjs; no Material), and its Operation.
@@ -379,26 +378,19 @@ const SMOKE_HERE = ['elec_smoke|spec'];
 const WATER_HEATER_HERE = ['plumb_wh_type|type', 'plumb_wh_type|fuel'];
 // Expansion tank and TPR (owner 2026-12-21, E): asked of Water Heater photos (its own) and Garage photos.
 const WH_PARTS_HERE = ['plumb_wh_expansion|spec', 'plumb_wh_tpr|spec'];
+// THE TEMPLATE IS THE ONE LIST FOR A SECTION (owner 2026-12-22: "Use your suggestion and recommendation to use the template"): a
+// section's LINKS ("Also show in") decide which other systems' items its photos are asked as its own (systemPhotos.shotContext,
+// `linked`) and which its page shows ("From other systems"). The section entries that lived here — Foundation, Exterior,
+// Electrical, Attic, Interior — were seeded as links (scripts/seed-section-links.mjs; Idaho: SQL #216) and retired. What stays:
+// the rooms (a room's own links are its items; these are the other trades' keys a room's photo is asked) and the two unit
+// sections, whose links are out of scope.
 export const ALSO_ASKED_HERE: Readonly<Record<string, readonly string[]>> = {
   // 4 · the attic hatch in the garage ceiling; 8 · the water heater and the furnace standing in the garage.
   space_garage: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE, 'attic_access|spec', ...WATER_HEATER_HERE,
     'plumb_wh_type|enclosure', 'hvac_heating|fuel_source', ...WH_PARTS_HERE],
-  // 5 · drain and supply pipe; 6 · duct type and distribution.
-  foundation: [...PLUMBING_HERE, ...WIRING_HERE, 'plumb_drain|spec', 'plumb_supply|spec', 'hvac_ducts|type', 'hvac_distribution|spec'],
-  // The water pressure off a gauge (owner 2026-12-21: "exterior can look for plumbing in the exterior image reads") is a
-  // reading — READING_HERE. Hose Bibs answer nothing from a photo: a condition check, not an info check (owner, same day).
-  // 2 · service entrance; 3 · roof type; 7 · the condenser and its disconnect.
-  exterior: [...PLUMBING_HERE, ...WINDOWS_DOORS_HERE, ...GARAGE_DOOR_HERE, 'elec_entrance|spec',
-    'elec_entrance|attachment', 'roof_material|type', 'hvac_cooling|spec', 'hvac_disconnect|spec'],
-  electrical: WIRING_HERE,
-  // 1 · the roof sheathing from below; 9 · what passes through — the furnace flue, the ducts (rule 1e: only the appliance the
-  // pipe is plainly traced to or labelled for).
-  attic: [...WIRING_HERE, 'roof_sheath|spec', 'hvac_flue|spec', 'hvac_ducts|type'],
   // 8 · side by side: a furnace photo shows the water heater, and the other way round.
   heating: WATER_HEATER_HERE,
   water_heater: ['hvac_heating|fuel_source'],
-  // 10 · the fireplace in the living room.
-  interior: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE, 'fp_type|spec', 'fp_type|fuel', 'fp_gas_logs|spec'],
   space_: [...WINDOWS_DOORS_HERE, ...SMOKE_HERE],   // every other room
 };
 /** NEVER FROM THESE PHOTOS (owner 2026-12-21, C: "Keep garage floors off interior"): a garage's slab, drywall and ceiling are
