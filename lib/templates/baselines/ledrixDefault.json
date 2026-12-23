@@ -7924,15 +7924,6 @@
           "kind": "subsystem",
           "children": [
             {
-              "id": "exterior__link_elec_grounding",
-              "label": "Exterior GFCI",
-              "kind": "component",
-              "pointsTo": {
-                "systemId": "electrical_wiring",
-                "nodeId": "elec_grounding"
-              }
-            },
-            {
               "id": "ext_dryer",
               "label": "Dryer Vent",
               "kind": "component",

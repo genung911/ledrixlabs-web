@@ -44,18 +44,27 @@ export type GuidedOrderDeps<N extends GuidedNodeLike> = {
   /** The row (among `rows`) that `row` is drawn inside, or undefined when it is drawn on its own. */
   drawnInside: (row: N, rows: readonly N[]) => N | undefined;
   kindOf:      (row: N) => GuidedStepKind;
+  /** The system a row LIVES in (its own section), when it can be reached by a link from another — Exterior's "Exterior
+   *  GFCI" reaches Wiring's GFCI Protection. Absent = every row is stepped where it is first reached. */
+  homeOf?:     (row: N) => string | undefined;
 };
 
 /** Every step for the given systems, in the order given (the caller passes Scope's section order). */
 export function guidedSteps<N extends GuidedNodeLike>(systems: readonly N[], deps: GuidedOrderDeps<N>): GuidedStep[] {
   const out: GuidedStep[] = [];
   const seen = new Set<string>();
+  // A ROW IS STEPPED IN ITS OWN SECTION (owner 2026-12-22, build 1372: "I did not go through exterior. I went through wiring,
+  // then clicked on gfci. It should not be saying exterior"): a row a link reaches from another section takes its one step
+  // in the section it lives in, when that section is walked too — never under the first link that reaches it.
+  const walked = new Set(systems.map(x => x.id));
+  const elsewhere = (row: N, sys: N) => { const h = deps.homeOf?.(row); return !!h && h !== sys.id && walked.has(h); };
   for (const sys of systems) {
     for (const tile of deps.tilesOf(sys)) {
       const rows = deps.rowsOf(tile);
       const byHead = new Map<string, GuidedStep>();
       for (const row of rows) {
         if (seen.has(row.id)) continue;   // a row reachable twice is one step, at its first place
+        if (elsewhere(row, sys)) continue;   // …in its own section when that is walked too
         const host = deps.drawnInside(row, rows);
         if (host && host.id !== row.id) continue;   // joins its host's step below
         const step: GuidedStep = {
@@ -70,7 +79,7 @@ export function guidedSteps<N extends GuidedNodeLike>(systems: readonly N[], dep
       }
       for (const row of rows) {
         const host = deps.drawnInside(row, rows);
-        if (!host || host.id === row.id || seen.has(row.id)) continue;
+        if (!host || host.id === row.id || seen.has(row.id) || elsewhere(row, sys)) continue;
         const step = byHead.get(host.id);
         if (!step) continue;   // a host that is not itself a step draws nothing: nor does this
         step.rowIds.push(row.id);
