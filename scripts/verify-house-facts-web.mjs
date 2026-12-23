@@ -91,7 +91,7 @@ function suite() {
     api.includes('if (Number(current.row_version) !== Number(row.row_version)) return { kind: \'changed\', row: current };')
     && api.includes('sync_base_version: row.row_version, sync_device: webDevice(), lease_epoch: lease.epoch'));
   ok('§3 the lock is taken before any save; a type goes through put_inspection_values; recorded work is checked first',
-    (panel.match(/const lease = await lock\.ensure\(\);/g) ?? []).length === 4   // Save, a visit page's Save (z22), an appliance tap, the appliances stamp
+    (panel.match(/const lease = await lock\.ensure\(\);/g) ?? []).length === 2   // Save, a visit page's Save (z22) — the appliance taps went with the question (2026-12-22)
     && panel.includes("await putValue(inspectionId, { key: t.key, kind: 'spec', section: t.section, value, baseSeq: t.seq });")
     && panel.includes('if (blocked.length) { setNote({ tone: \'bad\', text: blockedSentence(blocked) }); return false; }'));   /* 2026-11-25 batch 2: a save reports success, so the walk moves on only then */
   ok('§6 a visit page saves its columns together, under the lock; the weather Save confirms it', panel.includes('const r = await saveFactColumns(row, patch, lease);')
@@ -100,10 +100,10 @@ function suite() {
   ok('§4 Before you start is first in the menu, with what is left', page.includes("{ id: 'facts', label: 'Before you start', count: factsLeftN || undefined, show: true },"));   /* batch 3: Findings is one entry below it */
   // §5 w22 (2026-11-23): the appliances question is answered by the server's appliances_asked, as on the phone
   ok('§5 the page reads appliances_asked', /COLS = '[^']*appliances_asked,/.test(api));
-  ok('§5 Appliances reads Not answered until stamped, and counts in what is left',
-    panel.includes("appliancesAnswered ? appliancesDisplay(appliances) : 'Not answered'") && panel.includes('+ (applianceCount && !appliancesAnswered ? 1 : 0)'));
-  ok('§5 closing the opened Appliances row stamps it answered, under the lock',
-    panel.includes("if (appliancesOpen) { setOpen(null); void stampAppliances(); }") && panel.includes("saveFactColumn(row, 'appliances_asked', new Date().toISOString(), lease)") && panel.includes('const lease = await lock.ensure(); if (!lease) return;'));
+  // RE-ANCHORED 2026-12-22 (owner: "Can you remove where that list exists?"): "Which appliances are here?" is gone, as on the phone
+  // (Before you start asks six since 2026-12-10); what is left counts the facts alone.
+  ok('§5 the appliances question is gone; what is left counts the facts alone',
+    !/appliancesHere|appliancesRow|stampAppliances|Which appliances are here/.test(panel) && panel.includes('const left = views.filter(v => !v.value).length;'));
   ok('§4 view only for someone not on the job (and the Office role)', page.includes('canEdit={findingsVisible && (!team || team.people.some(p => p.user_id === team.me))}')
     && panel.includes('const editable = canEdit && !lock.heldBy;'));
   return out;
@@ -127,8 +127,7 @@ const MUT = [
   [MODEL, 'a list drifts from the phone', "export const OCCUPANCY_OPTIONS = ['Occupied', 'Vacant', 'Occupied · furnished', 'Vacant · staged'] as const;", "export const OCCUPANCY_OPTIONS = ['Occupied', 'Vacant'] as const;"],
   [PANEL, 'the weather Save does not confirm it', 'weather_confirmed_at: new Date().toISOString(), weather_confirmed_weather: visit.weather,', 'weather_confirmed_weather: visit.weather,'],
   [API, 'a visit page saves one column only', '.update({ ...patch, updated_at:', '.update({ [Object.keys(patch)[0]]: Object.values(patch)[0], updated_at:'],
-  [PANEL, 'Appliances never reads Not answered', "appliancesAnswered ? appliancesDisplay(appliances) : 'Not answered'", 'appliancesDisplay(appliances)'],
-  [PANEL, 'closing does not stamp', "if (appliancesOpen) { setOpen(null); void stampAppliances(); }", "if (appliancesOpen) { setOpen(null); }"],
+  [PANEL, 'the appliances question comes back', 'const left = views.filter(v => !v.value).length;', "const left = views.filter(v => !v.value).length; const appliancesRow = 'Which appliances are here?';"],
   [PAGE, 'anyone can change it', 'canEdit={findingsVisible && (!team || team.people.some(p => p.user_id === team.me))}', 'canEdit={true}'],
 ];
 for (const [path, why, a, b] of MUT) {

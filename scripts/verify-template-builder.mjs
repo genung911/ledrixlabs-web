@@ -1091,17 +1091,19 @@ async function runTypes(files) {
       const FAN = 'primary_bathroom_exhaust_fan';
       const fanBefore = JSON.stringify(MV.whereIs(dv.tree, FAN)?.node);
       const n0 = dv.log.length;
-      const mo = MV.moveOps(dv.tree, FAN, 'attic__ventilation', 'attic_fan_term');
+      // RE-ANCHORED 2026-12-22 (the fan termination moved to Interior › Ventilation, ledrix-app 477198664): the fan lands after
+      // Powered Vents, and the group it left keeps the termination.
+      const mo = MV.moveOps(dv.tree, FAN, 'attic__ventilation', 'attic_powered');
       const mv = E.applyManual(dv, mo, OWNER, 4100); if (mv.ok) dv = mv.draft;
       const at = MV.whereIs(dv.tree, FAN), kids = (at?.parent.children ?? []).map(c => c.id);
-      r('move: the fan moves into Attic › Ventilation right after the fan termination, as ONE change, carrying everything it had',
+      r('move: the fan moves into Attic › Ventilation right after Powered Vents, as ONE change, carrying everything it had',
         mo.length === 1 && mv.ok && dv.log.length === n0 + 1 && at?.system.id === 'attic' && at.parent.id === 'attic__ventilation'
-        && kids[kids.indexOf('attic_fan_term') + 1] === FAN && JSON.stringify(at.node) === fanBefore);
+        && kids[kids.indexOf('attic_powered') + 1] === FAN && JSON.stringify(at.node) === fanBefore);
       const iv = MV.whereIs(dv.tree, 'interior__ventilation');
-      r('move: the group it left stays, empty, for the company to switch off, rename or fill', !!iv && (iv.node.children ?? []).length === 0);
+      r('move: the group it left stays, with what else it held, for the company to switch off, rename or fill', !!iv && (iv.node.children ?? []).map(c => c.id).join() === 'attic_fan_term');
       const top = MV.moveOps(dv.tree, 'attic_powered', 'attic__ventilation', null);
       r('move: "at the top" is the first place; moving to where it already is changes nothing',
-        top.length === 1 && top[0].index === 0 && MV.moveOps(dv.tree, FAN, 'attic__ventilation', 'attic_fan_term').length === 0);
+        top.length === 1 && top[0].index === 0 && MV.moveOps(dv.tree, FAN, 'attic__ventilation', 'attic_powered').length === 0);
       const gm = MV.moveOps(dv.tree, 'interior__stairs_railings', 'attic', 'attic__ventilation');
       const gv = E.applyManual(dv, gm, OWNER, 4200); if (gv.ok) dv = gv.draft;
       r('move: a group moves into another system as one change', gv.ok && MV.whereIs(dv.tree, 'interior__stairs_railings')?.system.id === 'attic');
@@ -2056,7 +2058,7 @@ const EXEC_MUT = [
   { name: 'Interior\'s every-home lists carry the surface cards too', file: 'materialLayout.ts', from: "const every = rest.filter(n => !materials.includes(n));", to: "const every = rest;", check: 'interior: Walls, Ceilings & Floors (Floors, Walls / Ceilings; Trim moved to Doors & Windows), Countertops & Cabinets (Countertops, then Backsplash and Cabinets), Doors & Windows, Stairs & Railings, Ventilation; no Wall Material card', run: runTypes },
   { name: 'a unit can be moved', file: 'moveModel.ts', from: "if (unit) return unit.id === n.id", to: "if (false) return unit.id === n.id", check: 'move: units, a group holding one, a link and a count copy cannot move — and say why; an ordinary item can', run: runTypes },
   { name: 'a copied system is offered as a destination', file: 'moveModel.ts', from: "return (tree.systems ?? []).filter(s => !isCopy(s.id)).map(s => {", to: "return (tree.systems ?? []).map(s => {", check: 'move: a copied system is never a destination, a system with groups takes items only inside a group, and items in a copy stay', run: runTypes },
-  { name: '"after X" lands one place off', file: 'moveModel.ts', from: "const at = afterId ? list.findIndex(c => c.id === afterId) + 1 : 0;", to: "const at = afterId ? list.findIndex(c => c.id === afterId) : 0;", check: 'move: the fan moves into Attic › Ventilation right after the fan termination, as ONE change, carrying everything it had', run: runTypes },
+  { name: '"after X" lands one place off', file: 'moveModel.ts', from: "const at = afterId ? list.findIndex(c => c.id === afterId) + 1 : 0;", to: "const at = afterId ? list.findIndex(c => c.id === afterId) : 0;", check: 'move: the fan moves into Attic › Ventilation right after Powered Vents, as ONE change, carrying everything it had', run: runTypes },
   { name: 'a starting point keeps the unpicked kinds switched off', file: 'startingPoints.ts', from: "const base = withoutSetAsideSpecials(tree);", to: "const base = tree;", check: 'only what you pick: a single-family template holds no special-home checkpoint at all — none active, none switched off, no Special homes group', run: runDesktop },
   { name: 'Log is forgotten after creation', file: 'startingPoints.ts', from: "if (also.length) fields.push({ op: 'setTemplateField', field: 'alsoKinds', value: also });", to: "", check: 'only what you pick: Manufactured + Log holds exactly its ticked checkpoints (the unticked are not kept switched off) and remembers Log', run: runDesktop },
   { name: 'switching a kind off also switches off other kinds', file: 'core/specialHomes.ts', from: "return SPECIAL_HOMES.filter(s => s.kind === kind && isActive(tpl, s.id)).map(s => s.id);", to: "return SPECIAL_HOMES.filter(s => isActive(tpl, s.id)).map(s => s.id);", check: 'only what you pick: switching a kind off names exactly its active checkpoints', run: runDesktop },
