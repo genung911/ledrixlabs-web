@@ -583,6 +583,24 @@ export const describesSomething = (note: string, intentLabel: string): boolean =
   return n(note).length >= 12 && n(note) !== n(intentLabel) && !n(intentLabel).includes(n(note));
 };
 
+/** THE FORM'S LISTS, after its questions — what each named field of the reply may hold: items and their quick findings, equipment
+ *  to look for, required photos, left-out sections, watched things, room names, helpful shots. ONE writer for both prompts
+ *  (2026-12-23, build 1375: the lean form left out the helpful shots, the room names and the equipment to look for, so a
+ *  furnace's data plate was never named the plate and its serial was never read). */
+function formLists(ctx: ShotContext): string {
+  return (
+    (ctx.items.length ? `\nItems and their quick findings (for "noticed"):\n${ctx.items.map(i => `- ${i.nodeId} — ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
+    (ctx.otherItems?.length ? `\nOther trades' items this space can show (for "noticed" too, only if plainly visible):\n${ctx.otherItems.map(i => `- ${i.nodeId} — ${i.systemLabel ?? ''} › ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
+    (ctx.sightable?.length ? `\nEquipment to look for (for "seen" — the company's if-installed items):\n${ctx.sightable.map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n` : '') +
+    (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
+    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
+    (ctx.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${ctx.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '') +
+    featureLines(ctx.features) +
+    (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
+    (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
+    (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '')
+  );
+}
 /** THE GUARDS (owner 2026-11-09: "Are we able to prevent those made up answers?… Let's run that test"). Off unless the
  *  photo reader's `guards` switch is on (services/photoReaderSettings): every answer carries what was SEEN and where, the
  *  choices come in a shuffled order (gpt-4o-mini gave the first listed size, 16x25x1, on three photos), a check pass keeps
@@ -712,16 +730,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
   const body =
     `Questions for ${ctx.systemLabel}:\n${own.length ? own.map(q).join('\n') : '(none open)'}\n` +
     (other.length ? `\nOther systems' questions — answer only if this photo plainly shows them:\n${other.map(q).join('\n')}\n` : '') +
-    (ctx.items.length ? `\nItems and their quick findings (for "noticed"):\n${ctx.items.map(i => `- ${i.nodeId} — ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
-    (ctx.otherItems?.length ? `\nOther trades' items this space can show (for "noticed" too, only if plainly visible):\n${ctx.otherItems.map(i => `- ${i.nodeId} — ${i.systemLabel ?? ''} › ${i.label}: ${i.intents.map(t => `${t.id} (${t.label})`).join(', ')}`).join('\n')}\n` : '') +
-    (ctx.sightable?.length ? `\nEquipment to look for (for "seen" — the company's if-installed items):\n${ctx.sightable.map(i => `- ${i.nodeId} — ${i.label}`).join('\n')}\n` : '') +
-    (ctx.reading ? `\nReading slot: ${ctx.reading.label}, in ${ctx.reading.units.join(' or ')}${ctx.reading.accepts ? ` — ${ctx.reading.accepts}` : ''}.\n` : '') +
-    (ctx.photoOnly?.length ? photoOnlyLines(ctx.photoOnly) : '') +
-    (ctx.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${ctx.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '') +
-    featureLines(ctx.features) +
-    (ctx.placeRoom ? `\nRoom names (for "room" and "through"): ${ROOM_NAMES.join(', ')}\n` : '') +
-    (ctx.roomEquipment?.length ? `\nRoom equipment (for "in_room"):\n${ctx.roomEquipment.map(e => `- ${e.key} — ${e.label}`).join('\n')}\n` : '') +
-    (ctx.placeable?.length ? `\nHelpful shots (for "shot"):\n${ctx.placeable.map(p => `- ${p.id} — ${p.label}: ${p.hint}`).join('\n')}\n` : '');
+    formLists(ctx);
   return { system, user: head + body, head, body };
 }
 
@@ -827,12 +836,11 @@ export function buildLeanShotPrompt(full: ShotContext, ctx: ShotContext, g: Read
   const flue = full.questions.some(x => FLUE_QUESTION.test(x.key)) ? `\n${FLUE_RULE_READ.trim()}` : '';
   const finds = ctx.items.length > 0 || !!ctx.otherItems?.length;
   const system = `${LEAN_RULES}${flue}${finds ? '\n7. "noticed": at most ' + MAX_NOTICED + ' problems that are CLEARLY visible, each one of the listed quick findings for one listed item, with a short note of what and where. Most photos have none.' : ''}\n${LEAN_JSON}`;
-  // THE TEMPLATE'S OWN LISTS (2026-12-22): the left-out sections ("absent_seen") and the things the company watches for
-  // ("feature_seen") are the same for every photo of the job, so they ride the cached body — the lean form alone had dropped
-  // the left-out sections, so a lean read could never offer a fireplace the job left out.
+  // THE FORM'S LISTS (2026-12-23, formLists): the same as today's prompt sends, from the same writer — the lean form alone had
+  // dropped the left-out sections, then the helpful shots, the room names and the equipment to look for. What belongs to
+  // one photo (a reading, required photos, room equipment) stays in the tail, so the body repeats for the whole job.
   const body = leanForm(full.questions, g, opts.sectionName)
-    + (full.leftOut?.length ? `\nSections this job leaves out (for "absent_seen"):\n${full.leftOut.slice(0, MAX_LEFT_OUT).map(x => `- ${x.id} — ${x.label}`).join('\n')}\n` : '')
-    + featureLines(full.features);
+    + formLists({ ...full, reading: null, photoOnly: undefined, roomEquipment: undefined, placeRoom: ctx.placeRoom });
   const tail = cached.tail.replace(/\nOPEN for this photo[^\n]*\n[^\n]*\n/, `\nAlready answered — leave these out: ${answered.length ? answered.join(', ') : '(none)'}\n`)
     + watchLines(ctx.watch);
   return { system, body, tail };

@@ -1,8 +1,8 @@
 {
   "generatedBy": "ledrix-app scripts/export-report-bundle.mjs",
-  "appCommit": "f86cb886ba2ea09c86898cda57284a306f491224",
+  "appCommit": "9e4b55e836090df89ab241adee27b14c4d8c370c",
   "appSourcesDirty": false,
-  "sourcesSha256": "ac8d79ea105272e0f4b2a4479b8d602efe7bd2b9c708abe901ecb08f3ea4444e",
+  "sourcesSha256": "513e143f10b23898e815505790c60bf018b1b63e333ad9ace4d564ad36f797bd",
   "sourceFiles": 350,
   "packVersion": "2026.12.22.1",
   "frozenRecordSchema": 1,
