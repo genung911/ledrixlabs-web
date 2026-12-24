@@ -221,6 +221,20 @@ export function followUpApplies<Q extends WhatsHereQuestion>(q: Q, all: readonly
   });
 }
 
+/** IS A FOLLOW-UP ON ITS PAGE (owner 2026-12-23: "attic items weren't going to be loaded until you saw an attic access … I don't
+ *  think that's the way it needs to work"): once it applies — or once it HOLDS something (an answer, or a Ledrix read waiting)
+ *  while a parent is only unanswered. OSB read inside the attic was approved, then hidden until Attic Access was picked. A
+ *  parent whose answer rules it out still hides it. With nothing on it, it waits for its parent as before. */
+export function followUpShown<Q extends WhatsHereQuestion>(q: Q, all: readonly Q[], valueOf: (q: Q) => string | null | undefined,
+  waiting?: ReadonlySet<string>): boolean {
+  if (followUpApplies(q, all, valueOf)) return true;
+  if (!String(valueOf(q) ?? '').trim() && !waiting?.has(questionKey(q))) return false;
+  return followUpParents(q, all).every(({ predicate, parent }) => {
+    const v = String((parent ? valueOf(parent) : '') ?? '').trim();
+    return !v || specPredicateHolds(v, predicate);
+  });
+}
+
 /** A PHOTO READ's view of a follow-up (2026-11-09, systemPhotos): asked plainly once it applies; asked in the SAME read
  *  when each answer it still waits on is either an earlier photo's open proposal that holds its predicate, or a parent
  *  question this read also asks (`when` — the read must answer that parent so the predicate holds, systemShots); else

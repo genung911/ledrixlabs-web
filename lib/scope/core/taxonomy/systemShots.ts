@@ -324,6 +324,18 @@ export function conditionWords(w: ShotCondition): string {
   if (w.unlisted?.length) return `${w.key} as anything but ${w.unlisted.map(c => JSON.stringify(c)).join(' or ')}`;
   return w.key;
 }
+/** WHAT A FOLLOW-UP GOES WITH (owner 2026-12-23, build 1378: two attic photos, OSB, trusses, blown insulation and a flexible
+ *  duct in plain view, answered nothing). Every attic question waits on Attic Access, and the read was told "only if you answer
+ *  attic_access|spec" — the hatch, which a photo taken inside the attic never shows. Ducts waited on Distribution the same way.
+ *  The rule since 2026-11-09 is UNANSWERED IS IGNORED (validateShotRead): a follow-up falls only when THIS photo answers its
+ *  parent with a value that rules it out. The words now say that. A condition any answer meets rules nothing out: not written. */
+export function goesWithWords(when: readonly ShotCondition[] | undefined): string {
+  return [...new Set((when ?? []).filter(w => !isAnyAnswer(w)).map(conditionWords))].join(' and ');
+}
+export const GOES_WITH_RULE = 'A field that "goes with" another answer: leave it out only when this photo shows a DIFFERENT answer there. '
+  + 'When the photo does not show that other item, still answer the field from what it does show.';
+export const DUCT_ITSELF_RULE = 'Ductwork\'s own type is read from the duct itself, without tracing it: a large supply or return duct in an attic, '
+  + 'crawlspace or basement (never a small bath fan, dryer or range hood duct). Its insulation R-value only from print on its jacket.';
 /** `collects` (2026-11-09): a WHOLE-HOUSE field one house holds several values of — carpet in the bedrooms, tile in the
  *  bath, hardwood in the living room. It stays asked after its first answer; `have` is what it already holds (confirmed,
  *  or proposed by an earlier photo), and the read may only ADD a value not in it, one answer per value. */
@@ -415,6 +427,10 @@ export function neverAskedHere(sectionId: string, key: string): boolean {
 export const QUESTION_NOTES: Readonly<Record<string, string>> = {
   'int_walls|spec': 'the wall surface itself — never a kitchen backsplash or a tub / shower surround',
   'laundry_drain|spec': "the laundry's own pan or floor drain — never a water heater's pan",
+  // A GUESS IS NOT A DEPTH, AN I-JOIST IS NOT A TRUSS (2026-12-23, the 34-photo check of the goes-with wording).
+  'attic_instype|depth': 'only from a ruler or depth marker standing in the insulation, never by eye',
+  'attic_instype|est_r_value': 'only from a printed label, or a ruler or depth marker standing in the insulation, never by eye',
+  'found_joists|framing': 'a thin solid wood-panel web between flanges is an I-joist; open-web means triangular webbing you can see through',
   'plumb_gas|spec': 'the gas supply pipe — a flexible connector at an appliance (yellow or stainless) is not the supply and never CSST',
   'elec_panel|location': 'where the breaker panel itself is — never the meter or the meter base',
   'plumb_wh_expansion|spec': '"None" only when the top of the water heater and its cold-water line are plainly in view',
@@ -639,9 +655,7 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     : shuffled(cs, g.orderSeed ? seededRand(`${g.orderSeed}|${key}`) : (g.rand ?? Math.random)));
   const own = ctx.questions.filter(q => q.system === ctx.systemId || q.here);
   const other = ctx.questions.filter(q => q.system !== ctx.systemId && !q.here);
-  const cond = (x: ShotQuestion) => (x.when?.length
-    ? ` (only if you answer ${[...new Set(x.when.filter(w => !isAnyAnswer(w) || !x.when!.some(o => o.key === w.key && !isAnyAnswer(o))).map(conditionWords))].join(' and ')})`
-    : '');
+  const cond = (x: ShotQuestion) => { const w = goesWithWords(x.when); return w ? ` (goes with ${w})` : ''; };
   const gather = (x: ShotQuestion) => (x.collects
     ? ` (a house has several — one answer for EACH one this photo shows${x.collects.have.length ? `; already recorded: ${x.collects.have.map(h => JSON.stringify(h)).join(', ')} — answer only others` : ''})`
     : '');
@@ -676,7 +690,8 @@ export function buildShotPrompt(ctx: ShotContext, g: ReadGuards = {},
     // the water heater and a gas fireplace).
     '1e. A vent, flue, duct or pipe passing through (an attic, a crawlspace, a wall) answers a question only for the appliance ' +
     'it is plainly traced to or labelled for; one pipe never answers for two appliances. Otherwise put it in cant_tell with ' +
-    'in_view true.\n' +
+    'in_view true. ' + DUCT_ITSELF_RULE + '\n' +
+    '1f. ' + GOES_WITH_RULE + '\n' +
     '2. Never answer an age from how something looks. Only from a printed date.\n' +
     // THE FLUE IS NOT THE DRAIN (owner 2026-12-15: "Ledrix suggested pvc and used the same pipe for the drain and the
     // flue"): asked only when a flue or vent question is on the form.
@@ -792,7 +807,8 @@ export const LEAN_RULES = [
   'You read ONE photo a licensed home inspector took at this house, and fill in its inspection form from what the photo shows.',
   '1. First decide which of the form\'s items this photo shows (the equipment or part itself is in the frame). Answer only those items\' fields and ignore every other item: no cant_tell for an item the photo does not show.',
   '2. Answer a field with one of its listed choices, copied exactly, when the photo shows it: printed text (a data plate, label or stamp, in any orientation) or an unmistakable look. When the item is in the photo but a field cannot be told (too far, covered, too dark), put it in cant_tell with the photo that would settle it (under 60 characters) and "in_view": true.',
-  '3. Known traps: never an age from looks, only from a printed date. Joists, framing, foundation walls and sheathing only when the member itself is visible, not behind insulation or in shadow. A location is the space this photo shows, and only when the item itself is in the photo, never from where a pipe or wire leads. A pipe, vent or duct passing through answers only for the appliance it is traced or labelled to; one pipe never answers for two appliances.',
+  '3. Known traps: never an age from looks, only from a printed date. Joists, framing, foundation walls and sheathing only when the member itself is visible, not behind insulation or in shadow. A location is the space this photo shows, and only when the item itself is in the photo, never from where a pipe or wire leads. A pipe, vent or duct passing through answers only for the appliance it is traced or labelled to; one pipe never answers for two appliances. ' + DUCT_ITSELF_RULE,
+  '3b. ' + GOES_WITH_RULE,
   '4. You do not judge condition: never report damage, wear or defects.',
   '5. Each answer\'s "seen": a short phrase, 3 to 10 words, on what you read or see and where ("data plate, lower front panel"). Its "box": the smallest box around that part (the label, the pipe), as fractions of the image width and height from the top-left corner (0 to 1); omit it when the answer comes from the whole photo.',
   '6. The extra fields, only when the photo\'s lines below ask for them, else empty or null: "in_room" (keys of the listed room equipment standing in this space, not seen through a doorway); "room" and "through" (the listed room this photo was taken in, and rooms seen through an opening, when plainly shown); "units_in_view"; "house_number" (legible digits only); "shot" (the listed helpful shot this photo IS); "shows" (listed required items in the frame); "absent_seen" (listed left-out sections whose equipment is in the frame); "protection" (breakers plainly marked GFCI or AFCI, with the area words their label prints); "reading" (a legible instrument display); "seen" (listed equipment to look for, plainly in view); "feature_seen" (a listed thing this company watches for, itself plainly in the photo, with a few words on where — never one you only suspect); "watch_seen" (a watched kind below whose equipment itself is plainly in the photo, with a few words on where — never one you only suspect).',
@@ -810,14 +826,14 @@ export function leanForm(qs: readonly ShotQuestion[], g: ReadGuards = {}, sectio
     const [node, attr] = q.key.split('|');
     const itemName = q.item ?? String(q.label).split(' — ')[0];
     const fieldName = q.field && q.field !== itemName ? q.field : null;
-    const conds = q.when?.length ? [...new Set(q.when.filter(w => !isAnyAnswer(w) || !q.when!.some(o => o.key === w.key && !isAnyAnswer(o))).map(conditionWords))].join(' and ') : '';
+    const conds = goesWithWords(q.when);
     const kind = q.dimensions ? 'the size printed on it, as WIDTHxHEIGHTxDEPTH in inches (e.g. "16x25x1")'
       : q.year ? 'the 4-digit year printed on its plate or label' : order(q.choices, q.key).map(c => JSON.stringify(c)).join(' | ');
     const several = q.collects ? ' (a house has several: one answer for each this photo shows)' : '';
     if (!bySys.has(q.system)) bySys.set(q.system, new Map());
     const items = bySys.get(q.system)!;
     if (!items.has(node)) items.set(node, { name: itemName, lines: [] });
-    items.get(node)!.lines.push(`    ${attr}${fieldName ? ` (${fieldName})` : ''}${noteOf(q.key)}${conds ? ` — only if you answer ${conds}` : ''}${several}: ${kind}`);
+    items.get(node)!.lines.push(`    ${attr}${fieldName ? ` (${fieldName})` : ''}${noteOf(q.key)}${conds ? ` — goes with ${conds}` : ''}${several}: ${kind}`);
   }
   const out = ['The form, by system and item ("item_id — Name", its fields under it). An answer\'s key is item_id|field.'];
   for (const [sid, items] of bySys) {
