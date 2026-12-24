@@ -224,12 +224,18 @@ export function followUpApplies<Q extends WhatsHereQuestion>(q: Q, all: readonly
 /** IS A FOLLOW-UP ON ITS PAGE (owner 2026-12-23: "attic items weren't going to be loaded until you saw an attic access … I don't
  *  think that's the way it needs to work"): once it applies — or once it HOLDS something (an answer, or a Ledrix read waiting)
  *  while a parent is only unanswered. OSB read inside the attic was approved, then hidden until Attic Access was picked. A
- *  parent whose answer rules it out still hides it. With nothing on it, it waits for its parent as before. */
+ *  parent whose answer rules it out still hides it. With nothing on it, it waits for its parent — except under Attic Access
+ *  and Foundation Type (LISTED_FROM_START). */
+/** LISTED FROM THE START (owner 2026-12-23, "List them all"): an empty Attic or Foundation page lists every question it has; the
+ *  access or the foundation type, once answered, takes off what does not apply ("No attic", a slab's crawlspace items). */
+export const LISTED_FROM_START: ReadonlySet<string> = new Set(['attic_access|spec', 'found_type|type']);
 export function followUpShown<Q extends WhatsHereQuestion>(q: Q, all: readonly Q[], valueOf: (q: Q) => string | null | undefined,
   waiting?: ReadonlySet<string>): boolean {
   if (followUpApplies(q, all, valueOf)) return true;
-  if (!String(valueOf(q) ?? '').trim() && !waiting?.has(questionKey(q))) return false;
-  return followUpParents(q, all).every(({ predicate, parent }) => {
+  const parents = followUpParents(q, all);
+  const listed = parents.length > 0 && parents.every(({ parent }) => !!parent && LISTED_FROM_START.has(`${parent.node.id.split('~')[0]}|${parent.attrId}`));
+  if (!listed && !String(valueOf(q) ?? '').trim() && !waiting?.has(questionKey(q))) return false;
+  return parents.every(({ predicate, parent }) => {
     const v = String((parent ? valueOf(parent) : '') ?? '').trim();
     return !v || specPredicateHolds(v, predicate);
   });

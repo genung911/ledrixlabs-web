@@ -13,7 +13,7 @@ import { resolveApplicability, collapseToActive } from '@/lib/templateBuilder/co
 import LEDRIX_RULES from '@/lib/templateBuilder/core/ledrixRules.json';
 import { offeredValues, titleFromType, type OfferRule, type TypeTitle } from '@/lib/templateBuilder/core/answerShapes';
 import { guidedSteps, type GuidedStep } from '@/lib/templateBuilder/core/guidedOrder';
-import { whatsHereQuestions, questionKey, followUpApplies, askWhenHolds } from '@/lib/scope/core/taxonomy/whatsHere';
+import { whatsHereQuestions, questionKey, followUpShown, askWhenHolds } from '@/lib/scope/core/taxonomy/whatsHere';
 import { groupTypeQuestions, typeQuestionLabel, TYPES_AT } from '@/lib/scope/core/taxonomy/typeFirst';
 import ledrixPack from '@/lib/scope/core/taxonomy/ledrix.core.json';
 
@@ -435,7 +435,7 @@ export function previewDescribe(tree: InspectionTemplate, rules: RuleDefinitions
   const qs = whatsHereQuestions({ ...tree, ruleDefinitions: rules } as never, PACK_FACTS as never) as any[];
   const valueOf = (q: any) => (picks[pickKey(q.node.id, q.attrId)] ?? []).join(', ') || undefined;
   const out: Record<string, { left: number; total: number }> = {};
-  for (const q of qs.filter(x => followUpApplies(x, qs, valueOf))) {
+  for (const q of qs.filter(x => followUpShown(x, qs, valueOf))) {
     const r = (out[q.systemId] ??= { left: 0, total: 0 });
     r.total++;
     if (!valueOf(q)) r.left++;
@@ -451,7 +451,7 @@ export function previewInformation(tree: InspectionTemplate, rules: RuleDefiniti
   const qs = whatsHereQuestions({ ...tree, ruleDefinitions: rules } as never, PACK_FACTS as never) as any[];
   const valueOf = (q: any) => (picks[pickKey(q.node.id, q.attrId)] ?? []).join(', ') || undefined;
   const seen = new Set<string>();
-  return qs.filter(q => systemIds.includes(q.systemId) && followUpApplies(q, qs, valueOf)).flatMap(q => {
+  return qs.filter(q => systemIds.includes(q.systemId) && followUpShown(q, qs, valueOf)).flatMap(q => {
     const key = pickKey(q.node.id, q.attrId);   // the preview's own answer key (picks), one row per question
     if (seen.has(key)) return [];
     seen.add(key);
